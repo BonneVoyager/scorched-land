@@ -1,0 +1,207 @@
+@font-face {
+  font-family: Pixelify;
+  src: url(../../assets/fonts/pixelify.woff2) format("woff2");
+  font-weight: 700;
+}
+/* The original 2 closes up like an 8 at HUD sizes. This face supplies
+   just the stepped 2, with the same advance and baseline as the other digits. */
+@font-face {
+  font-family: Pixelify;
+  src: url(../../assets/fonts/two.woff2) format("woff2");
+  font-weight: 700;
+  unicode-range: U+0032;
+}
+/* Keep the aperture of C visible in CPU badges at mobile sizes. */
+@font-face {
+  font-family: Pixelify;
+  src: url(../../assets/fonts/c.woff2) format("woff2");
+  font-weight: 700;
+  unicode-range: U+0043;
+}
+* { box-sizing: border-box }
+body {
+  margin: 0;
+  background: #100e1a;
+  color: #fff1bd;
+  display: grid;
+  place-items: center;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  font: 700 16px Pixelify, monospace;
+  text-transform: uppercase;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+main {
+  position: relative;
+  width: min(100vw, 177.68vh);
+  width: min(100vw, 177.68dvh);
+  aspect-ratio: 1672 / 941;
+  container-type: inline-size;
+  touch-action: none;
+}
+canvas { width: 100%; height: 100%; display: block; cursor: crosshair }
+.busy canvas { cursor: default }
+.sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+button {
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+  text-transform: inherit;
+  border: none;
+  padding: 0;
+}
+button:focus-visible { outline: 2px solid #fff3c9; outline-offset: -2px }
+#hud button {
+  position: absolute;
+  top: 88.8%;
+  height: 7.7%;
+  border-radius: .4cqw;
+}
+#weapon { left: 17.4%; width: 16.3% }
+#angle { left: 33.7%; width: 11% }
+#hud #fire { left: 70.7%; width: 10.4%; height: 5.7%; top: 89.8%; touch-action:none; -webkit-touch-callout:none }
+#hud button:disabled { cursor: default }
+#hud button:enabled:active { background: #140c2e45 }
+@media (hover: hover) {
+  #hud button:enabled:hover { background-color: #ffdd7718 }
+  #hud button:enabled:hover::after {
+    content: attr(data-hint);
+    position: absolute;
+    bottom: 116%;
+    left: 50%;
+    transform: translateX(-50%);
+    pointer-events: none;
+    padding: .35em .6em;
+    background: #211a2ef2;
+    border: 2px solid #fff1bd;
+    color: #fff1bd;
+    font-size: max(12px,1.35cqw);
+    white-space: nowrap;
+    animation: hint .35s step-end;
+  }
+  main.picking #hud button:hover::after, main.charging #hud button:hover::after { display:none }
+}
+@keyframes hint { from {opacity:0} to {opacity:1} }
+.box, #toast {
+  background: #221c30;
+  border: max(2px,.21cqw) solid #ffefbf;
+  outline: max(2px,.22cqw) solid #171021;
+  box-shadow: 0 .45cqw #130f20aa, inset 0 0 0 .24cqw #403248;
+  border-radius: .6cqw;
+  color: #fff1bd;
+  text-align: center;
+  font: inherit;
+  font-size: clamp(13px,1.65cqw,32px);
+  padding: .48em;
+}
+.box button { display:block; width:100%; padding: .32em .45em; text-align:center; }
+.box button:is(:hover,:focus-visible), .box button.primary { background:#ffce26; color:#211a2e }
+.box button.primary:hover { background:#fff1bd }
+#adjust, #toast { position: absolute; transform: translateX(-50%); bottom: 13% }
+#adjust { left:39%; width: max(29cqw,205px) }
+#adjust div { display:flex; align-items:center; gap:.4em; margin-top:.26em }
+#adjust button { width:2em; font-size:1.2em; padding:0; border: 2px solid; }
+input { accent-color:#ffcc19; width:100%; min-width:0; cursor:pointer; touch-action:none }
+#toast { left:50%; top:11%; bottom:auto; padding:.25em .7em; pointer-events:none; font-size:max(12px,1.44cqw) }
+dialog::backdrop { background:#100b20a8 }
+#menu { width: min(90vw, 19.5em); padding: 1em; max-height:94dvh }
+h1 { margin:0 0 .35em; font-size:1.92em; line-height:1; color:#ffce26; text-shadow:0 .09em #9c3e32 }
+#guide { border-block: 2px solid #7d6673; margin:.7em 0; padding:.7em 0; font-size:.84em }
+p { margin:0 0 .5em }
+#guide div { display:grid; grid-template-columns: 1fr 1fr 1fr 1fr; align-items:center; gap:.5em; margin:.3em 0; text-align:left }
+kbd { font:inherit; color:#ffcd2a; text-align:center }
+#resume { margin-top:.5em }
+@media (max-width: 490px) {
+  #hud #fire { top:88%; height:10% }
+}
+[hidden] { display:none !important }
+#mapName { font-size:.83em; color:#ffcd2a }
+#menu { font-size:clamp(13px,min(1.65cqw,3.8dvh),32px);width:min(90vw,21em) }
+@media (max-width:510px) {
+  #adjust {left:50%!important}
+}
+#hud .drive-target, #hud #ability, #hud #maps { position:absolute; top:89.7%; height:5.9% }
+#hud .drive, #hud #ability, #hud #maps {
+  font-size:1.55cqw; color:#ffeeb8;
+  background:#251f2d; border:.15cqw solid #f7dfb3; box-shadow:0 .2cqw #110e19;
+  touch-action:none; -webkit-touch-callout:none;
+}
+#hud .drive-target { width:3.75% }
+#hud .drive-target.left { left:1.25% }
+#hud .drive-target.right { left:12.15% }
+#hud .drive { inset:0; width:100%; height:100%; font-size:1.3cqw }
+#hud .drive:disabled { pointer-events:none }
+#hud #ability { left:83.9%; width:9.4% }
+#hud #maps { right:1.2%; width:4%; font:700 2cqw sans-serif }
+#hud #maps:hover::after, #hud #ability:hover::after { left:auto;right:0;transform:none }
+#hud #left:hover::after { left:0;transform:none }
+#hud .drive:enabled:active, #hud #maps:enabled:hover, #hud #ability:enabled:hover { background:#ffc928; color:#221c2e }
+#hud .drive:disabled, #hud #ability:disabled { opacity:.58 }
+#fuel { position:absolute; top:89.7%; left:5%; width:7.15%; height:5.9%; text-align:center;
+  font-size:1.1cqw; line-height:1; display:flex; flex-direction:column;justify-content:center; gap:.3cqw }
+#fuel b { font-size:1.65cqw; color:#ffcb27 }
+#fuel.empty { background:#a3313b; box-shadow:inset 0 0 0 .15cqw #ffb267; border-radius:.3cqw }
+#fuel.empty b { color:#fff }
+@media (prefers-reduced-motion:no-preference) {
+  #fuel.empty { animation:empty-fuel .5s ease-in-out 2 }
+  @keyframes empty-fuel { 85%,100% { background-color:transparent; box-shadow:none } }
+}
+#matchOpts {display:grid; grid-template-columns:1fr 1fr; gap:.33em}
+#menu .match-buttons {display:grid;grid-template-columns:32% 1fr;gap:.33em;margin-bottom:.38em}
+#menu .match-buttons #matchSetup {margin:0;font-size:.86em;padding-inline:.5em;align-items:center}
+#menu #worlds {background:#ffc928;border:2px solid #ffc928;color:#221c2e;padding:.4em .2em}
+#menu #worlds:hover {background:#fff1bd;border-color:#fff1bd}
+#matchOpts button {border:1px solid #79586b; font-size:.84em; padding:.48em .2em}
+#matchOpts button:disabled {opacity:.48;cursor:default}
+#matchOpts button:disabled:hover {background:none;color:inherit}
+#matchOpts button:enabled:hover {border-color:#ffce26}
+#matchOpts #garageOpen {border-color:#ffca30}
+#menu {width:min(94vw,23.5em);font-size:clamp(12px,min(1.63cqw,3.55dvh),32px)}
+#score {color:#ffd54d;letter-spacing:.04em}
+#replayStop { position:absolute;top:11%;left:50%;transform:translateX(-50%);font-size:max(12px,1.3cqw) }
+@media (pointer:coarse) {
+  #hud .drive-target, #hud #maps, #hud #ability { top:88%;height:9% }
+}
+
+
+#adjust #face { width:100%; margin-top:.5em; padding:.25em 0; font-size:.88em; color:#ffd249 }
+#adjust #face:hover {color:#26192b}
+#picker {
+  position:absolute; bottom:13%; left:50%; transform:translateX(-50%);
+  width:min(94cqw,50em); font-size:clamp(12px,min(1.68cqw,3dvh),30px);
+  display:flex; flex-direction:column; gap:.4em; padding:.7em .84em;
+  max-height:84dvh; max-height:min(84dvh,48cqw); overflow:auto;
+  touch-action:pan-y;
+}
+#picker header {display:flex;align-items:center;gap:1em}
+#picker header strong {font-size:1.55em;color:#ffcb27;text-shadow:0 .085em #9c3e32;line-height:1}
+#picker #loadout {color:#f9ddad;font-size:.86em;margin-left:auto}
+#picker #closePicker {font-size:1.45em;line-height:1;width:1.4em;padding:0 0 .11em}
+#rack {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.3em;overflow:auto;touch-action:pan-y}
+#rack button {
+  display:grid;grid-template-columns:2em 1fr auto;align-items:center;column-gap:.45em;
+  background:#35273e;border:.1em solid #584057;text-align:left;padding:.34em .5em;
+  line-height:1.05;touch-action:manipulation;
+}
+#rack canvas {width:2em;height:2em;image-rendering:pixelated;cursor:inherit;grid-row:span 2}
+#rack button span:first-of-type {grid-row:span 2}
+#rack small {display:block;text-transform:none;font-size:.75em;color:#e8c3cb;margin-top:.16em}
+#rack .stock {font-size:.92em;color:#ffcf39;text-align:right}
+#rack kbd {font-size:.73em;color:#d4adbb;text-align:right}
+#rack [aria-pressed=true] {border-color:#ffce26;background:#613f4c}
+#rack button:enabled:is(:hover,:focus-visible) {background:#704457;color:#fff4bf;border-color:#ffe594}
+#rack button:disabled {opacity:.48;cursor:default}
+#weaponInfo {background:#161224;padding:.55em .75em;font-size:.86em;text-transform:none;line-height:1.2;text-align:left;min-height:3.4em;color:#ffe7c0}
+#weaponInfo b {color:#ffce26;text-transform:uppercase;margin-right:.45em}
+@media (max-height:490px) and (orientation:landscape) {
+  #picker {font-size:clamp(10px,min(1.75cqw,3.15dvh),16px);width:min(96cqw,56em);padding:.5em .7em}
+}
+@media (max-width:620px) and (orientation:portrait) {
+  #picker {bottom:auto;top:50%;transform:translate(-50%,-50%);max-height:92dvh;width:96vw;padding:.55em}
+  #rack {grid-template-columns:repeat(2,minmax(0,1fr))}
+  #rack button {padding:.5em .25em;column-gap:.22em}
+}

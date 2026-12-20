@@ -1,0 +1,11 @@
+{
+  "name": "scorched-land",
+  "private": true,
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "npm run build && node --test --test-concurrency=1 \"tests/*.cjs\" \"tests/*.mjs\""
+  },
+  "devDependencies": {
+    "playwright": "1.66.1"
+  }
+}

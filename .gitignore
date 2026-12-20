@@ -1,0 +1,23 @@
+# Generated offline build
+/dist/
+
+# Local dependencies and test output
+node_modules/
+/coverage/
+/test-results/
+/playwright-report/
+/blob-report/
+*.log
+
+# Local environment settings
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# OS metadata and editor scratch files
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~

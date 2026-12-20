@@ -1,0 +1,259 @@
+// One pixel-art atlas for the shop, field selector and barrel readout.
+// Each silhouette lives in a 12×12 grid inside a 16×16 tile.
+const weaponMarks=[
+  '      +++/     +***+/    +#***+/   +##**+/  +##**+/ +##**+/+****+/++**+/ +++',
+  '    +**+/    *#**/    ****/     **/         / +**  +**/*#** *#**/**** ****/ **   **',
+  '**  *  ****/ ** * **/  ***#   */    ## **/   +#* */  ** *+*/ **  **/**   * /     *',
+  '    +#+/    #**/    *** / +  ***  +/+**  *  +**/***  +  ***/***     ***/ *       */ +       +',
+  '    +####+/     ****/     *** /    ** */  +**   / +**  +**+/+**   *#**/     +****+/      ****/###########',
+  '        +++/      **##+/    **####+/  **##**#*/ **##**#*/ ***##**/  ****/ +**/ *',
+  '     +/    +*+/   +**#+/  +**#**+/ +*#****#+/++*******++/***********/#**###**#**',
+  '+##+   +##+/***********/#*##*##*##*/ **     **/ **     **/ **     **/+##     ##+',
+  '   +****+/  ***##**/ +**   **+/ **  +  **/ ** +** **/ +** + **+/  ***#***/   +***+/+#########+',
+  '      +++++/      *****/       *##*/      *#* */     *#*  */    *#*/   *#*/  *#*/ **/+',
+  '     +/  *  *  */   * * */    *#*/ ** #+# **/ +**###**+/    *#*/   * * */  *  *  */     *',
+  '    + /    **  +/   **** */ + *##***/ *#**##**+/***##**#**/**##++##**/ **####**/   ****',
+  '     +/    +*/    +**/   +****/  +#*****/ +##******/ *#*******/ *********/  *******/   +***+',
+  '      +**/     +**/    +**/   +**/  +####**/  ****#*/    ***/   **/  **/ +',
+  '   +***+/ +*     *+/*   ***   */*  *   *  */* *  +  * */* * +#+ * */*  * + *  */ +*  *  *+/   + * +/     *',
+  '    * */  + * * +/ *  * *  */ * +   + */  * +#+ */  * +#+ */ * +   + */ *  * *  */  + * * +/    * *',
+  '   +  +/    **/    ##/  +****+/ **####**/**********/+**+**+**+/+**+**+**+',
+  '  +*    +*/ *      */*   +   **/*    *   */* +###*  */*    *   */*   +   **/ *      */  +*    +*'
+].map(icon=>icon.split('/'));
+function drawWeaponIcon(g,index,x,y,size) {
+  const rows=weaponMarks[index], c=weapons[index].color;
+  const w=Math.max(...rows.map(r=>r.length));
+  const unit=size/14, ox=Math.floor((14-w)/2), oy=Math.floor((14-rows.length)/2);
+  g.save();
+  g.translate(x,y);
+  g.scale(unit,unit);
+  for(const outline of [true,false]) rows.forEach((row,j)=>{
+    for(let i=0;i<row.length;i++) if(row[i]!==' ') {
+      g.fillStyle=outline?'#171226':row[i]==='+'?'#fff9c8':row[i]==='#'?'#ffde87':c;
+      const d=outline?1:0;
+      g.fillRect(i+ox-d,j+oy-d,1+2*d,1+2*d);
+    }
+  });
+  g.restore();
+}
+
+// Painted seams show the material that will take the next hit. Keep the
+// unbroken pale lip and its dark backing across every step of the ridge.
+function paintMaterials(g) {
+  const {land:ridge,hazards:{cover}}=game;
+  for(let i=0;i<ridge.length;i++) {
+    if(bellColumn(i)) continue;
+    const kind=materialAt(i),x=i*CELL,y=ridge[i];
+    if(kind==='earth') continue;
+    const wall=Math.max(y,ridge[i-1]??y,ridge[i+1]??y);
+    const built=cover[i] && y<cover[i].bottom;
+    const ice=kind==='ice', road=kind==='road',rock=kind==='rock';
+    const grain=(i*57^i*i*3)%11;
+    if(built) {
+      const bottom=Math.max(y+17,cover[i].bottom);
+      g.fillStyle=ice?'#178fae':road?'#4b4358':rock?'#474762':'#8d503d';
+      g.fillRect(x,y,CELL,bottom-y);
+      g.fillStyle=ice?'#67d5e0':road?'#7b7685':rock?'#7c7c97':'#c47b4c';
+      g.fillRect(x,y+6,CELL,Math.floor((bottom-y)*(.21+.025*grain)));
+      for(let j=y+20+grain;j<bottom-5;j+=19) {
+        g.fillStyle=ice?'#b5faff88':'#26172d55';
+        g.fillRect(x,j,4,grain%6+2);
+      }
+      g.fillStyle='#192134';
+      g.fillRect(x,y,4,wall-y+13);
+      g.fillStyle=ice?'#c5fcff':road?'#f6d794':rock?'#c6c5ea':'#ffc075';
+      g.fillRect(x,y,4,wall-y+5);
+      if(ice || road && (i%6)<3) {
+        g.fillStyle=ice?'#60ddff':'#e6a658';
+        g.fillRect(x,y+6,4,4);
+      }
+    } else {
+      const base=wall+18;
+      g.fillStyle=rock?'#1e2134':'#67393c';
+      g.fillRect(x,base,4,rock?9+grain%6:7);
+      g.fillStyle=rock?'#7b87a3':'#f1b666';
+      if(rock && i%4!==0) g.fillRect(x,base+2,4,6);
+      if(!rock) g.fillRect(x,base+2+grain%3,4,3);
+      if(grain<5) {
+        g.fillStyle=rock?'#b3c0db':'#e7a65a';
+        g.fillRect(x,base+16+grain,4,3);
+      }
+    }
+  }
+}
+
+function pixelRing(g,x,y,r,color,amount=1) {
+  g.fillStyle=color;
+  const n=Math.max(24,Math.round(r*.8));
+  for(let j=0;j<n*amount;j++) {
+    const a=2*Math.PI*j/n;
+    g.fillRect(Math.round(x+r*Math.cos(a))-2,Math.round(y+r*Math.sin(a))-2,5,5);
+  }
+}
+function tankGear(t) {
+  const g=ctx, time=game.time;
+  if(t.chuteOpen) {
+    for(let x=-78;x<79;x+=6) {
+      const y=-142-Math.round(44*Math.sqrt(1-(x/80)**2));
+      g.fillStyle='#201626';
+      g.fillRect(x,y-4,6,6-y-132);
+      g.fillStyle=Math.floor((x+78)/24)%2?t.color:'#fff3cb';
+      g.fillRect(x,y,6,-133-y);
+      g.fillStyle='#583249';
+      g.fillRect(x,-135,6,4);
+    }
+    for(const dir of [-1,1]) for(let i=0;i<28;i++) {
+      g.fillStyle=i%2?'#e7e1ca':'#948d9e';
+      g.fillRect(dir*Math.round(21+2*i),-49-3*i,3,4);
+    }
+  } else if(t.chute) {
+    g.fillStyle='#54405c';g.fillRect(-t.dir*35-9,-52,19,21);
+    g.fillStyle='#f1d4ae';g.fillRect(-t.dir*35-7,-50,15,12);
+    g.fillStyle='#ad6655';g.fillRect(-t.dir*35-2,-50,4,14);
+  }
+  if(t.reflect || t.deflect || time-t.guardAt<.6) {
+    const trigger=time-t.guardAt<.6;
+    const color=t.reflect || t.guardKind==='reflect'?'#f5a2ff':'#66f8ec';
+    const r=73+(trigger?Math.floor(42*(time-t.guardAt)):0);
+    g.save();
+    g.globalAlpha=trigger?1-(time-t.guardAt)/.6:.85;
+    for(let n=0;n<64;n++) {
+      if((n+Math.floor(time*6))%8===0) continue;
+      const a=-Math.PI*n/63;
+      const x=Math.round(Math.cos(a)*r),y=Math.round(Math.sin(a)*r)-15;
+      g.fillStyle='#241835';
+      g.fillRect(x-3,y-3,7,8);
+      g.fillStyle=n%8===0?'#fff2e1':color;
+      g.fillRect(x-2,y-2,5,6);
+    }
+    g.restore();
+  }
+  if(t.disabled) {
+    g.fillStyle='#4b236a';g.fillRect(-40,-63,23,23);
+    g.fillStyle='#edb3ff';
+    for(let i=0;i<5;i++){
+      g.fillRect(-39+4*i,-62+4*i,5,5);g.fillRect(-23-4*i,-62+4*i,5,5);
+    }
+  }
+}
+
+function drawTactics(g) {
+  const {time,rules,hazards:h,wave}=game;
+  g.save();
+  const colors={solid:'#fa986d',bounce:'#ffdb73',wrap:'#75fafa'};
+  if(rules.walls!=='open') {
+    for(const dir of [-1,1]) {
+      const edge=dir===1?0:W-5;
+      for(let y=105;y<ground(edge);y+=22) {
+        g.fillStyle='#23192d';g.fillRect(edge,y,5,15);
+        g.fillStyle=colors[rules.walls];g.fillRect(edge,y+2,5,10);
+      }
+      for(let j=-3;j<=3;j++) {
+        const s=rules.walls==='wrap'?3-Math.abs(j):Math.abs(j);
+        g.fillStyle=colors[rules.walls];
+        g.fillRect(edge+dir*(8+4*s),242+4*j,5,5);
+      }
+    }
+  }
+  if(rules.ceiling!=='open') {
+    g.fillStyle=colors[rules.ceiling];
+    for(let x=0;x<W;x+=24) g.fillRect(x,91,14,3);
+  }
+  for(const m of h.mines) if(!m.spent) {
+    const x=Math.round(m.x), y=m.y;
+    g.fillStyle='#191321';g.fillRect(x-19,y-13,38,13);g.fillRect(x-12,y-19,24,7);
+    g.fillStyle=game.tanks[m.owner].color;g.fillRect(x-15,y-10,30,6);
+    g.fillStyle=m.turn===game.turn?'#efecbc':Math.floor(time*4)%2?'#ff433e':'#ffb239';
+    g.fillRect(x-5,y-21,10,8);
+  }
+  for(const t of game.tanks) if(time-t.pullAt<.48) {
+    const n=Math.ceil(Math.abs(t.pullFrom-t.x)/7);
+    const y=ground(t.pullFrom);
+    g.fillStyle='#9df4e9';
+    for(let i=0;i<n;i++) g.fillRect(t.x+(t.pullFrom-t.x)*i/n,t.y+(y-t.y)*i/n-26,5,3);
+  }
+  if(wave && time-wave.at<.62) {
+    const p=(time-wave.at)/.62;
+    g.globalAlpha=1-p;
+    for(const n of [1,.75]) pixelRing(g,wave.x,wave.y,wave.r*n*Math.sqrt(p),'#ffe0f0');
+    g.globalAlpha=1;
+  }
+  const a=h.pulse;
+  if(a && time-a.at<1.12) {
+    const progress=(time-a.at)/1.12, w=weapons[a.index];
+    g.globalAlpha=Math.min(1,2*(1-progress));
+    const r=Math.max(34,a.r)*Math.min(1,progress*3);
+    pixelRing(g,a.x,a.y,r,w.color);
+    if(a.from) pixelRing(g,a.from.x,a.from.y,65*(1-progress),w.color);
+    if(a.pool) {
+      for(let i=a.pool[0];i<=a.pool[1];i++) {
+        const y=game.land[i]-h.depth[i];
+        g.fillStyle=i%3?'#fffbd9':'#ffdc29';
+        g.fillRect(i*4,y-Math.round(9*Math.sin(i+time*75)),5,9);
+      }
+    }
+    text(a.missed?'NO SPACE':w.name.toUpperCase(),clamp(a.x,100,W-100),
+      clamp(a.y-74-50*progress,138,770),26,w.color,true);
+  }
+  g.restore();
+}
+
+const sideColors=['#ffcf41','#79f3ff'];
+function controlLabel(seat) {
+  return isBot(seat)?'CPU':'P'+(seat+1);
+}
+function controlBadge(g,seat,x) {
+  const bot=isBot(seat), color=bot?'#b4eaff':'#ffdc62';
+  g.fillStyle='#171329';
+  g.fillRect(x-32,19,64,28);
+  g.fillRect(x-29,16,58,34);
+  g.fillStyle=color;
+  g.fillRect(x-29,19,58,28);
+  text(controlLabel(seat),x,34,23,'#20162e');
+}
+function rosterHUD(g) {
+  // Compact score strips leave the center clear for the shared wind.
+  const sides=game.rules.teams==='sides';
+  const shade=g.createLinearGradient(0,0,0,114);
+  shade.addColorStop(0,'#110e23'); shade.addColorStop(.7,'#110e23ed'); shade.addColorStop(1,'#110e2300');
+  g.fillStyle=shade;g.fillRect(0,0,W,114);
+  worldWind(g);
+  game.tanks.forEach((t,i)=>{
+    const bank=i%2, pos=Math.floor(i/2);
+    const x=bank?W-155-pos*155:10+pos*155;
+    const c=t.health?t.color:'#8b7b92';
+    const active=t===current() && t.health;
+    g.fillStyle=active?'#4b3549':'#241b37';g.fillRect(x,10,145,67);
+    g.fillStyle=active?c:'#5b506b';g.fillRect(x,9,145,4);
+    if(active) {
+      g.fillRect(x,76,145,3);
+      g.fillRect(x,12,3,65);g.fillRect(x+142,12,3,65);
+    }
+    text(t.name.toUpperCase(),x+43,31,24,c);
+    text(t.health?String(t.health):'OUT',x+111,31,23,t.health?cream:c);
+    g.fillStyle='#59475e';g.fillRect(x+10,47,125,7);
+    g.fillStyle=c;g.fillRect(x+10,47,Math.ceil(125*t.health/t.maxHealth),7);
+    if(t.shield){g.fillStyle='#9ff7ff';g.fillRect(x+10,47,Math.round(t.shield*1.6),7);}
+    if(sides) text(teamName(t.team).toUpperCase(),x+28,65,16,sideColors[t.team]);
+    text(controlLabel(i),x+(sides?67:27),65,16,isBot(i)?'#b4eaff':'#ffdc62');
+    for(let n=0;n<game.rules.wins;n++) {
+      g.fillStyle=n<game.score[t.team]?(sides?sideColors[t.team]:c):'#6d5973';
+      g.fillRect(x+127-n*10,61,7,8);
+    }
+  });
+}
+function tankTag(t) {
+  const x=Math.round(t.x),y=Math.round(t.y);
+  const c=t.color;
+  const active=t===current() && game.phase==='aim';
+  const sides=game.rules.teams==='sides';
+  const top=Math.max(104,y-(active?150:133));
+  const tagX=clamp(x,55,W-55);
+  ctx.fillStyle='#1b1529e6';ctx.fillRect(tagX-47,top,94,29);
+  ctx.fillStyle=sides?sideColors[t.team]:c;ctx.fillRect(tagX-47,top+29,94,4);
+  text(t.name.toUpperCase(),tagX,top+15,22,c);
+  if(active) {
+    ctx.fillStyle='#ffcf32';
+    for(let j=0;j<5;j++)ctx.fillRect(x-14+j*3,top+35+j*3,28-j*6,3);
+  }
+}

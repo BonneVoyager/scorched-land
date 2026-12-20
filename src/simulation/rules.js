@@ -1,0 +1,109 @@
+// Canonical, JSON-safe match rules. The same schema is used by the setup
+// dialog and headless rooms. Only flat primitives cross the match boundary.
+const RULE_VERSION=1;
+const ALL_WEAPONS=(1<<18)-1;
+const WORLD_NAMES=Object.freeze({
+  desert:'Sunset Duel',jungle:'Monsoon Steps',moon:'Earthrise Array',ocean:'Whalefall',bell:'The Last Bell'
+});
+// Only supply missing settings. Explicit lobby rules and saved presets win.
+const WORLD_DEFAULTS=Object.freeze({
+  desert:{wind:'pair',gravity:100,gas:true,water:true,lava:true,slides:true},
+  jungle:{wind:'pair',gravity:100,gas:false,water:true,lava:false,slides:true},
+  moon:{wind:'off',gravity:60,gas:false,water:false,lava:false,slides:true},
+  ocean:{wind:'pair',gravity:100,gas:false,water:false,lava:false,slides:true},
+  bell:{wind:'pair',gravity:100,gas:false,water:false,lava:false,slides:false}
+});
+const ruleFields=Object.freeze({
+  seats:      {value:2,min:2,max:8},
+  teams:      {value:'ffa',choices:['ffa','sides']},
+  friendlyFire:{value:true},
+  bots:       {value:0,min:0,max:254,step:2},
+  personality:{value:'mixed',choices:['mixed','sniper','engineer','hunter','gambler']},
+  wins:       {value:3,min:1,max:5},
+  starter:    {value:'alternate',choices:['alternate','first','second']},
+  turnSeconds:{value:0,min:0,max:300}, // Zero disables the turn timer.
+  wind:       {value:'pair',choices:['off','steady','round','pair','shot']},
+  steadyWind: {value:8,min:-24,max:24},
+  windLimit:  {value:18,min:1,max:24},
+  gravity:    {value:100,min:60,max:140,step:5},
+  walls:      {value:'open',choices:['open','solid','bounce','wrap']},
+  ceiling:    {value:'open',choices:['open','solid','bounce']},
+  drag:       {value:0,min:0,max:100,step:5},
+  knockback:  {value:0,min:0,max:200,step:5},
+  materials:  {value:true},
+  chargeMs:   {value:2000,min:750,max:4000,step:250},
+  fuel:       {value:100,min:0,max:200,step:10},
+  hull:       {value:100,min:50,max:200,step:10},
+  gear:       {value:true},
+  abilities:  {value:true},
+  fallDamage: {value:true},
+  ammunition: {value:'limited',choices:['limited','unlimited']},
+  weapons:    {value:ALL_WEAPONS,min:1,max:ALL_WEAPONS,step:2},
+  stock:      {value:1,min:0,max:9},
+  shop:       {value:true},
+  credits:    {value:100,min:0,max:500,step:10},
+  income:     {value:90,min:0,max:300,step:10},
+  world:      {value:'desert',choices:Object.keys(WORLD_NAMES)},
+  plumes:     {value:true},
+  resonance:  {value:true},
+  terrain:    {value:'random',choices:['random','classic','canyon','mesa','peaks','dunes']},
+  relief:     {value:100,min:50,max:150,step:5},
+  gas:        {value:true},
+  slides:     {value:true},
+  water:      {value:true},
+  lava:       {value:true}
+});
+const CASUAL=Object.freeze({version:RULE_VERSION,mode:'casual',
+  ...Object.fromEntries(Object.entries(ruleFields).map(([k,s])=>[k,s.value]))});
+const casualWorlds=Object.fromEntries(Object.entries(WORLD_DEFAULTS).map(([world,defaults])=>
+  [world,Object.freeze({...CASUAL,...defaults,world})]));
+
+// Use a dedicated stream so shooting, shopping and weather never affect the
+// rotation. The first-to-three match visits each world once before repeats.
+function casualRules(seed,round=1) {
+  const worlds=Object.keys(casualWorlds);
+  const random=randomStream(Math.imul(seed+1,0x9e3779b1));
+  const first=seed===0?1:0; // Seed zero always opens on the illustrated desert.
+  for(let i=worlds.length-1;i>first;i--) {
+    const j=first+Math.floor(random()*(i+1-first));
+    [worlds[i],worlds[j]]=[worlds[j],worlds[i]];
+  }
+  return casualWorlds[worlds[(round-1)%worlds.length]];
+}
+
+function normalizeRules(input={}) {
+  if(!input || typeof input!=='object' || Array.isArray(input)) throw new TypeError('Expected match settings');
+  for(const key of Object.keys(input)) if(!Object.hasOwn(CASUAL,key)) throw new Error('Unknown rule '+key);
+  if(Object.hasOwn(input,'world') && !ruleFields.world.choices.includes(input.world))
+    throw new RangeError('Invalid setting for world');
+  // Casual snapshots carry the exact defaults of their current world. A
+  // caller explicitly choosing a world (including the desert) pins it in Sandbox.
+  const casual=input.mode==='casual';
+  const r={...CASUAL,...(casual?{}:WORLD_DEFAULTS[input.world]),...input};
+  if(input.mode===undefined && Object.hasOwn(input,'world')) r.mode='sandbox';
+  // Earlier version 1 Casual saves used all six original weapon slots.
+  if(input.mode==='casual' && r.weapons===63) r.weapons=ALL_WEAPONS;
+  if(r.version!==RULE_VERSION) throw new Error('Unsupported settings version');
+  if(!['casual','sandbox'].includes(r.mode)) throw new Error('Unknown mode');
+  for(const [key,field] of Object.entries(ruleFields)) {
+    const n=r[key];
+    const valid=field.choices ? field.choices.includes(n)
+      : typeof field.value==='boolean' ? typeof n==='boolean'
+      : Number.isInteger(n) && n>=field.min && n<=field.max && (n-field.min)%(field.step||1)===0;
+    if(!valid) throw new RangeError('Invalid setting for '+key);
+    if(casual && n!==casualWorlds[r.world][key]) throw new Error('Casual rules are fixed');
+    if(!casual && n!==field.value) r.mode='sandbox';
+  }
+  if(r.bots>=1<<r.seats) throw new RangeError('Bot assigned to a missing seat');
+  return Object.freeze(r);
+}
+
+function tankStats(player,rules) {
+  const spec=chassis[player.chassis];
+  return {health:Math.round(spec.health*rules.hull/100),
+    fuel:Math.round(spec.fuel*rules.fuel/100),speed:spec.speed};
+}
+function shopOpen(rules) {
+  return rules.shop && rules.ammunition==='limited' && rules.weapons!==1;
+}
+const allowedWeapon=(rules,i)=>Number.isInteger(i) && i>=0 && i<weapons.length && !!(rules.weapons & (1<<i));

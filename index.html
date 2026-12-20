@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Scorched Land</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="src/client/style.css">
+  <link rel="stylesheet" href="src/client/garage.css">
+  <link rel="stylesheet" href="src/client/setup.css">
+  <script defer src="src/client/audio.js"></script>
+  <script defer src="src/rendering/effects.js"></script>
+  <script defer src="src/simulation/rules.js"></script>
+  <script defer src="src/simulation/weapons.js"></script>
+  <script defer src="src/simulation/physics.js"></script>
+  <script defer src="src/simulation/terrain.js"></script>
+  <script defer src="src/simulation/hazards.js"></script>
+  <script defer src="src/simulation/duel.js"></script>
+  <script defer src="src/simulation/cpu.js"></script>
+  <script defer src="src/rendering/terrain-art.js"></script>
+  <script defer src="src/rendering/atmosphere.js"></script>
+  <script defer src="src/rendering/hazard-art.js"></script>
+  <script defer src="src/rendering/world-atmosphere.js"></script>
+  <script defer src="src/rendering/world-art.js"></script>
+  <script defer src="src/rendering/tactical-art.js"></script>
+  <script defer src="src/rendering/art.js"></script>
+  <script defer src="src/client/garage.js"></script>
+  <script defer src="src/client/setup.js"></script>
+  <script defer src="src/client/controls.js"></script>
+</head>
+<body>
+  <main aria-label="Scorched Land">
+    <img hidden id="atlas" src="assets/art/sunset-duel.png" alt="">
+    <img hidden id="worldSheet" src="assets/art/four-landscapes.png" alt="">
+    <img hidden id="worldSkies" src="assets/art/world-skies.png" alt="">
+    <img hidden id="worldEarth" src="assets/art/world-earth.png" alt="">
+    <canvas width="1672" height="941" aria-label="Artillery duel. Click the sky or use up and down to aim. Hold Space or Fire to charge, release to fire. Escape cancels a charge or opens the menu."></canvas>
+    <div role="group" id="hud" aria-label="Duel controls">
+      <span class="drive-target left"><button id="left" class="drive" aria-label="Drive left" data-hint="Drive left [A]">◀</button></span>
+      <span id="fuel">Fuel <b></b></span>
+      <span class="drive-target right"><button id="right" class="drive" aria-label="Drive right" data-hint="Drive right [D]">▶</button></span>
+      <button id="ability"></button>
+      <button id="maps" aria-label="Match menu" aria-haspopup="dialog" aria-controls="menu" aria-keyshortcuts="Escape" data-hint="Menu [Esc]">☰</button>
+      <button id="weapon" aria-label="Choose weapon" aria-controls="picker" data-hint="Arsenal  [Q]"></button>
+      <button id="angle" aria-label="Adjust angle" data-hint="Angle  [↑ ↓]"></button>
+      <meter id="power" class="sr" min="0" max="100" aria-label="Launch power"></meter>
+      <button id="fire" aria-label="Hold to charge, release to fire" aria-keyshortcuts="Space" data-hint="Hold to charge [Space]"></button>
+    </div>
+    <div id="status" role="status" class="sr"></div>
+    <div id="toast" hidden></div>
+    <button id="replayStop" class="box" hidden>Replay · Skip</button>
+    <section id="picker" hidden class="box" aria-label="Weapon selection">
+      <header><strong>Arsenal</strong><span id="loadout"></span><button id="closePicker" aria-label="Close arsenal">×</button></header>
+      <div id="rack"></div>
+      <div id="weaponInfo"></div>
+    </section>
+    <section id="adjust" class="box" hidden aria-label="Angle settings">
+      <output for="range"></output>
+      <div>
+        <button id="minus" aria-label="Decrease">−</button>
+        <input type="range" id="range" min="2" max="88" aria-label="Angle">
+        <button id="plus" aria-label="Increase">+</button>
+      </div>
+      <button id="face"></button>
+    </section>
+    <dialog id="menu" class="box">
+      <h1>Scorched Land</h1>
+      <p id="score"></p>
+      <div id="guide">
+        <p>Hold Space or Fire to charge. Release to shoot. High arcs drift farther in the wind.</p>
+        <div><kbd>A D</kbd> Drive <kbd>↑ ↓</kbd> Aim</div>
+        <div><kbd>Q</kbd> Arsenal <kbd>E</kbd> Ability</div>
+        <div><kbd>F</kbd> Turn <kbd>Esc</kbd> Menu</div>
+      </div>
+      <p id="mapName"></p>
+      <div class="match-buttons">
+        <button id="worlds">Worlds ›</button>
+        <button id="matchSetup">Match setup <span></span></button>
+      </div>
+      <div id="matchOpts">
+        <button id="garageOpen">Garage &amp; shop</button>
+        <button id="replay">Replay shot</button>
+        <button id="mode"></button>
+        <button id="sound"></button>
+        <button id="daily">Daily duel</button>
+        <button id="reset">Restart match</button>
+        <button id="newMap">New terrain</button>
+        <button id="classic">Classic map</button>
+      </div>
+      <button id="resume" class="primary">Resume</button>
+    </dialog>
+  </main>
+</body>
+</html>
