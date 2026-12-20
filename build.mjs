@@ -38,6 +38,8 @@ const html = page
   .replace(sheets[0][0], () => '<style>'+css+'</style>')
   .replace(styles, '')
   .replace(scripts, '')
+  // Embed one copy of each original, independent of browser codec support.
+  .replace(/<source type="image\/avif" srcset="assets\/avif\/[\w-]+\.avif">/g, '')
   .replace(/src="((?:assets\/art|concepts\/worlds-06-10)\/[\w-]+\.png)"/g, (_,path) => 'src="'+data(new URL(path,root),'image/png')+'"')
   .replace('</body>', () => '<script>\n'+joinScripts(files)+'\n</script>\n<!--\n'+read('assets/fonts/OFL.txt')+'\n-->\n</body>');
 

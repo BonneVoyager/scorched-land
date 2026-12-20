@@ -1,9 +1,9 @@
 // The workshop edits human players in a draft. Only the commit button
 // hands the selected loadouts and purchases back to the match.
-const openGarage = (() => {
+const {openGarage,drawGarageTank,paintNames} = (() => {
   const paintNames = ['Gold','Scarlet','Sky','Violet','Lime','Rose','Orange','Mint'];
 
-  function preview(canvas,player,rules) {
+  function drawGarageTank(canvas,player,rules) {
     const g=canvas.getContext('2d');
     g.imageSmoothingEnabled=false;
     const rect=(x,y,w,h,color)=>{
@@ -97,10 +97,10 @@ const openGarage = (() => {
     }
   }
 
-  return function openGarage(between,onCommit,onCancel) {
+  function openGarage(between,onCommit,onCancel) {
     const {rules}=game;
     const initial=between?game.players:freshRoster(game.players,rules);
-    const players=initial.map(p=>({...p,ammo:p.ammo.slice()}));
+    const players=initial.map((p,i)=>({...p,name:game.players[i].name,ammo:p.ammo.slice()}));
     const categories=[
       ['chassis','Chassis',chassis,true],
       ['gear','Gear',gear,rules.gear],
@@ -121,7 +121,7 @@ const openGarage = (() => {
       <header>
         <h2 id="garageHeading">Garage</h2>
         <div class="g-players" role="group" aria-label="Local players">${players.map((p,i)=>isBot(i)?'':
-          '<button data-player="'+i+'">'+p.name+
+          '<button data-player="'+i+'"><span></span>'+
           (rules.teams==='sides'?'<small>'+teamName(game.tanks[i].team)+'</small>':'')+'</button>').join('')}</div>
         <div class="g-wallet" aria-live="polite"></div>
       </header>
@@ -198,7 +198,7 @@ const openGarage = (() => {
         el.setAttribute('aria-pressed',i===active);
       });
       find('.g-wallet').textContent=trading?p.credits+' credits':unlimited?'Unlimited':'Shop off';
-      preview(find('.g-build canvas'),p,rules);
+      drawGarageTank(find('.g-build canvas'),p,rules);
       all('[data-paint]').forEach((el,i)=>el.setAttribute('aria-pressed',i===p.paint));
       const stats=tankStats(p,rules);
       for(const [key,,choices,enabled] of categories) {
@@ -252,8 +252,12 @@ const openGarage = (() => {
       }
       refreshGarage();
     };
+    for(const button of all('[data-player]')) {
+      button.firstElementChild.textContent=players[+button.dataset.player].name;
+    }
     inspect(0);
     refreshGarage();
     dialog.showModal();
-  };
+  }
+  return {openGarage,drawGarageTank,paintNames};
 })();

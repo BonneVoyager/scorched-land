@@ -26,8 +26,8 @@ function drawPanorama(g,width,paint,align=.5,scale=1) {
 // Trace the collision surface inside the solid rock. The extra column of
 // shadow keeps the edge readable even in front of the sun. Following the
 // lower neighbor down each step also outlines vertical blast walls.
-function paintRim(g,heights,scars,classic) {
-  for(let i=0;i<heights.length;i++) {
+function paintRim(g,heights,scars,classic,first=0,end=heights.length) {
+  for(let i=first;i<end;i++) {
     const x=i*CELL, y=heights[i];
     const left=heights[i-1]??y, right=heights[i+1]??y;
     const wall=Math.max(y,left,right);

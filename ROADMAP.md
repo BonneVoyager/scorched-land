@@ -8,7 +8,7 @@ King of the Hill rewards control of the central ridge. Survival and the Kiln bos
 
 The [first balance pass](BALANCE.md) covers CPU targeting, shopping and weapon prices. The opening tank won 50.68% of 4,000 mirrored CPU duels overall and 53.25% on held-out seeds. Human play and the new objectives need separate testing.
 
-The Node room host validates live commands, timestamps input, enforces turn deadlines and coordinates purchases across all seats. Local and hosted simulations use the same fixed time step, bot decisions and team rotation. Browser tests replay a full Crossfire rotation against a room created from the exported preset. The playable client is still offline.
+The Node room host validates live commands, timestamps input, enforces turn deadlines and coordinates purchases across all seats. Local and hosted simulations use the same fixed time step, bot decisions and team rotation. Browser tests replay a full Crossfire rotation against a room created from the exported preset. The browser can now switch between local simulation and a host snapshot feed. Tests connect the two through an in-memory transport. The playable game is still offline.
 
 [All ten worlds](concepts/landscapes.md) are playable at [four widths](README.md#map-size) in Sandbox and the map editor. Presets, replays and rooms retain the width. The minimap and camera are local to each player. The browser and room host both simulate the jungle reservoirs, lunar gravity, underwater plumes and collapsing rooftops. [Five more worlds](concepts/worlds-06-10/README.md) add folding terrain, sticky honey, a timed hammer, ricochet bumpers and breakable ice shelves. Sandbox gives each setting a short illustrated guide.
 
@@ -21,12 +21,19 @@ The Node room host validates live commands, timestamps input, enforces turn dead
 - [CPU skill](README.md#teams-and-bots) offers Rookie, Standard and Veteran with any pilot style. Bots can weigh a supply run against fuel, hazards and time left.
 - [Match statistics](README.md#match-statistics) track direct hits, damage, eliminations and tactical contributions across rounds.
 
+### Multiplayer preparation
+
+- Guest play and up to eight Player 1 profiles with saved tank builds and lifetime totals.
+- Full local match replays with seeking, playback speeds and the last five completed games saved in the browser.
+- Independent browser and Node simulations checked throughout multi-round matches, terrain changes, shop transactions, CPU turns and simultaneous fire.
+- Web artwork reduced to 6.09 MB on AVIF-capable browsers, localized terrain redraws and a repeatable snapshot size report.
+
 ## Next multiplayer milestone
 
 1. Connect two browser clients to a private room over WebSockets. Reserve bot seats and bind each human connection to one open seat. Show the seed, rules, teams and builds before everyone readies up. Lock the settings at match start. Repeat with eight seats and mixed teams.
 2. Run the host clock independently from the clients. Send live drive, facing, aim, weapon, ability and charge inputs with sequence numbers. Broadcast accepted inputs and periodic snapshots. Predict the local charge meter, then reconcile it against the host. Measure delayed releases on high-latency connections.
 3. Reconnect from a snapshot and the latest accepted sequence number. Test duplicate inputs, dropped releases, background tabs, late joins and disconnects during shopping. Decide how long to hold a disconnected player's seat in untimed rooms.
-4. Save full matches as a versioned starting configuration and an ordered log of accepted events. Check playback across browsers. Include periodic checkpoints for seeking and diagnosing divergence.
+4. Extend the local replay viewer to hosted recordings. Collect the ordered events accepted by the room, including each seat’s shopping commands. Check playback across browsers and compare checkpoints to diagnose divergence.
 
 The first online mode keeps alternating turns. For concurrent planning in online volleys, test private orders, a shared deadline, disconnect handling and conflicts between movement orders. The existing room already handles the simultaneous launch and its consequences.
 

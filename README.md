@@ -4,13 +4,19 @@ After cloning or downloading the repository, open [index.html](index.html) in a 
 
 ![Animated Scorched Land title screen with two tanks trading shots at sunset](concepts/main-menu.png)
 
-Choose **Play casual** for a duel against Rust. The game shuffles all ten worlds. Win three rounds to take the match. Press **Esc** or tap **☰** in the bottom-right corner and choose **Match options** to switch **Opponent** to local two-player, change worlds or set up a Sandbox match for up to eight tanks. The status bar marks local players by seat (**P1** through **P8**) and computer-controlled tanks as **CPU**. Local players take turns on the same device. The [Node room host](#real-time-room-host) runs the same simulation for multiplayer development. Online play still needs a network service and client.
+Choose **Play casual** for a duel against Rust. The game shuffles all ten worlds. Win three rounds to take the match. Press **Esc** or tap **☰** in the bottom-right corner and choose **Match options** to switch **Opponent** to local two-player, change worlds or set up a Sandbox match for up to eight tanks. The status bar marks local players by seat (**P1** through **P8**) and computer-controlled tanks as **CPU**. Local players take turns on the same device. The [Node room host](#real-time-room-host) runs the same simulation for multiplayer development. A browser adapter accepts room snapshots, but online play still needs a live connection and room service.
 
-[Modes](#game-modes) · [Firing range](#firing-range) · [Controls](#controls) · [Match stats](#match-statistics) · [Map size](#map-size) · [Worlds](#choose-a-world) · [Supplies](#supply-drops) · [Weather](#weather-and-chain-reactions) · [Map editor](#map-editor) · [Sandbox](#sandbox-settings) · [Teams and bots](#teams-and-bots) · [Garage](#garage) · [Weapons](#weapons) · [Sharing](#share-and-replay) · [Development](#development)
+[Profiles](#player-profiles) · [Replays](#share-and-replay) · [Modes](#game-modes) · [Firing range](#firing-range) · [Controls](#controls) · [Match stats](#match-statistics) · [Map size](#map-size) · [Worlds](#choose-a-world) · [Supplies](#supply-drops) · [Weather](#weather-and-chain-reactions) · [Map editor](#map-editor) · [Sandbox](#sandbox-settings) · [Teams and bots](#teams-and-bots) · [Garage](#garage) · [Weapons](#weapons) · [Sharing](#share-and-replay) · [Development](#development)
 
 For a quick team match, choose **Sandbox → Presets → Crossfire → Start match** from the main menu. Try knocking Nova into the central valley. Jade can follow up on your next team turn.
 
 ![Crossfire on Monsoon Steps, with Mica and Jade facing Nova and Rust across a flooded valley](concepts/crossfire.png)
+
+## Player profiles
+
+You can play immediately as Mica. Select the pilot name in the top right of the main menu to edit Player 1 or create another profile. Choose a name of up to eight characters, a chassis, paint, gear and an ability. **Save & use** applies the build to new matches. Garage changes stay with the match. A match in progress keeps its original pilot when you switch profiles.
+
+The game tracks matches, wins, shots, hit rate, damage and knockouts for each pilot. Only completed matches count. Daily duels, practice and replays leave these totals alone. The browser stores up to eight profiles locally. If storage is unavailable, you can still play as a guest and edit profiles for this tab.
 
 ## Game modes
 
@@ -281,6 +287,8 @@ In the Garage, browse three pages of six weapons. Select a name to inspect it. U
 
 - **Share a setup.** In **Sandbox → Presets**, choose **Copy preset**. Paste into **Rules & seed** on the other device, choose **Load text**, then **Start match**. If the browser denies clipboard access, copy the selected text manually. The three save slots depend on browser storage, which may be unavailable for local files.
 - **Reproduce a landscape.** A URL with a seed, world or map size skips the title. Append `?seed=54520` to the file URL to repeat a Casual rotation. Use `?seed=0` to start on the illustrated classic desert. Pin a world and width with `?world=moon&size=massive&seed=123`. **New terrain** changes the opening world in Casual and keeps the selected world and size in Sandbox.
+- **Watch a match.** Select **Replays** in the top left of the main menu for your last five finished matches on this device. **Pause → Stats → Watch match** plays the current match up to the pause. Replays include movement, shots, CPU decisions, loadout changes and purchases. The timeline skips time spent in menus. Exiting returns to the original screen and preserves the live game.
+- **Control playback.** Press **Space** to play or pause, drag the timeline to seek, or use **← / →** to skip five seconds. The speed button cycles through 0.5×, 1×, 2× and 4×. Press **Esc** to exit. If browser storage is unavailable, recordings last only for this tab.
 - **Replay a volley.** Once a shot settles, choose **Replay last shot** to watch it in a copy of the pre-shot state. Returning to the live game preserves the score and ammo. The latest shot stays in memory until a new round or reload.
 - **Repeat a match.** **Restart match** and **Rematch** restore the starting seed, rules and loadouts. **Daily duel** on the main menu uses the UTC calendar date, Casual rules, standard builds and the CPU. Different inputs can change terrain, CPU decisions and the outcome.
 
@@ -308,6 +316,16 @@ When adding a simulation script, include it in [index.html](index.html) and [sou
 - [physics.js](src/simulation/physics.js) integrates motion and handles collisions. [weapons.js](src/simulation/weapons.js) defines the arsenal and tactical effects. [terrain.js](src/simulation/terrain.js) and [hazards.js](src/simulation/hazards.js) generate and update the terrain, materials and liquids. [worlds.js](src/simulation/worlds.js) handles the five new landmarks. The height field supports craters but no persistent tunnels or overhangs.
 - [controls.js](src/client/controls.js) translates input, schedules frames and routes events. [navigation.js](src/client/navigation.js) handles the minimap and camera gestures. [camera.js](src/rendering/camera.js) maps between the viewport and battlefield coordinates. [setup.js](src/client/setup.js) and [garage.js](src/client/garage.js) edit draft rules and loadouts. [setup-guide.js](src/client/setup-guide.js) illustrates each setting using the draft.
 - `art.js`, `terrain-art.js`, `tactical-art.js`, `atmosphere.js`, `hazard-art.js`, `effects.js` and `audio.js` present the game. `world-art.js` clips ground to the live ridge. `world-atmosphere.js` and `expansion-art.js` animate weather and world events. The title, score, soundscapes and shot camera use presentation clocks or read match state. They never advance the simulation.
+
+### Sessions and replays
+
+[sessions.js](src/client/sessions.js) routes player input and clock updates. A local session runs the fixed-step simulation. A room session forwards sequenced commands and accepts state from the host, even with the settings dialog open. The browser never advances a hosted match on its own.
+
+From the main menu, a transport can call `attachRoom(seat, send, snapshot)` with a trusted seat assignment, a callback that delivers a command packet, and the initial room snapshot. The returned object exposes `receive(snapshot)`, `ready(buy)` and `leave()`. The latter restores the previous local session. The adapter rejects stale acknowledgments, restores shared ammo and sparse terrain marks after JSON transport, and resumes sequencing from the assigned seat. It does not open a socket or assign seats.
+
+[replays.js](src/client/replays.js) plays a versioned starting roster, seed and rules, followed by ordered commands at simulation ticks. The round event contains the committed roster before CPU purchases. Playback rebuilds up to 64 in-memory checkpoints and discards them on exit. Saved recordings and profiles use separate local storage keys.
+
+Run `node tools/snapshots.mjs` to measure the JSON and gzip sizes of an opening, a flight and the resulting field. At seed 54521, the opening snapshot measured 10,391 bytes for two tanks on Standard desert and 21,578 bytes for eight on Massive jungle. The gzip column estimates compression for comparison. No transport is active.
 
 ### Real-time room host
 
@@ -398,6 +416,10 @@ node build.mjs
 node tests/charge.cjs
 node tests/facing.cjs
 node tests/match.cjs
+node tests/profiles.cjs
+node tests/replays.cjs
+node tests/sessions.cjs
+node tests/synchronization.cjs
 node tests/range.cjs
 node tests/statistics.cjs
 node tests/setup.cjs
@@ -405,6 +427,7 @@ node tests/setup-guide.cjs
 node tests/dropdowns.cjs
 node tests/fuel.cjs
 node tests/terrain-contrast.cjs
+node tests/terrain-cache.cjs
 node tests/world-play.cjs
 node tests/new-world-art.cjs
 node tests/new-world-editor.cjs
@@ -420,6 +443,10 @@ node tests/icons.cjs
 ```
 
 ### Art and fonts
+
+The web entry point uses AVIF scenery with PNG fallbacks. Art requests total 6.09 MB on AVIF-capable browsers, down from 28.23 MB with PNGs. The sprite atlas and portable build retain the original PNGs. After editing scenery, run `node tools/scenery.mjs` with libavif's `avifenc` installed and commit the regenerated files in [assets/avif](assets/avif). Regular builds use the checked-in assets.
+
+The renderer caches unchanged terrain columns. [terrain-cache.cjs](tests/terrain-cache.cjs) compares the pixels after a local crater and new cover with a complete redraw on each of the ten Massive maps.
 
 The [icon artwork](assets/icons) uses a compact gold tank for tabs and a sunset battlefield for home screens. After editing the SVGs, run `npm run icons` with Playwright and Chrome installed. Commit the generated PNGs and `favicon.ico` alongside the source artwork. The standard build embeds these icons and the [web app manifest](site.webmanifest) in the portable file.
 

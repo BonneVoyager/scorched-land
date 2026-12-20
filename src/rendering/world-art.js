@@ -155,7 +155,7 @@ function paintAtlasEarth(g,map,row) {
   }
 }
 
-function paintWorld(g,sky,map,earth) {
+function paintWorld(g,sky,map,earth,first=0,end=game.land.length) {
   const {land:ridge,scars}=game;
   const {cap,rim,face,dark,soil}=worldMaterials[map.world];
   const random=randomStream(Math.imul(map.seed,0x7145da39));
@@ -163,15 +163,26 @@ function paintWorld(g,sky,map,earth) {
   if(game.hazards.feature?.kind==='pinball') paintBumperMounts(g,game.hazards.feature.bumpers);
   g.save();
   g.beginPath();
-  for(let i=0;i<ridge.length;i++) g.rect(i*CELL,ridge[i],CELL,H-ridge[i]);
+  // One continuous contour avoids hundreds of intersecting clip rectangles.
+  g.moveTo(first*CELL,H);
+  for(let i=first;i<end;) {
+    const y=ridge[i];
+    g.lineTo(i*CELL,y);
+    do {i++;} while(i<end && ridge[i]===y);
+    g.lineTo(i*CELL,y);
+  }
+  g.lineTo(end*CELL,H);
+  g.closePath();
   g.clip();
   g.drawImage(earth.canvas,0,0);
   g.restore();
 
-  paintSurfaceDetails(g,map);
+  paintSurfaceDetails(g,map,first,end);
   // Draw the continuous rim last, so plants and rocks never obscure
   // the collision edge. Follow every vertical step with a dark keyline.
-  for(let i=0;i<ridge.length;i++) {
+  // Consume the same grain sequence as a full repaint.
+  for(let i=0;i<first;i++) random();
+  for(let i=first;i<end;i++) {
     const x=i*CELL,y=ridge[i],grain=random();
     const high=Math.max(y,ridge[i-1]??y,ridge[i+1]??y);
     const depth=high-y;
@@ -220,14 +231,15 @@ function paintWorld(g,sky,map,earth) {
   }
 }
 
-function paintSurfaceDetails(g,map) {
+function paintSurfaceDetails(g,map,first,end) {
   const {world}=map, {cap,rim,face,dark}=worldMaterials[world];
   const left=spawnX(map,0),right=spawnX(map,1);
   const random=randomStream(Math.imul(map.seed,0x1f679ab));
   const rect=(c,x,y,w,h)=>{g.fillStyle=c;g.fillRect(Math.round(x),Math.round(y),w,h);};
   // Separate seeds per tuft keep surviving plants in place through a blast.
-  for(let i=2;i<game.land.length-2;i+=2+Math.floor(random()*6)) {
+  for(let i=2;i<Math.min(end+6,game.land.length-2);i+=2+Math.floor(random()*6)) {
     const x=i*CELL,y=game.land[i], trait=random();
+    if(i<first-6) continue;
     if(game.scars[i]!==undefined || bellColumn(i) || poolAt(x) ||
       Math.abs(x-left)<60 || Math.abs(x-right)<60 || Math.abs(ground(x+4)-ground(x-4))>20) continue;
     if(world==='jungle') {
@@ -276,7 +288,7 @@ function worldHUD(g) {
       cut(g,sprite[part],()=>g.drawImage(sheet,...box,...box));
     }
     g.restore();
-    text(t.name.toUpperCase(),index?1495:186,32,38,cream,true);
+    text(t.name.toUpperCase(),index?1495:186,32,38,cream,true,110);
   });
   worldWind(g);
 }

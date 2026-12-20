@@ -116,7 +116,7 @@ function titleMenu(resumable=false) {
   document.title='Scorched Land';
   titleCanResume=resumable;
   titleOpen=true;
-  game.paused=true;
+  session.pause(true);
   closeTools();
   menu.close();
   $('title').hidden=false;
@@ -193,8 +193,7 @@ function initTitle() {
   };
   $('titleResume').onclick=resume;
   $('quick').onclick=()=>{
-    game.cpu=true;
-    resetGame(newSeed());
+    session.start(newSeed(),CASUAL,{cpu:true,retainBuilds:false});
     resume();
   };
   $('titleModes').onclick=()=>{bookSeed=newSeed();showBook();};
@@ -203,7 +202,7 @@ function initTitle() {
   $('titleEditor').onclick=()=>openEditor(startEditedMap,()=>{});
   $('titleDaily').onclick=()=>{
     const date=new Date().toISOString().slice(0,10);
-    resetGame(Math.floor(Date.parse(date)/86400000),undefined,date);
+    session.start(Math.floor(Date.parse(date)/86400000),CASUAL,{daily:date});
     resume();
   };
   $('titleOptions').onclick=showPreferences;

@@ -237,7 +237,8 @@ const openSetup=(()=>{
         b.hidden=i>=seats;
         const enemy=coop && i===1;
         b.disabled=i===0||enemy;
-        b.firstChild.textContent=enemy?(draft.objective==='boss'?'Kiln':'Raid'):seatNames[i];
+        b.firstChild.textContent=enemy?(draft.objective==='boss'?'Kiln':'Raid'):i?seatNames[i]:profiles.current().name;
+        if(!i && profiles.current().preferred) b.style.setProperty('--paint',paints[profiles.current().paint]);
         b.setAttribute('aria-pressed',bot);
         b.querySelector('span').textContent=bot?'CPU':'Human';
         const team=coop?(enemy?'Enemy':'Crew')+' · ':teams==='sides'?(i%2?'Tide':'Sun')+' · ':'';
@@ -359,6 +360,7 @@ const openSetup=(()=>{
       } else {
         fields.innerHTML=sectionBody(sections[page],draft.world);
         if(page==='land') find('[name=seed]').value=seed;
+        if(page==='match') find('[name=starter] [value=first]').textContent=profiles.current().name;
         if(page==='arsenal') all('.s-weapons canvas').forEach((canvas,i)=>
           drawWeaponIcon(canvas.getContext('2d'),i,0,0,canvas.width));
         for(const el of fields.querySelectorAll('[name]')) {

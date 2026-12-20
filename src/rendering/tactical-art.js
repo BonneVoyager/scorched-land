@@ -39,9 +39,9 @@ function drawWeaponIcon(g,index,x,y,size) {
 
 // Painted seams show the material that will take the next hit. Keep the
 // unbroken pale lip and its dark backing across every step of the ridge.
-function paintMaterials(g) {
+function paintMaterials(g,first=0,end=game.land.length) {
   const {land:ridge,hazards:{cover}}=game;
-  for(let i=0;i<ridge.length;i++) {
+  for(let i=first;i<end;i++) {
     if(bellColumn(i)) continue;
     const kind=materialAt(i),x=i*CELL,y=ridge[i];
     if(kind==='earth') continue;
@@ -248,7 +248,7 @@ function rosterHUD(g) {
       g.fillRect(x,76,145,3);
       g.fillRect(x,12,3,65);g.fillRect(x+142,12,3,65);
     }
-    text(t.name.toUpperCase(),x+43,31,24,c);
+    text(t.name.toUpperCase(),x+43,31,24,c,false,76);
     text(t.health?String(t.health):'OUT',x+111,31,23,t.health?cream:c);
     g.fillStyle='#59475e';g.fillRect(x+10,47,125,7);
     g.fillStyle=c;g.fillRect(x+10,47,Math.ceil(125*t.health/t.maxHealth),7);
@@ -271,7 +271,7 @@ function tankTag(t) {
   const tagX=clamp(x,55,fieldWidth()-55);
   ctx.fillStyle='#1b1529e6';ctx.fillRect(tagX-47,top,94,29);
   ctx.fillStyle=sides?sideColors[t.team]:c;ctx.fillRect(tagX-47,top+29,94,4);
-  text(t.name.toUpperCase(),tagX,top+15,22,c);
+  text(t.name.toUpperCase(),tagX,top+15,22,c,false,86);
   if(active) {
     ctx.fillStyle='#ffcf32';
     for(let j=0;j<5;j++)ctx.fillRect(x-14+j*3,top+35+j*3,28-j*6,3);

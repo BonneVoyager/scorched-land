@@ -7,7 +7,7 @@ const fuelDisplay=$('fuel'), fuelValue=fuelDisplay.querySelector('b');
 // embeds its manifest and can keep it even when launched from disk.
 if(location.protocol==='file:') document.querySelector('link[rel=manifest][href$=".webmanifest"]')?.remove();
 let toastTimer, lastPhase, lastTurn, holdSource;
-const input=action=>applyInput(game.active,action);
+const input=action=>!matchReplays.active && session.input(action);
 
 const newSeed=()=>1+Math.floor(Math.random()*999999);
 function newCasualSeed() {
@@ -55,19 +55,19 @@ function readout() {
 
 function refresh() {
   $('replayStop').hidden=!game.replaying;
-  $('left').disabled=$('right').disabled=!canAim()||!current().fuel;
+  $('left').disabled=$('right').disabled=!canControl()||!current().fuel;
   updateFuel();
   clearFuelWarning();
-  $('ability').disabled=!canAim()||current().used||!game.rules.abilities;
+  $('ability').disabled=!canControl()||current().used||!game.rules.abilities;
   document.title='Scorched Land · '+(game.practice?'Firing range':WORLD_NAMES[game.rules.world]);
   const ability=abilities[current().ability];
   $('ability').textContent=!game.rules.abilities?'Off':current().disabled?'Jammed':current().used?(current().anchored?'Anchored':'Used'):ability.name;
   $('ability').dataset.hint=ability.hint+' [E]';
-  $('angle').disabled=$('weapon').disabled=!canAim();
-  fireButton.disabled=!canAim() && !game.charge;
+  $('angle').disabled=$('weapon').disabled=!canControl();
+  fireButton.disabled=!canControl() && !(game.charge && session.controls(game.active));
   fireButton.setAttribute('aria-label','Hold to charge, release to '+(game.objective.kind==='volley'?'lock shot':'fire'));
   main.classList.toggle('charging',!!game.charge);
-  main.classList.toggle('busy',!canAim());
+  main.classList.toggle('busy',!canControl());
   const t=current();
   $('status').textContent=game.phase==='over'?game.result:
     t.name+(auto()?' (CPU)':'')+' · '+(game.charge?'Charging':game.phase)+(t.fuel?'':' · Out of fuel')+
@@ -76,7 +76,7 @@ function refresh() {
 }
 
 function setAngle(value) {
-  if(!canAim()) return;
+  if(!canControl()) return;
   const n=clamp(Math.round(value),+range.min,+range.max);
   if(current().angle===n || !input({type:'aim',angle:n})) return;
   sfx.play('aim');
@@ -84,7 +84,7 @@ function setAngle(value) {
 }
 
 function selectWeapon(n) {
-  if(!canAim()) return;
+  if(!canControl()) return;
   if(!allowedWeapon(game.rules,n)) return notify('Weapon disabled');
   if(!input({type:'weapon',index:n})) return notify('Out of stock');
   sfx.play('select');
@@ -94,30 +94,30 @@ function selectWeapon(n) {
 
 // Only the key or pointer that started a hold can release that shot.
 function startHold(source) {
-  if(!canAim()) return;
+  if(!canControl() || holdSource!=null) return;
   const seat=game.active;
   pump(performance.now());
-  if(!applyInput(seat,{type:'press'})) return;
+  if(!session.input({type:'press'},seat)) return;
   holdSource=source;
   closeTools();
   refresh();
 }
 function endHold(source) {
-  if(holdSource!==source||!game.charge) return;
+  if(holdSource!==source || (session.local && !game.charge)) return;
   pump(performance.now());
   input({type:'release'});
   holdSource=null;
   refresh();
 }
 function cancelHold() {
-  if(!game.charge) return;
+  if(!game.charge && holdSource==null) return;
   input({type:'cancel'});
   holdSource=null;
   refresh();
 }
 
 fireButton.onpointerdown=e=>{
-  if(e.button!==0 || !canAim()) return;
+  if(e.button!==0 || !canControl()) return;
   e.preventDefault();
   fireButton.setPointerCapture(e.pointerId);
   startHold(e.pointerId);
@@ -130,14 +130,17 @@ fireButton.oncontextmenu=e=>e.preventDefault();
 window.addEventListener('keyup',e=>{
   if(e.key===' ') endHold('space');
 });
-window.addEventListener('blur',()=>{game.drive=0;cancelHold();});
-document.addEventListener('visibilitychange',()=>{
-  if(document.hidden) {game.drive=0;cancelHold();}
-});
+function stopControls() {
+  if(!game.tanks || game.replaying || matchReplays.active) return;
+  if(game.drive || session.drivePending) input({type:'drive',dir:0});
+  cancelHold();
+}
+window.addEventListener('blur',stopControls);
+document.addEventListener('visibilitychange',()=>{if(document.hidden) stopControls();});
 
 function resume() {
   leaveTitle();
-  game.paused=false;
+  session.pause(false);
   menu.close();
   document.activeElement?.blur();
   prev=performance.now();
@@ -147,14 +150,14 @@ function resume() {
   refresh();
 }
 function restartMatch() {
-  resetGame(game.seed,game.initial,game.daily,game.rules);
+  session.start(game.seed,game.rules,{players:game.initial,daily:game.daily});
   resume();
 }
 function workshop(between) {
   menu.close();
   openGarage(between,players=>{
-    if(between) nextRound(players);
-    else resetGame(game.seed,players,'',game.rules);
+    if(between) session.next(players);
+    else session.start(game.seed,game.rules,{players});
     resume();
   },showMenu);
 }
@@ -164,13 +167,12 @@ function mute() {
   if (!menu.open) notify(sfx.muted?'Sound off':'Sound on');
   sfx.play('select');
 }
-function newMatch(seed,rules) {
-  resetGame(seed,freshRoster(game.players,rules),'',rules);
+function newMatch(seed,rules,cpu=game.cpu) {
+  session.start(seed,rules,{cpu});
   resume();
 }
 function startEditedMap(seed,rules,cpu) {
-  game.cpu=cpu;
-  newMatch(seed,rules);
+  newMatch(seed,rules,cpu);
 }
 function finishReplay() {
   restoreMatch();
@@ -185,7 +187,7 @@ $('maps').onclick=()=>{
 };
 
 function activate() {
-  if(!canAim()) return;
+  if(!canControl()) return;
   closeTools();
   if(!game.rules.abilities) return notify('Abilities disabled');
   if(!input({type:'ability'})) notify(current().used?'Already used':'Hull at full health');
@@ -218,17 +220,18 @@ for(const [id,dir] of [['left',-1],['right',1]]) {
   const button=$(id);
   // The target still receives a tap when the empty tank's button is disabled.
   button.parentElement.onpointerdown=e=>{
-    if(!canAim() || e.button!==0) return;
+    if(!canControl() || e.button!==0) return;
     e.preventDefault();
     if(startDrive(dir)) button.setPointerCapture(e.pointerId);
   };
   button.oncontextmenu=e=>e.preventDefault();
   button.onpointercancel=button.onpointerup=button.onlostpointercapture=()=>{
-    if(game.drive===dir) input({type:'drive',dir:0});
+    if(session.drivePending || game.drive===dir) input({type:'drive',dir:0});
   };
 }
 window.addEventListener('keyup',e=>{
-  if(directions[e.key.toLowerCase()]===game.drive) input({type:'drive',dir:0});
+  const dir=directions[e.key.toLowerCase()];
+  if(dir && (session.drivePending || dir===game.drive)) input({type:'drive',dir:0});
 });
 
 $('weapon').onclick=()=>{
@@ -273,7 +276,7 @@ range.oninput=()=>setAngle(+range.value);
 $('plus').onclick=()=>setAngle(current().angle+1);
 $('minus').onclick=()=>setAngle(current().angle-1);
 $('face').onclick=()=>{
-  if(canAim() && input({type:'face',dir:-current().dir})) {
+  if(canControl() && input({type:'face',dir:-current().dir})) {
     sfx.play('aim');
     readout();
   }
@@ -298,6 +301,7 @@ window.addEventListener('keydown',e=>{
   if(main.inert || e.altKey || e.ctrlKey || e.metaKey || !game.tanks) return;
   sfx.unlock();
   const key=e.key.toLowerCase();
+  if(matchReplays.active) return matchReplays.key(e);
   if(titleOpen) {
     if(document.querySelector('dialog[open]') || e.repeat) return;
     if(key==='escape' && titleCanResume) resume();
@@ -319,7 +323,7 @@ window.addEventListener('keydown',e=>{
   if(key==='escape') {
     e.preventDefault();
     if(e.repeat) return;
-    if(game.charge) cancelHold();
+    if((game.charge || holdSource!=null) && session.controls(game.active)) cancelHold();
     else if(!picker.hidden || !adjust.hidden) closeTools();
     else showMenu();
     return;
@@ -330,7 +334,7 @@ window.addEventListener('keydown',e=>{
     if(!e.repeat) startHold('space');
     return;
   }
-  if(!canAim()) return;
+  if(!canControl()) return;
   if(navigateKey(key)) {e.preventDefault();return;}
   const step=e.shiftKey?5:1;
   const number=e.code.match(/^(?:Digit|Numpad)([1-9])$/);
@@ -354,10 +358,15 @@ function pump(now) {
   // Limit catch-up after backgrounding. Input edges and frames share the clock.
   accumulator+=Math.min(.25,(now-prev)/1000);
   prev=now;
-  while(accumulator>=STEP-1e-10) { tick(); fx.update(STEP); accumulator-=STEP; }
+  while(accumulator>=STEP-1e-10) { session.step(); fx.update(STEP); accumulator-=STEP; }
 }
 function frame(now) {
   sfx.update(game,titleOpen);
+  if(matchReplays.active) {
+    matchReplays.frame(now);
+    requestAnimationFrame(frame);
+    return;
+  }
   if(titleOpen && !reduceMotion.matches) drawTitle(now);
   if(!game.paused) {
     pump(now);
@@ -366,7 +375,7 @@ function frame(now) {
     updateFuel();
     if(!current().fuel && !$('left').disabled) {
       refresh();
-      if(canAim() && game.turn===lastTurn) warnFuel();
+      if(canControl() && game.turn===lastTurn) warnFuel();
     }
     if(game.charge) {
       $('power').value=current().power;
@@ -387,6 +396,8 @@ function frame(now) {
 
 function start() {
   prepareArt();
+  profiles.init();
+  matchReplays.init();
   initTitle();
   initPauseMenu();
   const params=new URLSearchParams(location.search);
@@ -394,7 +405,7 @@ function start() {
   const settings={};
   if(Object.hasOwn(WORLD_NAMES,world)) settings.world=world;
   if(Object.hasOwn(mapSizes,size)) Object.assign(settings,{mode:'sandbox',mapSize:size});
-  resetGame(/^\d{1,6}$/.test(seed) ? Number(seed) : newSeed(),undefined,'',
+  session.start(/^\d{1,6}$/.test(seed) ? Number(seed) : newSeed(),
     Object.keys(settings).length?settings:CASUAL);
   lastPhase=game.phase;
   lastTurn=game.turn;

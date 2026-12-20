@@ -5,7 +5,10 @@
   const bar=screen.querySelector('[role=progressbar]');
   const caption=screen.querySelector('[role=status]');
   const retry=screen.querySelector('button');
-  const art=document.querySelectorAll('main > img');
+  // A <picture> still counts as a single download. The browser selects
+  // compressed scenery or the original PNG before the img fires "load".
+  const artSelector='main > img, main > picture > img';
+  const art=document.querySelectorAll(artSelector);
   const total=art.length+2;
   let loaded=0;
   bar.style.setProperty('--step',100/total+'%');
@@ -17,7 +20,7 @@
     retry.hidden=false;
   }
   function onError(event) {
-    if(event.target instanceof HTMLScriptElement || event.target===window || event.target.matches?.('main > img')) fail();
+    if(event.target instanceof HTMLScriptElement || event.target===window || event.target.matches?.(artSelector)) fail();
   }
   function advance() {
     if(!retry.hidden) return;

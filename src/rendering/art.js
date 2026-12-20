@@ -131,10 +131,8 @@ function terrain(view) {
     painted=-1;
   }
   if (painted !== game.revision) {
+    repaintGround(map,painted<0);
     painted=game.revision;
-    if(map.world) paintWorld(land,generated,map,earthLayer);
-    else paintDesert(map);
-    paintMaterials(land);
   }
   ctx.drawImage(land.canvas,0,0);
   if(view) {
@@ -149,9 +147,52 @@ function terrain(view) {
   drawObjective(ctx);
 }
 
-function paintDesert(map) {
+// A slide changes a few columns at 60 Hz. Keep the unaltered rock in
+// the canvas, but restore the entire vertical strip behind a moving bank.
+// Check visual inputs only on revisions; map changes always repaint in full.
+let groundCache;
+function repaintGround(map,fresh) {
+  const {land:ridge,scars,hazards:{cover,depth}}=game;
+  const count=ridge.length;
+  if(fresh) groundCache={height:[],cut:[],wet:[],kind:[],bottom:[]};
+  const prev=groundCache;
+  let first=count,end=0;
+  for(let i=0;i<count;i++) {
+    // A snapshot can replace every cover object without moving a pixel.
+    const cut=scars[i]!==undefined, wet=Math.abs(depth[i])>=2, top=cover[i];
+    if(prev.height[i]===ridge[i] && prev.cut[i]===cut && prev.wet[i]===wet &&
+       prev.kind[i]===top?.kind && prev.bottom[i]===top?.bottom) continue;
+    prev.height[i]=ridge[i];
+    prev.cut[i]=cut;
+    prev.wet[i]=wet;
+    prev.kind[i]=top?.kind;
+    prev.bottom[i]=top?.bottom;
+    first=Math.min(first,i);
+    end=i+1;
+  }
+  if(!end) return;
+  // Plants reach across the neighboring rim. Never clip through a scaled
+  // bumper mount: a change under one edge may shift the entire collar.
+  first=Math.max(0,first-7);
+  end=Math.min(count,end+7);
+  for(const {x,rx} of game.hazards.feature?.bumpers||[]) {
+    if(x+rx<=first*CELL || x-rx>=end*CELL) continue;
+    first=Math.min(first,Math.floor((x-rx)/CELL));
+    end=Math.max(end,Math.ceil((x+rx)/CELL));
+  }
+  land.save();
+  land.beginPath();
+  land.rect(first*CELL,0,(end-first)*CELL,H);
+  land.clip();
+  if(map.world) paintWorld(land,generated,map,earthLayer,first,end);
+  else paintDesert(map,first,end);
+  paintMaterials(land,first,end);
+  land.restore();
+}
+
+function paintDesert(map,first=0,end=game.land.length) {
   land.drawImage(map.seed || map.formation ? generated.canvas : scene.canvas,0,0);
-  for (let i=0;i<game.land.length;i++) {
+  for (let i=first;i<end;i++) {
     if (game.scars[i]===undefined) continue;
     const x=i*CELL, y=game.land[i];
     const grass = [[44,95],[318,374],[440,489],[1140,1195],[1484,1528],[1604,1648]];
@@ -167,7 +208,7 @@ function paintDesert(map) {
     land.fillStyle='#812634';
     land.fillRect(x,y,CELL,6+n);
   }
-  paintRim(land,game.land,game.scars,!map.seed && !map.formation);
+  paintRim(land,game.land,game.scars,!map.seed && !map.formation,first,end);
 }
 
 // Recolor only the tank ink. Preserve the atlas shadows and bright glints.
@@ -292,17 +333,17 @@ function guide(t) {
   ctx.globalAlpha=1;
 }
 
-function text(value,x,y,size,color=cream,stroke=false) {
+function text(value,x,y,size,color=cream,stroke=false,maxWidth=W) {
   ctx.font='700 '+size+'px Pixelify,monospace';
   ctx.textAlign='center';
   ctx.textBaseline='middle';
   if(stroke) {
     ctx.strokeStyle=ink;
     ctx.lineWidth=7;
-    ctx.strokeText(value,x,y);
+    ctx.strokeText(value,x,y,maxWidth);
   }
   ctx.fillStyle=color;
-  ctx.fillText(value,x,y);
+  ctx.fillText(value,x,y,maxWidth);
 }
 
 function shell(p) {
@@ -328,7 +369,7 @@ function shell(p) {
 function hud() {
   // Keep the status strip and controls steady during recoil.
   const many=game.tanks.length>2 || isCoop(game.rules);
-  const atlasHUD=!game.map.world && fieldWidth()===W;
+  const atlasHUD=!game.map.world && fieldWidth()===W && game.tanks.every((t,i)=>t.name===seatNames[i]);
   if(many) rosterHUD(ctx);
   else if(!atlasHUD) worldHUD(ctx);
   else ctx.drawImage(atlas,0,0,W,90,0,0,W,90);

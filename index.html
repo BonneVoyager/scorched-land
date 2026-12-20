@@ -29,6 +29,8 @@
   <link rel="stylesheet" href="src/client/range.css">
   <link rel="stylesheet" href="src/client/pause.css">
   <link rel="stylesheet" href="src/client/choices.css">
+  <link rel="stylesheet" href="src/client/profiles.css">
+  <link rel="stylesheet" href="src/client/replays.css">
   <script defer src="src/rendering/masthead.js"></script>
   <script defer src="src/client/loading.js"></script>
   <script defer src="src/client/audio.js"></script>
@@ -63,6 +65,9 @@
   <script defer src="src/rendering/art.js"></script>
   <script defer src="src/client/choices.js"></script>
   <script defer src="src/client/garage.js"></script>
+  <script defer src="src/client/profiles.js"></script>
+  <script defer src="src/client/sessions.js"></script>
+  <script defer src="src/client/replays.js"></script>
   <script defer src="src/client/setup-guide.js"></script>
   <script defer src="src/client/field-sample.js"></script>
   <script defer src="src/client/setup.js"></script>
@@ -76,22 +81,65 @@
 <body>
   <main aria-label="Scorched Land" inert>
     <img hidden id="atlas" src="assets/art/sunset-duel.png" alt="">
-    <img hidden id="worldSheet" src="assets/art/four-landscapes.png" alt="">
-    <img hidden id="worldSkies" src="assets/art/world-skies.png" alt="">
-    <img hidden id="worldEarth" src="assets/art/world-earth.png" alt="">
-    <img hidden id="concept-paper" src="concepts/worlds-06-10/folded-sky.png" alt="">
-    <img hidden id="sky-paper" src="assets/art/sky-paper.png" alt="">
-    <img hidden id="concept-hive" src="concepts/worlds-06-10/amber-vault.png" alt="">
-    <img hidden id="sky-hive" src="assets/art/sky-hive.png" alt="">
-    <img hidden id="concept-forge" src="concepts/worlds-06-10/hammerfall.png" alt="">
-    <img hidden id="sky-forge" src="assets/art/sky-forge.png" alt="">
-    <img hidden id="concept-pinball" src="concepts/worlds-06-10/tilt-city.png" alt="">
-    <img hidden id="sky-pinball" src="assets/art/sky-pinball.png" alt="">
-    <img hidden id="concept-glacier" src="concepts/worlds-06-10/deep-freeze.png" alt="">
-    <img hidden id="sky-glacier" src="assets/art/sky-glacier.png" alt="">
+    <picture hidden>
+      <source type="image/avif" srcset="assets/avif/four-landscapes.avif">
+      <img id="worldSheet" src="assets/art/four-landscapes.png" alt="">
+    </picture>
+    <picture hidden>
+      <source type="image/avif" srcset="assets/avif/world-skies.avif">
+      <img id="worldSkies" src="assets/art/world-skies.png" alt="">
+    </picture>
+    <picture hidden>
+      <source type="image/avif" srcset="assets/avif/world-earth.avif">
+      <img id="worldEarth" src="assets/art/world-earth.png" alt="">
+    </picture>
+    <picture hidden>
+      <source type="image/avif" srcset="assets/avif/folded-sky.avif">
+      <img id="concept-paper" src="concepts/worlds-06-10/folded-sky.png" alt="">
+    </picture>
+    <picture hidden>
+      <source type="image/avif" srcset="assets/avif/sky-paper.avif">
+      <img id="sky-paper" src="assets/art/sky-paper.png" alt="">
+    </picture>
+    <picture hidden>
+      <source type="image/avif" srcset="assets/avif/amber-vault.avif">
+      <img id="concept-hive" src="concepts/worlds-06-10/amber-vault.png" alt="">
+    </picture>
+    <picture hidden>
+      <source type="image/avif" srcset="assets/avif/sky-hive.avif">
+      <img id="sky-hive" src="assets/art/sky-hive.png" alt="">
+    </picture>
+    <picture hidden>
+      <source type="image/avif" srcset="assets/avif/hammerfall.avif">
+      <img id="concept-forge" src="concepts/worlds-06-10/hammerfall.png" alt="">
+    </picture>
+    <picture hidden>
+      <source type="image/avif" srcset="assets/avif/sky-forge.avif">
+      <img id="sky-forge" src="assets/art/sky-forge.png" alt="">
+    </picture>
+    <picture hidden>
+      <source type="image/avif" srcset="assets/avif/tilt-city.avif">
+      <img id="concept-pinball" src="concepts/worlds-06-10/tilt-city.png" alt="">
+    </picture>
+    <picture hidden>
+      <source type="image/avif" srcset="assets/avif/sky-pinball.avif">
+      <img id="sky-pinball" src="assets/art/sky-pinball.png" alt="">
+    </picture>
+    <picture hidden>
+      <source type="image/avif" srcset="assets/avif/deep-freeze.avif">
+      <img id="concept-glacier" src="concepts/worlds-06-10/deep-freeze.png" alt="">
+    </picture>
+    <picture hidden>
+      <source type="image/avif" srcset="assets/avif/sky-glacier.avif">
+      <img id="sky-glacier" src="assets/art/sky-glacier.png" alt="">
+    </picture>
     <canvas width="1672" height="941" aria-label="Artillery duel. Click the sky or use up and down to aim. Hold Space or Fire to charge, release to fire. Escape cancels a charge or opens the menu."></canvas>
     <section id="title" aria-label="Scorched Land · Main menu" hidden>
       <h1 class="sr">Scorched Land</h1>
+      <button id="titleReplays" aria-haspopup="dialog">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M0 1h16v14H0zM2 3v2h2V3zm10 0v2h2V3zM2 7v2h2V7zm10 0v2h2V7zM2 11v2h2v-2zm10 0v2h2v-2zM6 4v8h2v-2h2V9h1V7h-1V6H8V4z"/></svg>
+        Replays
+      </button>
       <nav aria-label="Play Scorched Land">
         <button id="titleResume" class="sun" hidden>Resume match</button>
         <button id="quick" class="sun">Play casual</button>
@@ -102,6 +150,24 @@
         <button id="titleRange">Firing range</button>
         <button id="titleOptions">Options</button>
       </nav>
+    </section>
+    <dialog id="replayBook" class="book" aria-labelledby="replayHeading">
+      <header><h2 id="replayHeading">Match replays</h2><button aria-label="Close replays">×</button></header>
+      <div id="replayList"></div>
+      <p role="status"></p>
+    </dialog>
+    <section id="replayBar" hidden aria-label="Match playback">
+      <div class="replay-readout">
+        <strong>Replay</strong><span id="replayRound"></span><span id="replayTime"></span>
+      </div>
+      <input id="replaySeek" aria-label="Seek through match" type="range" min="0" step="1" value="0">
+      <div class="replay-buttons">
+        <button id="replayPlay" aria-keyshortcuts="Space">Pause</button>
+        <button id="replayBack" aria-label="Back five seconds" aria-keyshortcuts="ArrowLeft">−5s</button>
+        <button id="replayForward" aria-label="Forward five seconds" aria-keyshortcuts="ArrowRight">+5s</button>
+        <button id="replaySpeed" aria-label="Playback speed">1×</button>
+        <button id="replayExit" aria-keyshortcuts="Escape">Exit</button>
+      </div>
     </section>
     <dialog id="modeBook" class="book" aria-labelledby="bookName">
       <header><h2 id="bookName">Game modes</h2><button data-close aria-label="Close game modes">×</button></header>
@@ -228,6 +294,7 @@
       </div>
       <section id="p-report" hidden>
         <header><h2 id="report-title">Match stats</h2><button id="report-back">Back</button></header>
+        <button id="watchMatch" hidden>Watch match</button>
         <p id="report-match"></p>
         <div class="report-columns" aria-hidden="true"><span>Tank</span><span>Hits</span><span>Aim</span><span>DMG</span><span>KOs</span></div>
         <div id="report-list" role="group" aria-label="Select a tank for details"></div>

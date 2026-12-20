@@ -20,10 +20,10 @@ function navigateKey(key) {
 function initNavigation() {
   const overview=$('minimap');
   for(const [id,key] of [['zoomIn','+'],['zoomOut','-'],['fitView','0'],['focusView','c']]) {
-    $(id).onclick=()=>{if(canAim()) navigateKey(key);};
+    $(id).onclick=()=>{if(canControl()) navigateKey(key);};
   }
   function inspect(e) {
-    if(!canAim()) return;
+    if(!canControl()) return;
     const rect=overview.getBoundingClientRect();
     const x=clamp((e.clientX-rect.left)/rect.width,0,1)*fieldWidth();
     shotCamera.inspect(x,ground(x)-80);
@@ -38,7 +38,7 @@ function initNavigation() {
     return {x:(e.clientX-b.left)*W/b.width,y:(e.clientY-b.top)*H/b.height};
   }
   canvas.onwheel=e=>{
-    if(!canAim() || e.ctrlKey || !picker.hidden || !adjust.hidden) return;
+    if(!canControl() || e.ctrlKey || !picker.hidden || !adjust.hidden) return;
     const {x,y}=point(e);
     if(y<90 || y>=828) return;
     e.preventDefault();
@@ -46,7 +46,7 @@ function initNavigation() {
   };
   canvas.oncontextmenu=e=>e.preventDefault();
   canvas.onpointerdown=e=>{
-    if(!canAim() || pointers.size>=2) return;
+    if(!canControl() || pointers.size>=2) return;
     if(!picker.hidden || !adjust.hidden) {closeTools();return;}
     const pos=point(e);
     if(pos.y<90 || pos.y>=828) return;
@@ -59,7 +59,7 @@ function initNavigation() {
   };
   canvas.onpointermove=e=>{
     const a=pointers.get(e.pointerId);
-    if(!a || !canAim()) return;
+    if(!a || !canControl()) return;
     const b=point(e);
     if(pointers.size===2) {
       const other=[...pointers.values()].find(p=>p!==a);
@@ -72,7 +72,7 @@ function initNavigation() {
     pointers.set(e.pointerId,b);
   };
   canvas.onpointerup=e=>{
-    if(pointers.has(e.pointerId) && !navigating && e.pointerType==='touch' && canAim()) aimAt(e);
+    if(pointers.has(e.pointerId) && !navigating && e.pointerType==='touch' && canControl()) aimAt(e);
     pointers.delete(e.pointerId);
   };
   canvas.onpointercancel=canvas.onlostpointercapture=e=>pointers.delete(e.pointerId);
@@ -81,7 +81,7 @@ function initNavigation() {
 
 function drawNavigator() {
   const tools=$('viewTools'), width=fieldWidth();
-  const show=canAim() && (width!==W || !shotCamera.atFit) && adjust.hidden;
+  const show=canControl() && (width!==W || !shotCamera.atFit) && adjust.hidden;
   if(tools.hidden===show) tools.hidden=!show;
   if(!show) return;
   const {tx,z}=shotCamera.view;

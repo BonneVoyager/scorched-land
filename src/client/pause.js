@@ -58,6 +58,8 @@ function pauseOpponent() {
 // Read the current cumulative records. This panel never advances a turn.
 function showStatistics() {
   const list=$('report-list'), detail=$('report-detail');
+  $('watchMatch').textContent='Watch match';
+  $('watchMatch').hidden=!session.recording?.duration;
   $('report-match').textContent=game.map.name+' · Round '+game.round+' · '+objectiveNames[game.objective.kind];
   list.replaceChildren();
   function inspect(i) {
@@ -102,11 +104,16 @@ function showStatistics() {
 
 function showMenu() {
   if(game.practice) return firingRange.pause();
-  cancelHold();
-  game.drive=0;
+  if(!session.local) {
+    stopControls();
+    closeTools();
+    return showPreferences();
+  }
+  stopControls();
+  session.complete();
   $('toast').hidden=true;
   closeTools();
-  game.paused=true;
+  session.pause(true);
 
   const {phase,rules,map,daily,round}=game;
   const first=phase==='aim' && round===1 && !game.turn && !lastShot;
@@ -155,7 +162,7 @@ function initPauseMenu() {
   $('resume').onclick=()=>{
     if(game.phase==='round') {
       if(shopOpen(game.rules)) return workshop(true);
-      nextRound(game.players);
+      session.next(game.players);
     } else if(game.phase==='over') return restartMatch();
     resume();
   };
@@ -169,8 +176,7 @@ function initPauseMenu() {
   $('matchSetup').onclick=()=>editMatch(game.rules.mode,'match');
   $('mode').onclick=()=>{
     if(game.rules.seats>2 || game.rules.bots) return editMatch('sandbox','players');
-    game.cpu=!game.cpu;
-    if(auto() && game.phase==='aim') prepareCPU();
+    session.setCPU(!game.cpu);
     pauseOpponent();
     sfx.play('select');
   };

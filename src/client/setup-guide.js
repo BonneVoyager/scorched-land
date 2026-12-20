@@ -70,7 +70,7 @@ function settingTip(key,r,bots) {
       gambler:'Picks a random enemy and tries unpredictable weapons and high arcs.'
     }[n];
     case 'bots': return coop?'The enemy is always CPU. Tap a crewmate to change who controls that tank.':
-      'Mica is yours. Tap another tank to switch it between a local player and CPU.';
+      profiles.current().name+' is yours. Tap another tank to switch it between a local player and CPU.';
     case 'opponent':
       if(n==='cpu') return coop?'CPU pilots control the enemy and all your crewmates.':
         'The CPU drives every other tank. Choose a skill level and pilot style below.';
@@ -80,7 +80,7 @@ function settingTip(key,r,bots) {
         'Choose CPU or Local for all opponents. Tap individual tanks below for a mixed roster.';
     case 'wins': return 'First to win '+n+' round'+(n===1?'':'s')+' takes the match. Draws do not count.';
     case 'starter': return n==='alternate'?'The first move rotates to the next seat each round.':
-      (n==='first'?'Mica':r.objective==='boss'?'The Kiln':r.objective==='survival'?'Raid':'Rust')+' opens every round. Choose Alternate to rotate the advantage.';
+      (n==='first'?profiles.current().name:r.objective==='boss'?'The Kiln':r.objective==='survival'?'Raid':'Rust')+' opens every round. Choose Alternate to rotate the advantage.';
     case 'turnSeconds': return !n?'Zero gives unlimited time. Set 1–300 seconds to limit each turn.':
       n*1000<r.chargeMs?'Full power takes longer than this turn. Add time or shorten Full charge.':
       'At zero, a held shot '+(volley?'locks in':'fires')+'. An idle player passes. Flight time is free.';

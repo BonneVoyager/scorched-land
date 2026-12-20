@@ -30,7 +30,7 @@ function isBot(i) {
 }
 function teamName(team) {
   if(isCoop(game.rules)) return team===0?'Crew':game.rules.objective==='boss'?'Kiln':'Raid';
-  return game.rules.teams==='sides'?['Sun','Tide'][team]:seatNames[team];
+  return game.rules.teams==='sides'?['Sun','Tide'][team]:game.players[team].name;
 }
 const auto=()=>isBot(game.active);
 const canAim=()=>game.phase==='aim' && !auto() && !game.paused && !game.charge && !game.replaying;

@@ -22,10 +22,12 @@ async function run() {
     // Serve the game under a project path, holding one image until we
     // can inspect real progress without relying on a fixed network delay.
     let release,failOnce=false;
+    const images=[];
     const gate=new Promise(resolve=>{release=resolve;});
     await page.route(site+'**',async route=>{
       const file=new URL(route.request().url()).pathname.slice('/scorched-land/'.length);
-      if(file==='assets/art/sky-glacier.png') {
+      if(route.request().resourceType()==='image') images.push(file);
+      if(/\/sky-glacier\.(avif|png)$/.test(file)) {
         await gate;
         if(failOnce) {
           failOnce=false;
@@ -46,6 +48,8 @@ async function run() {
     await page.keyboard.press('Enter');
     release();
     await ready();
+    assert(images.includes('assets/avif/sky-glacier.avif'));
+    assert(!images.includes('assets/art/sky-glacier.png'),'Do not also fetch the PNG fallback');
     await page.click('#quick');
     assert(await page.locator('#title').isHidden());
 
