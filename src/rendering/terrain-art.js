@@ -1,3 +1,28 @@
+// Render native-width illustrations at a uniform scale. Compact maps crop
+// the edges. Wider maps reflect the flanks so the skyline stays continuous.
+function drawPanorama(g,width,paint,align=.5,scale=1) {
+  if(width===W) return paint();
+  // Align both reflection seams to whole columns to avoid a hairline gap.
+  scale=Math.round(W*scale)/W;
+  const left=Math.round((width-W*scale)*align);
+  g.save();
+  g.translate(left,90*(1-scale));
+  g.scale(scale,scale);
+  paint();
+  if(left>0) {
+    g.save();
+    g.scale(-1,1);
+    paint();
+    g.restore();
+  }
+  if(left+W*scale<width) {
+    g.translate(W*2,0);
+    g.scale(-1,1);
+    paint();
+  }
+  g.restore();
+}
+
 // Trace the collision surface inside the solid rock. The extra column of
 // shadow keeps the edge readable even in front of the sun. Following the
 // lower neighbor down each step also outlines vertical blast walls.
@@ -28,18 +53,21 @@ function paintRim(g,heights,scars,classic) {
 // Render the intact rock once. Craters reveal the same distant hills through
 // this layer on each hit, without resampling the geology or moving the fossils.
 function paintMap(g,map) {
-  const random=randomStream(map.seed*0x41c64e6d);
-  const {ridge}=map;
+  const {ridge,width}=map;
+  // The classic ridge uses seed zero. A resized copy needs a nonzero
+  // texture seed because there is no native-width rock illustration.
+  const random=randomStream((map.seed || (width===W?0:width))*0x41c64e6d);
+  const left=spawnX(map,0), right=spawnX(map,1);
   const top=x=>ridge[clamp(Math.floor(x/CELL),0,ridge.length-1)];
-  const coarse=noise1D(random,126), fine=noise1D(random,36);
+  const coarse=noise1D(random,126,width), fine=noise1D(random,36,width);
   const sets=[
     ['#ffd774','#ffc359','#ffe494'],['#e78a36','#f6a342','#ffba4d'],
     ['#af4325','#be522b','#963126'],['#84232d','#982532','#ac332c'],
     ['#681f34','#571b31','#782038'],['#4a1f37','#561e3a','#421c32'],
     ['#341b31','#381d37','#2a192b'],['#261a2c','#241b29','#2d192c']
   ];
-  const texture=noise1D(random,16);
-  const strata=sets.map(()=>noise1D(random,70));
+  const texture=noise1D(random,16,width);
+  const strata=sets.map(()=>noise1D(random,70,width));
   for (let i=0;i<ridge.length;i++) {
     const x=i*CELL, y=ridge[i];
     const average=(top(x-70)+top(x+70)+top(x-36)+top(x+36)+2*y)/6;
@@ -71,7 +99,7 @@ function paintMap(g,map) {
   }
 
   // Jagged faults, broken shale and blades of dry grass on the skyline.
-  for(let x=10;x<W;x+=30+Math.floor(random()*75)) {
+  for(let x=10;x<width;x+=30+Math.floor(random()*75)) {
     const length=4+Math.floor(random()*18);
     let at=x, y=top(x)+8;
     const dir=random()<.5?1:-1;
@@ -82,7 +110,7 @@ function paintMap(g,map) {
       g.fillRect(at+3,y,3,4);
       if(random()<.62) at+=dir*3;
     }
-    if(Math.min(Math.abs(225-x),Math.abs(1419-x),Math.abs(map.flag-x))<75 || random()<.45) continue;
+    if(Math.min(Math.abs(left-x),Math.abs(right-x),Math.abs(map.flag-x))<75 || random()<.45) continue;
     for(let j=-2;j<=2;j++) {
       const h=2+Math.floor(random()*6);
       const base=top(x+j*4);
@@ -102,9 +130,9 @@ function paintMap(g,map) {
     [133,699,32,28,'M1 22L3 9L25 3L30 15L20 21L6 25Z']
   ];
   const placed=[];
-  for(let n=0;n<43;n++) {
+  for(let n=0;n<Math.round(43*width/W);n++) {
     const [sx,sy,w,h,path]=pieces[n<2?n:2+Math.floor(random()*3)];
-    const x=n===0?100+random()*200:n===1?1160+random()*250:random()*(W-w);
+    const x=n===0?100+random()*200:n===1?width-512+random()*250:random()*(width-w);
     let surface=0;
     for(let i=0;i<w;i+=4) surface=Math.max(surface,top(x+i));
     const y=n<2?Math.min(surface+131,816-h):surface+74+random()*154;
@@ -125,10 +153,10 @@ function paintMap(g,map) {
   shade.addColorStop(.7,'#241b2944');
   shade.addColorStop(1,'#241b29');
   g.fillStyle=shade;
-  g.fillRect(0,702,W,H-702);
+  g.fillRect(0,702,width,H-702);
   for(let y=792;y<828;y+=4) {
     g.globalAlpha=(y-792)/36;
-    g.drawImage(atlas,0,y,W,4,0,y,W,4);
+    g.drawImage(atlas,0,y,W,4,0,y,width,4);
   }
   g.globalAlpha=1;
 }

@@ -68,7 +68,7 @@ async function run(){
     assert(await find('#menu').isVisible());
     await tap('#worlds');
     const world=id=>tap('[data-world='+id+']');
-    assert.equal(await find('[data-world] canvas').count(),5);
+    assert.equal(await find('[data-world] canvas').count(),10);
     await world('moon');
     await tab('flight');
     assert.equal(await field('gravity').inputValue(),'60');

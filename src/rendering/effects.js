@@ -1,4 +1,4 @@
-// Transient pixel effects for the 1672 × 941 battlefield.
+// Transient pixel effects use unscaled battlefield coordinates.
 window.fx = (() => {
   const clouds = [], flashes = [], fragments = [];
   const random = (lo, hi) => lo + Math.random() * (hi - lo);

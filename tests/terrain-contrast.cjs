@@ -39,7 +39,7 @@ async function run() {
         if(count) failures.push({world:game.rules.world,seed:game.seed,stage,count,worst});
       }
       game.cpu=false;
-      for(const world of ['desert','jungle','moon','ocean','bell']) {
+      for(const world of Object.keys(WORLD_NAMES)) {
         const seeds=world==='desert'?[0,1,2,3,4,54521]:[1,54521];
         for(const seed of seeds) {
           resetGame(seed,undefined,'',{world,gas:false,lava:false,slides:false});
@@ -58,7 +58,7 @@ async function run() {
       return failures;
     });
     assert.deepEqual(failures,[]);
-    console.log('Terrain edges, vertical walls and cooled craters passed in all five worlds.');
+    console.log('Terrain edges, vertical walls and cooled craters passed in all ten worlds.');
   } finally {await browser.close();}
 }
 run().catch(error=>{console.error(error);process.exitCode=1;});

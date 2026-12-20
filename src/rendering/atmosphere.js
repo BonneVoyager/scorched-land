@@ -117,7 +117,7 @@ function drawCinderSmoke(ctx,x,y,time,wind,strength) {
     const t=(time*.42+i/13+x*.41)%1;
     const cx=Math.round((x+wind*t*11+15*Math.sin(i*1.4+t*4))/4)*4;
     const cy=Math.round((y-12-t*196)/4)*4;
-    if(cx<0 || cx>=W || cy+10>ground(cx)) continue;
+    if(cx<0 || cx>=fieldWidth() || cy+10>ground(cx)) continue;
     const r=4*Math.round(1.7+2.7*t+.6*Math.sin(i*1.7));
     ctx.globalAlpha=strength*.44*Math.sin(t*Math.PI);
     ctx.fillStyle=i%2?'#432437':'#5f3444';
@@ -131,13 +131,17 @@ function drawCinderSmoke(ctx,x,y,time,wind,strength) {
 
 function drawAtmosphere(ctx) {
   const {map,land,scars,wind,time}=game;
+  const width=fieldWidth();
+  const onRidge=x=>CELL*Math.round(x*width/W/CELL);
+  const pitStart=onRidge(612), pitEnd=onRidge(920);
+  const firstFlame=onRidge(664), lastFlame=onRidge(800);
   ctx.save();
   // Brief sunlit dust trails vary in length and speed with the crosswind.
   const speed=Math.abs(wind), dir=wind<0?-1:1;
-  for(let i=0;i<6 && speed>0;i++) {
+  for(let i=0;i<Math.round(6*width/W) && speed>0;i++) {
     const t=(time*(.17+.009*speed)+i*.382)%1;
     if(t>.42) continue;
-    const x=2*Math.round((W*((.114+i*.655)%1)+dir*(t-.21)*(180+speed*27))/2);
+    const x=2*Math.round((width*((.114+i*.655)%1)+dir*(t-.21)*(180+speed*27))/2);
     const y=2*Math.round((143+(i*87)%227+6*Math.sin(9*t+i))/2);
     ctx.globalAlpha=Math.sin(t*Math.PI/.42)*(.13+.015*speed);
     ctx.fillStyle='#fff4c4';
@@ -159,11 +163,11 @@ function drawAtmosphere(ctx) {
       }
       continue;
     }
-    const pit=!map.seed && x>=612 && x<920;
+    const pit=!map.seed && x>=pitStart && x<pitEnd;
     if(!pit && !(age<6)) continue;
     if(poolAt(x) || game.hazards.cover[i] && land[i]<game.hazards.cover[i].bottom) continue;
     const heat=pit?1:1-age/6;
-    if((pit && (x===664 || x===800)) || (!pit && i%23===0)) {
+    if((pit && (x===firstFlame || x===lastFlame)) || (!pit && i%23===0)) {
       drawCinderSmoke(ctx,x,y,time,wind,heat);
     }
     ctx.globalAlpha=heat;

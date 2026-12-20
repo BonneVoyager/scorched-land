@@ -1,6 +1,8 @@
 # The four new battlefields
 
-[Open Scorched Land](../index.html) and press **Esc** or tap **☰** in the bottom-right corner. Select **Worlds**, choose a landscape and press **Start match**. Casual shuffles all five worlds and changes the landscape each round. The UTC date sets the order for Daily duel.
+[Open Scorched Land](../index.html) and press **Esc** or tap **☰** in the bottom-right corner. Select **Worlds**, choose a landscape and press **Start match**. Casual shuffles all ten worlds and changes the landscape each round. The UTC date sets the order for Daily duel.
+
+See the [five new worlds](worlds-06-10/README.md) for opening shots on Folded Sky, Amber Vault, Hammerfall, Tilt City and Deep Freeze.
 
 ![Four games running from the offline build on seed 123](playable-worlds.png)
 
@@ -47,7 +49,7 @@ A solid bronze bell divides two snowy rooftops. The first direct strike lights t
 
 The **Terrain** tab lets you pair a world with a different ridge profile. World selection suggests flight and hazard settings. Explicit edits in the setup dialog take priority. **World defaults** restores the ridge, relief, gravity, wind mode and terrain effects for that world.
 
-Saved presets include the world, seed, rules and bot seats. Reservoir levels, vent activity and bell strikes advance on the same simulation ticks in offline matches, shot replays and the Node room host. Weather and debris are cosmetic. The offline browser game supports two to eight tanks with local players and bots. Try **Sandbox → Presets → Crossfire** for a team match in Monsoon Steps.
+Saved presets include the world, seed, rules and bot seats. Reservoir levels, vent activity and bell strikes advance on the same simulation ticks in offline matches, shot replays and the Node room host. Optional storms, currents and eruptions affect play. Background particles are cosmetic. The offline browser game supports two to eight tanks with local players and bots. Try **Sandbox → Presets → Crossfire** for a team match in Monsoon Steps.
 
 ## Artwork
 

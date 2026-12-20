@@ -67,6 +67,10 @@ function paintMaterials(g) {
         g.fillStyle=ice?'#60ddff':'#e6a658';
         g.fillRect(x,y+6,4,4);
       }
+    } else if(game.map.world==='pinball') {
+      // Silver and gold inlays mark the material beneath the neon rail.
+      g.fillStyle=rock?'#94a4c7':'#ffc068';
+      g.fillRect(x,wall+17,CELL,3);
     } else {
       const base=wall+18;
       g.fillStyle=rock?'#1e2134':'#67393c';
@@ -139,25 +143,35 @@ function tankGear(t) {
 
 function drawTactics(g) {
   const {time,rules,hazards:h,wave}=game;
+  const width=fieldWidth();
   g.save();
   const colors={solid:'#fa986d',bounce:'#ffdb73',wrap:'#75fafa'};
+  // The actual ceiling is world y=0. When it is above the screen, keep
+  // the rule indicator just under the scoreboard as in the original view.
+  const view=g.getTransform();
+  const visibleTop=width===W?91:Math.ceil((91-view.f)/view.d);
+  const ceiling=Math.max(0,visibleTop);
   if(rules.walls!=='open') {
+    const top=rules.ceiling==='open'?visibleTop:ceiling;
     for(const dir of [-1,1]) {
-      const edge=dir===1?0:W-5;
-      for(let y=105;y<ground(edge);y+=22) {
+      const edge=dir===1?0:width-5;
+      const bottom=ground(edge);
+      for(let y=top+14;y<bottom;y+=22) {
         g.fillStyle='#23192d';g.fillRect(edge,y,5,15);
         g.fillStyle=colors[rules.walls];g.fillRect(edge,y+2,5,10);
       }
+      const arrow=Math.min(bottom-22,top+151);
+      if(arrow<top+16) continue;
       for(let j=-3;j<=3;j++) {
         const s=rules.walls==='wrap'?3-Math.abs(j):Math.abs(j);
         g.fillStyle=colors[rules.walls];
-        g.fillRect(edge+dir*(8+4*s),242+4*j,5,5);
+        g.fillRect(edge+dir*(8+4*s),arrow+4*j,5,5);
       }
     }
   }
   if(rules.ceiling!=='open') {
     g.fillStyle=colors[rules.ceiling];
-    for(let x=0;x<W;x+=24) g.fillRect(x,91,14,3);
+    for(let x=0;x<width;x+=24) g.fillRect(x,ceiling,14,3);
   }
   for(const m of h.mines) if(!m.spent) {
     const x=Math.round(m.x), y=m.y;
@@ -192,7 +206,7 @@ function drawTactics(g) {
         g.fillRect(i*4,y-Math.round(9*Math.sin(i+time*75)),5,9);
       }
     }
-    text(a.missed?'NO SPACE':w.name.toUpperCase(),clamp(a.x,100,W-100),
+    text(a.missed?'NO SPACE':w.name.toUpperCase(),clamp(a.x,100,width-100),
       clamp(a.y-74-50*progress,138,770),26,w.color,true);
   }
   g.restore();
@@ -215,7 +229,7 @@ function rosterHUD(g) {
   // Compact score strips leave the center clear for the shared wind.
   const sides=game.rules.teams==='sides';
   const shade=g.createLinearGradient(0,0,0,114);
-  shade.addColorStop(0,'#110e23'); shade.addColorStop(.7,'#110e23ed'); shade.addColorStop(1,'#110e2300');
+  shade.addColorStop(.76,'#110e23'); shade.addColorStop(1,'#110e2300');
   g.fillStyle=shade;g.fillRect(0,0,W,114);
   worldWind(g);
   game.tanks.forEach((t,i)=>{
@@ -248,7 +262,7 @@ function tankTag(t) {
   const active=t===current() && game.phase==='aim';
   const sides=game.rules.teams==='sides';
   const top=Math.max(104,y-(active?150:133));
-  const tagX=clamp(x,55,W-55);
+  const tagX=clamp(x,55,fieldWidth()-55);
   ctx.fillStyle='#1b1529e6';ctx.fillRect(tagX-47,top,94,29);
   ctx.fillStyle=sides?sideColors[t.team]:c;ctx.fillRect(tagX-47,top+29,94,4);
   text(t.name.toUpperCase(),tagX,top+15,22,c);

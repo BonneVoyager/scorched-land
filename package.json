@@ -2,6 +2,7 @@
   "name": "scorched-land",
   "private": true,
   "scripts": {
+    "icons": "node tools/icons.mjs",
     "build": "node build.mjs",
     "test": "npm run build && node --test --test-concurrency=1 \"tests/*.cjs\" \"tests/*.mjs\""
   },

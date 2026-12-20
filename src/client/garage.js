@@ -62,6 +62,9 @@ const openGarage = (() => {
     rect(73,y+4,27,23-y,body);
     rect(76,y+1,17,1,'#fff2bb');
     rect(73,25,27,2,'#370e234d');
+    g.save();g.translate(88,44);g.scale(.5,.5);
+    classHardware(g,player,rules.classPowers);
+    g.restore();
     if(rules.gear && player.gear===0) {
       for(let step=0;step<99;step++) {
         const a=step*Math.PI/98;
@@ -131,7 +134,8 @@ const openGarage = (() => {
           ${categories.map(([key,label,,enabled])=>`
             <div class="g-choice" data-option="${key}">
               <button data-change="-1" aria-label="Previous ${label}" ${enabled?'':'disabled'}>‹</button>
-              <div><small>${label}${key==='ability' && enabled && !rules.fuel?' · No boost':''}</small> <strong></strong><p></p></div>
+              <div><small>${label}${key==='ability' && enabled && !rules.fuel?' · No boost':''}</small> <strong></strong><p></p>
+                ${key==='chassis' && rules.classPowers?'<p class="g-passive"><b></b> <span></span></p>':''}</div>
               <button data-change="1" aria-label="Next ${label}" ${enabled?'':'disabled'}>›</button>
             </div>`).join('')}
         </section>
@@ -203,6 +207,11 @@ const openGarage = (() => {
         row.querySelector('strong').textContent=enabled?option.name:'Off';
         row.querySelector('p').textContent=!enabled?'Match rule':key==='chassis'?
           stats.health+' HP · '+stats.fuel+' fuel · '+stats.speed+' speed':option.hint;
+        if(key==='chassis' && rules.classPowers) {
+          row.querySelector('.g-passive b').textContent=className(p)+' ·';
+          row.querySelector('.g-passive span').textContent=!rules.fuel && p.chassis!==2?
+            'Requires fuel':classHint(p);
+        }
       }
       all('.g-item').forEach((el,i)=>{
         const count=p.ammo[i];

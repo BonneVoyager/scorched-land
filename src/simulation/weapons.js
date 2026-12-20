@@ -5,33 +5,33 @@ const weapons = [
     hint:'Reliable direct hit',detail:'Free and unlimited. Aim at the hull for full damage.'},
   {name:'Cluster', family:'Strike',color:'#ff8250',price:45,damage:17,radius:57,
     hint:'Five bomblets at apex',detail:'Splits at the top of the arc. Low arcs keep the spread tight.'},
-  {name:'Quake', family:'Terrain',color:'#f9ba44',price:45,damage:30,radius:150,
+  {name:'Quake', family:'Terrain',color:'#f9ba44',price:60,damage:30,radius:150,
     hint:'Collapse a platform',detail:'Excavates a wide crater. Aim just below the tracks to cause a fall.'},
   {name:'Salvo', family:'Strike',color:'#65dafa',price:65,damage:21,radius:64,
     hint:'Three launch angles',detail:'Fires a tight fan from the muzzle. Strip a guard with the first hit.'},
-  {name:'Bounce', family:'Strike',color:'#a9ec5d',price:40,damage:48,radius:86,
+  {name:'Bounce', family:'Strike',color:'#a9ec5d',price:50,damage:48,radius:86,
     hint:'Two ricochets',detail:'Bank off slopes twice. A direct hull hit detonates immediately.'},
   {name:'Drill', family:'Terrain',color:'#c79bff',price:50,damage:40,radius:115,
     hint:'Burrow under cover',detail:'Cuts through a ridge before exploding. Good for buried gas and bunkers.'},
   {name:'Berm', family:'Terrain',color:'#df9960',price:35,damage:0,radius:96,
     hint:'Raise a dirt wall',detail:'Builds a breakable ridge to block flat shots or dam a stream.'},
-  {name:'Paver', family:'Terrain',color:'#ffe9ad',price:40,damage:0,radius:168,
+  {name:'Paver', family:'Terrain',color:'#ffe9ad',price:30,damage:0,radius:168,
     hint:'Fill a gap or ramp',detail:'Fills low ground between two banks. Drive over the road for 35% less fuel.'},
   {name:'Roller', family:'Strike',color:'#ff9f3c',price:45,damage:37,radius:78,
     hint:'Chase tanks downhill',detail:'Lands on a slope and follows the ground into cover. Aim uphill of a target.'},
-  {name:'Harpoon', family:'Control',color:'#a3f6eb',price:50,damage:18,radius:50,
+  {name:'Harpoon', family:'Control',color:'#a3f6eb',price:35,damage:18,radius:50,
     hint:'Pull a tank toward you',detail:'Hook a tank and drag it toward your position. Pull it off a ledge or into lava.'},
   {name:'Frost', family:'Terrain',color:'#9deeff',price:40,damage:0,radius:154,
     hint:'Freeze pools and slopes',detail:'Freeze water into breakable ice and cool lava to stone. Pushes slide farther on ice.'},
-  {name:'Magma', family:'Control',color:'#ff5f32',price:55,damage:0,radius:68,
+  {name:'Magma', family:'Control',color:'#ff5f32',price:35,damage:0,radius:68,
     hint:'Deny low ground',detail:'Pour lava down the slope. Tanks in it take damage each turn. Water quenches it.'},
   {name:'Deluge', family:'Control',color:'#5eb4ff',price:35,damage:0,radius:80,
     hint:'Flood a valley',detail:'Douse lava or flood a route to double fuel costs and set up an Arc shot.'},
   {name:'Arc', family:'Strike',color:'#fff987',price:50,damage:34,radius:56,
     hint:'Electrify one pool',detail:'Hits everyone touching the connected water. Dry hits only deal 12 damage.'},
   {name:'EMP', family:'Control',color:'#df94ff',price:40,damage:0,radius:168,
-    hint:'Disable equipment',detail:'Strips shields, gear and unused abilities for the round. Also disarms nearby mines.'},
-  {name:'Shockwave', family:'Control',color:'#ff95bd',price:45,damage:6,radius:200,
+    hint:'Disable equipment',detail:'Jams class powers, gear and abilities this round. Clears shields and nearby mines.'},
+  {name:'Shockwave', family:'Control',color:'#ff95bd',price:35,damage:6,radius:200,
     hint:'Push tanks off ledges',detail:'Throws tanks away from impact without a crater. Aim beyond a tank to launch it back.'},
   {name:'Mine', family:'Utility',color:'#fb654f',price:35,damage:41,radius:106,
     hint:'Trap a route',detail:'Arms next turn. Drive near it and lose the rest of your turn. EMP clears it safely.'},
@@ -41,7 +41,7 @@ const weapons = [
 
 function onSurface(x,r,visit) {
   const first=Math.max(0,Math.ceil((x-r)/CELL)), last=Math.min(game.land.length-1,Math.floor((x+r)/CELL));
-  for(let i=first;i<=last;i++) if(!bellColumn(i)) visit(i,(i*CELL-x)/r);
+  for(let i=first;i<=last;i++) if(!fixedColumn(i)) visit(i,(i*CELL-x)/r);
 }
 
 // The height field never contains an overhang. Raised ground displaces
@@ -108,7 +108,7 @@ function blink(p,pulse) {
   const t=game.tanks[p.owner??game.active];
   if(!t?.health) return;
   for(let d=0;d<=220;d+=CELL) for(const sign of [1,-1]) {
-    const x=clamp(Math.round(p.x+d*sign),54,W-54);
+    const x=clamp(Math.round(p.x+d*sign),54,fieldWidth()-54);
     if(bellColumn(Math.floor(x/CELL)) || game.tanks.some(other=>other!==t && other.health && Math.abs(other.x-x)<115)) continue;
     const floor=support(x);
     if(Math.abs(floor-ground(x-34))>52 || Math.abs(floor-ground(x+34))>52) continue;
@@ -183,6 +183,7 @@ function tacticalImpact(p,direct) {
     default: return false;
   }
   h.pulse=pulse;
+  environmentalPayload(p,pulse);
   emit('sound','tactical',p.weapon);
   return true;
 }

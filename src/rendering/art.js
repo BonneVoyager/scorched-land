@@ -1,5 +1,5 @@
-// Treat the concept as a sprite atlas. The fixed camera lets scenery and the
-// moving pieces share native coordinates, including their original outlines.
+// Scenery and sprites share native coordinates. Only the battlefield moves
+// with the shot camera. Draw the status strips separately at screen size.
 const atlas = document.querySelector('#atlas');
 const canvas = document.querySelector('canvas');
 const ctx = canvas.getContext('2d',{alpha:false});
@@ -21,9 +21,9 @@ const aimDots = [[304,431],[325,407],[343,386],[361,371],[386,352],[413,333],[44
   [457,312],[472,304],[492,298]];
 const markerPath = 'M208 456L211 452H241L244 457L225 478Z';
 
-function layer() {
+function layer(width=W) {
   const c=document.createElement('canvas');
-  c.width=W; c.height=H;
+  c.width=width; c.height=H;
   const g=c.getContext('2d');
   g.imageSmoothingEnabled=false;
   return g;
@@ -61,6 +61,10 @@ function prepareArt() {
   }
   sky(1122,480,83,36,1208,28);
   sky(1122,516,13,41,1105);
+  scene.fillStyle='#160f23';
+  scene.fillRect(0,828,W,H-828);
+  scene.fillStyle='#41317a';
+  scene.fillRect(0,0,W,90);
 
   // Distant ridges that become visible behind newly excavated earth.
   valley.fillStyle='#b05a83';
@@ -94,30 +98,55 @@ function prepareArt() {
   prepareAtmosphere(scene,valley,original);
 }
 
-let painted = -1, paintedMap;
-function terrain() {
+let painted = -1, paintedMap, leftwardKites=false;
+let desertSky=valley,earthLayer;
+function drawValley(g,width) {
+  if(width===W) g.drawImage(valley.canvas,0,0);
+  else drawPanorama(g,width,()=>g.drawImage(valley.canvas,0,0),.6,width===mapSizes.massive?1.3:1);
+}
+function terrain(view) {
   const {map}=game;
+  const leftward=map.world==='paper' && game.wind<0;
   // A rematch can keep its seed while changing the ridge or pool settings.
-  if(paintedMap!==map) {
-    if(map.world) prepareWorld(generated,map);
-    else if(map.seed || map.formation) {
-      generated.drawImage(valley.canvas,0,0);
-      paintMap(generated,map);
+  if(paintedMap!==map || leftwardKites!==leftward) {
+    leftwardKites=leftward;
+    const width=fieldWidth();
+    for(const g of [generated,land]) if(g.canvas.width!==width) {
+      g.canvas.width=width;
+      g.imageSmoothingEnabled=false;
     }
+    if(map.world) {
+      if(earthLayer?.canvas.width!==width) earthLayer=layer(width);
+      prepareWorld(generated,map,earthLayer);
+    }
+    else if(map.seed || map.formation) {
+      if(desertSky.canvas.width!==width) {
+        desertSky=width===W?valley:layer(width);
+        if(desertSky!==valley) drawValley(desertSky,width);
+      }
+      generated.drawImage(desertSky.canvas,0,0);
+      paintMap(generated,map);
+    } else desertSky=valley;
     paintedMap=map;
     painted=-1;
   }
   if (painted !== game.revision) {
     painted=game.revision;
-    if(map.world) paintWorld(land,generated,map);
+    if(map.world) paintWorld(land,generated,map,earthLayer);
     else paintDesert(map);
     paintMaterials(land);
   }
   ctx.drawImage(land.canvas,0,0);
+  if(view) {
+    highSky(ctx,view);
+    deepGround(ctx,view);
+  }
   drawHazards(ctx);
   if(map.world) drawWorldAtmosphere(ctx);
   else drawAtmosphere(ctx);
   drawTactics(ctx);
+  drawEnvironment(ctx);
+  drawObjective(ctx);
 }
 
 function paintDesert(map) {
@@ -126,8 +155,8 @@ function paintDesert(map) {
     if (game.scars[i]===undefined) continue;
     const x=i*CELL, y=game.land[i];
     const grass = [[44,95],[318,374],[440,489],[1140,1195],[1484,1528],[1604,1648]];
-    const top=map.ridge[i]-(map.seed || grass.some(([a,b])=>x>=a && x<=b)?34:12);
-    if(y>top) land.drawImage(valley.canvas,x,top,CELL,y-top,x,top,CELL,y-top);
+    const top=map.ridge[i]-(map.seed || map.formation || grass.some(([a,b])=>x>=a && x<=b)?34:12);
+    if(y>top) land.drawImage(desertSky.canvas,x,top,CELL,y-top,x,top,CELL,y-top);
     if(y<map.ridge[i]) {
       land.fillStyle=i%3?'#a3462e':'#8c352d';
       land.fillRect(x,y,CELL,map.ridge[i]+3-y);
@@ -175,6 +204,7 @@ function tankSheet(t,index) {
 
 function tank(t) {
   if(!t.health) return;
+  if(t.boss) drawKiln(ctx,t,false);
   const index=t.dir===1?0:1;
   const s=sprites[index], b=barrel(t), sheet=tankSheet(t,index);
   const x=Math.round(t.x), y=Math.round(t.y);
@@ -193,7 +223,7 @@ function tank(t) {
     }
   }
   // Draw in local coordinates so barrel rotation stays centered as tracks move.
-  const scale=[1,.85,1.14][t.chassis];
+  const scale=t.boss?1.27:[1,.85,1.14][t.chassis];
   ctx.save();
   ctx.translate(b.pinX-t.x,b.pinY-t.y);
   ctx.rotate(b.rotation);
@@ -219,6 +249,12 @@ function tank(t) {
     for(let j=-44;j<=35;j+=9) ctx.fillRect(s.x+j+offset,s.y-5,5,3);
   });
   ctx.restore();
+  if(t.boss) drawKiln(ctx,t,true);
+  else if(t.chassis) {
+    ctx.save();ctx.translate(x,y);ctx.scale(t.dir,1);
+    classHardware(ctx,t,hasClass(t,t.chassis));
+    ctx.restore();
+  }
 }
 
 function guide(t) {
@@ -232,18 +268,19 @@ function guide(t) {
   }
   // Match the trajectory to the same acceleration used by the shot.
   const p=launch(t,t.angle,t.power||76);
+  const outline=worldMaterials[game.map.world]?.haze?'#18172ce6':'#18172c88';
   let ticks=0;
   dots: for(let i=0;i<10;i++) {
     const until=Math.round((i+1)*.045*TICK_RATE);
     while(ticks<until) {
       if(stepBallistic(p)) break dots;
       ticks++;
-      if(p.x<0 || p.x>=W || p.y>=ground(p.x)) break dots;
+      if(p.x<0 || p.x>=fieldWidth() || p.y>=ground(p.x)) break dots;
     }
     const x=Math.round(p.x), y=Math.round(p.y), size=i<7?7:5;
     ctx.globalAlpha=1-i*.05;
     if(game.map.world) {
-      ctx.fillStyle='#18172c88';
+      ctx.fillStyle=outline;
       ctx.fillRect(x-5,y-5,size+4,size+4);
     }
     ctx.fillStyle=cream;
@@ -266,13 +303,6 @@ function text(value,x,y,size,color=cream,stroke=false) {
 }
 
 function shell(p) {
-  if(p.y<0) {
-    const x=Math.round(p.x);
-    ctx.fillStyle=cream;
-    for(let i=0;i<4;i++) ctx.fillRect(x-i*4,92+i*4,i*8+4,4);
-    text(Math.ceil(-p.y/10)+' M',x,126,21,cream,true);
-    return;
-  }
   ctx.save();
   ctx.translate(Math.round(p.x),Math.round(p.y));
   if(p.rolling) {
@@ -294,12 +324,13 @@ function shell(p) {
 
 function hud() {
   // Keep the status strip and controls steady during recoil.
-  const many=game.tanks.length>2;
+  const many=game.tanks.length>2 || isCoop(game.rules);
+  const atlasHUD=!game.map.world && fieldWidth()===W;
   if(many) rosterHUD(ctx);
-  else if(game.map.world) worldHUD(ctx);
+  else if(!atlasHUD) worldHUD(ctx);
   else ctx.drawImage(atlas,0,0,W,90,0,0,W,90);
   ctx.drawImage(atlas,0,828,W,H-828,0,828,W,H-828);
-  if(!many && !game.map.world && game.wind!==8) {
+  if(!many && atlasHUD && game.wind!==8) {
     ctx.drawImage(atlas,951,15,174,43,724,15,222,43);
     if(game.wind===0) {
       text('CALM',836,39,40);
@@ -313,7 +344,7 @@ function hud() {
   }
   const {wins,turnSeconds}=game.rules;
   // Clear the atlas star that sits between the last two score boxes.
-  if(!many && !game.map.world && wins>=3) ctx.drawImage(atlas,410,24,16,16,392,24,16,16);
+  if(!many && atlasHUD && wins>=3) ctx.drawImage(atlas,410,24,16,16,392,24,16,16);
   if(!many && turnSeconds>0 && game.phase==='aim') {
     const seconds=Math.ceil(remainingTicks()/TICK_RATE);
     text('TURN  '+seconds+'s',1100,78,23,seconds<=5?'#ff965f':'#ffd341',true);
@@ -339,11 +370,11 @@ function hud() {
       ctx.strokeStyle=cream;ctx.lineWidth=2;ctx.strokeRect(box,28,16,16);
     }
     text(t.health+' HP'+(t.shield?' +'+t.shield:''),sx+30,70,21,t.shield?'#a0f4ff':cream);
-    if(!game.map.world && t.color!==paints[i]) {
+    if(atlasHUD && t.color!==paints[i]) {
       const left=i?1562:20;
       ctx.drawImage(tankSheet(t,i),left,19,94,67,left,19,94,67);
     }
-    const warn=touchesPool('lava',t.x,t.y)?'LAVA  -10':touchesPool('water',t.x,t.y)?'WATER  2X FUEL':'';
+    const warn=touchesPool('lava',t.x,t.y)?'LAVA  -10':touchesPool('water',t.x,t.y)?(hasClass(t,1)?'WATER':'WATER  2X FUEL'):'';
     if(warn && t.health) text(warn,i?1445:218,109,23,warn[0]==='L'?'#ff9850':'#9ce7ff',true);
   });
   const clock=many && turnSeconds && game.phase==='aim' ? '  ·  '+Math.ceil(remainingTicks()/TICK_RATE)+'s' : '';
@@ -392,6 +423,10 @@ function hud() {
     }
     text(t.power,1089,874,37);
   }
+  if(game.objective.kind==='volley' && canAim()) {
+    ctx.fillStyle='#ffce21';ctx.fillRect(1191,851,158,42);
+    text('LOCK IN',1270,872,29,'#161021');
+  }
   if (game.phase!=='aim' || auto()) {
     ctx.fillStyle='#261d35ad';ctx.fillRect(1184,846,172,51);
     if(auto() && game.phase==='aim') {
@@ -403,22 +438,36 @@ function hud() {
 
 function render() {
   ctx.save();
-  if(game.shake>0) {
+  shotCamera.apply(ctx);
+  if(game.shake>0 && !reduceMotion.matches) {
     const shake=()=>Math.round((Math.random()*2-1)*game.shake);
     ctx.translate(shake(),shake());
   }
-  terrain();
+  const view=ctx.getTransform();
+  terrain(view);
   game.tanks.forEach(tank);
   if(game.tanks.length>2) for(const t of game.tanks) if(t.health) tankTag(t);
+  game.tanks.forEach(classFeedback);
   if(game.phase==='aim') guide(current());
   fx.draw(ctx,game.wind);
   game.labels.forEach((l,i)=>{
     ctx.globalAlpha=clamp((1.32-l.age)*3,0,1);
     const fall=l.cause==='fall', label=(fall?'FALL  ':'')+(l.loss?'−'+l.loss:'BLOCK');
-    text(label,fall?clamp(l.x,100,W-100):l.x,l.y-66*l.age-32*i,fall?32:38,
+    text(label,fall?clamp(l.x,100,fieldWidth()-100):l.x,l.y-66*l.age-32*i,fall?32:38,
       !l.loss?'#97eeff':fall?'#ffab69':'#ffe363',true);
   });
+  for(const p of game.shots) shell(p);
   ctx.restore();
   hud();
-  game.shots.forEach(shell);
+  drawModeHUD(ctx);
+  drawWeatherHUD(ctx);
+  drawNavigator();
+  for(const p of game.shots) {
+    const x=clamp(Math.round(view.a*p.x+view.e),36,W-36), y=view.d*p.y+view.f;
+    const edge=game.environment?.forecast || game.objective.kind!=='classic'?150:94;
+    if(y>=edge+8) continue;
+    ctx.fillStyle=cream;
+    for(let i=0;i<4;i++) ctx.fillRect(x-i*4,edge+i*4,i*8+4,4);
+    if(p.y<0) text(Math.ceil(-p.y/10)+' M',x,edge+34,21,cream,true);
+  }
 }

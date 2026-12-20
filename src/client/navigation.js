@@ -1,0 +1,115 @@
+// Inspection changes only the local view. Aiming still sends a world angle.
+const pointers=new Map();
+let navigating=false;
+function cancelNavigation() {
+  pointers.clear();
+  navigating=false;
+}
+function navigateKey(key) {
+  switch(key) {
+    case '0': shotCamera.reset();break;
+    case '+': case '=': shotCamera.zoomBy(1.35);break;
+    case '-': shotCamera.zoomBy(1/1.35);break;
+    case 'c': shotCamera.follow();break;
+    case '[': case ']': shotCamera.pan(key==='['?-W/5:W/5,0);break;
+    default: return false;
+  }
+  return true;
+}
+
+function initNavigation() {
+  const overview=$('minimap');
+  for(const [id,key] of [['zoomIn','+'],['zoomOut','-'],['fitView','0'],['focusView','c']]) {
+    $(id).onclick=()=>{if(canAim()) navigateKey(key);};
+  }
+  function inspect(e) {
+    if(!canAim()) return;
+    const rect=overview.getBoundingClientRect();
+    const x=clamp((e.clientX-rect.left)/rect.width,0,1)*fieldWidth();
+    shotCamera.inspect(x,ground(x)-80);
+  }
+  overview.onpointerdown=e=>{
+    overview.setPointerCapture(e.pointerId);
+    inspect(e);
+  };
+  overview.onpointermove=e=>{if(overview.hasPointerCapture(e.pointerId)) inspect(e);};
+  function point(e) {
+    const b=canvas.getBoundingClientRect();
+    return {x:(e.clientX-b.left)*W/b.width,y:(e.clientY-b.top)*H/b.height};
+  }
+  canvas.onwheel=e=>{
+    if(!canAim() || e.ctrlKey || !picker.hidden || !adjust.hidden) return;
+    const {x,y}=point(e);
+    if(y<90 || y>=828) return;
+    e.preventDefault();
+    shotCamera.zoomBy(Math.exp(clamp(-e.deltaY*.003,-.45,.45)),x,y);
+  };
+  canvas.oncontextmenu=e=>e.preventDefault();
+  canvas.onpointerdown=e=>{
+    if(!canAim() || pointers.size>=2) return;
+    if(!picker.hidden || !adjust.hidden) {closeTools();return;}
+    const pos=point(e);
+    if(pos.y<90 || pos.y>=828) return;
+    e.preventDefault();
+    canvas.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId,pos);
+    navigating=e.button!==0 || pointers.size>1;
+    // A touch becomes a tap on release, leaving a second finger free to zoom.
+    if(!navigating && e.pointerType!=='touch') aimAt(e);
+  };
+  canvas.onpointermove=e=>{
+    const a=pointers.get(e.pointerId);
+    if(!a || !canAim()) return;
+    const b=point(e);
+    if(pointers.size===2) {
+      const other=[...pointers.values()].find(p=>p!==a);
+      const distance=p=>Math.max(8,Math.hypot(p.x-other.x,p.y-other.y));
+      shotCamera.zoomBy(distance(b)/distance(a),(a.x+other.x)/2,(a.y+other.y)/2);
+      if(!shotCamera.atFit) shotCamera.pan((a.x-b.x)/2,(a.y-b.y)/2);
+    } else if(navigating) {
+      if(e.pointerType!=='touch' || !shotCamera.atFit) shotCamera.pan(a.x-b.x,a.y-b.y);
+    } else aimAt(e);
+    pointers.set(e.pointerId,b);
+  };
+  canvas.onpointerup=e=>{
+    if(pointers.has(e.pointerId) && !navigating && e.pointerType==='touch' && canAim()) aimAt(e);
+    pointers.delete(e.pointerId);
+  };
+  canvas.onpointercancel=canvas.onlostpointercapture=e=>pointers.delete(e.pointerId);
+  window.addEventListener('blur',cancelNavigation);
+}
+
+function drawNavigator() {
+  const tools=$('viewTools'), width=fieldWidth();
+  const show=canAim() && (width!==W || !shotCamera.atFit) && adjust.hidden;
+  if(tools.hidden===show) tools.hidden=!show;
+  if(!show) return;
+  const {tx,z}=shotCamera.view;
+  if($('zoomOut').disabled!==shotCamera.atFit) $('zoomOut').disabled=$('fitView').disabled=shotCamera.atFit;
+  if($('zoomIn').disabled!==shotCamera.atMax) $('zoomIn').disabled=shotCamera.atMax;
+  const c=$('minimap'), g=c.getContext('2d'), w=c.width, h=c.height;
+  g.clearRect(0,0,w,h);
+  const sx=x=>Math.round(x*w/width), sy=y=>clamp(Math.round((y-150)*h/690),4,h-1);
+  for(let x=0;x<w;x++) {
+    const i=Math.floor(x*game.land.length/w), y=sy(game.land[i]);
+    const pool=game.hazards.depth[i];
+    g.fillStyle='#594057';g.fillRect(x,y,1,h-y);
+    g.fillStyle=pool?(pool>0?'#62dcec':'#ff793d'):'#bd9290';g.fillRect(x,y,1,2);
+  }
+  if(game.objective.kind==='hill') {
+    const {x,radius}=game.objective;
+    g.fillStyle='#ffcb4644';g.fillRect(sx(x-radius),0,sx(2*radius),h);
+  }
+  for(const t of game.tanks) if(t.health) {
+    const x=sx(t.x),y=sy(t.y);
+    if(t===current()) {
+      g.fillStyle='#fff5bd';g.fillRect(x-4,y-15,8,2);g.fillRect(x-2,y-13,4,2);
+    }
+    g.fillStyle='#130b22';g.fillRect(x-6,y-9,12,10);
+    g.fillStyle=t.color;g.fillRect(x-4,y-7,8,6);
+  }
+  const left=sx(-tx/z),right=sx((W-tx)/z);
+  g.fillStyle='#1009228c';g.fillRect(0,0,left,h);g.fillRect(right,0,w-right,h);
+  g.strokeStyle=shotCamera.atFit?'#937484':'#ffd644';g.lineWidth=2;
+  g.strokeRect(left+1,1,right-left-2,h-2);
+}

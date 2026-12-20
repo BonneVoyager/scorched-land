@@ -29,6 +29,7 @@ function isBot(i) {
   return i>0 && (game.cpu || !!(game.rules.bots & (1<<i)));
 }
 function teamName(team) {
+  if(isCoop(game.rules)) return team===0?'Crew':game.rules.objective==='boss'?'Kiln':'Raid';
   return game.rules.teams==='sides'?['Sun','Tide'][team]:seatNames[team];
 }
 const auto=()=>isBot(game.active);
@@ -52,7 +53,8 @@ function windAt(rules,seed,round=1,turn=0,previous) {
   return next===previous ? -next : next;
 }
 function updateWind() {
-  game.wind=windAt(game.rules,game.map.seed,game.round,game.turn,game.wind);
+  const turn=game.rules.objective==='volley'?game.objective.cycle-1:game.turn;
+  game.wind=windAt(game.rules,game.map.seed,game.round,turn,game.wind);
 }
 
 function freshRoster(previous=[],rules=CASUAL) {
@@ -109,7 +111,7 @@ function startRound(seed) {
       const spec=tankStats(p,game.rules);
       const equipment=game.rules.gear?p.gear:-1;
       return {seat:i,team:game.rules.teams==='sides'?i%2:i,
-        x:i%2?1419:225,dir:i%2?-1:1,angle:i%2?33:56,power:map.seed?0:76,
+        x:spawnX(map,i),dir:i%2?-1:1,angle:i%2?33:56,power:map.seed?0:76,
         name:p.name,color:paints[p.paint],chassis:p.chassis,gear:equipment,ability:p.ability,
         chute:equipment===3,reflect:equipment===4,deflect:equipment===5,
         shield:equipment===0?15:0,used:false,ammo:p.ammo,weapon:0,maxHealth:spec.health,
@@ -117,9 +119,13 @@ function startRound(seed) {
     })
   });
   initHazards();
+  if(game.rules.battlefield) applyBattlefield();
   if(game.tanks.length>2) placeRoster();
+  if(game.rules.battlefield) placeBattlefieldHazards();
   for(const t of game.tanks) t.y=support(t.x);
+  initObjective();
   updateWind();
+  initEnvironment();
   emit('clear');
   if(auto()) prepareCPU();
 }
@@ -145,7 +151,7 @@ function applyInput(seat,action) {
     if(action.type!=='release') return false;
     game.charge=null;
     fire();
-    return game.phase==='flight';
+    return game.phase==='flight' || game.rules.objective==='volley';
   }
   switch(action.type) {
     case 'press':
@@ -204,9 +210,16 @@ function dealDamage(t,amount,cause='',owner=game.active) {
 // same simulation on a copy, then discards it, including ammo and score changes.
 function fire() {
   if(game.phase!=='aim'||game.paused||game.charge) return;
+  if(game.objective.kind==='volley' && game.replaying) return fireVolley();
   const t=current();
   if(!allowedWeapon(game.rules,t.weapon)||!t.ammo[t.weapon]||!t.power) return;
+  if(game.objective.kind==='volley') return lockVolley(false);
   if(!game.replaying) lastShot=structuredClone(game);
+  game.shots=[];
+  launchGun(t);
+}
+function launchGun(t) {
+  classFire(t);
   if(t.ammo[t.weapon]>0) t.ammo[t.weapon]--;
   game.drive=0;
   t.lastPower=t.power;
@@ -214,7 +227,7 @@ function fire() {
   game.phase='flight';
   game.shake=3;
   const p=launch(t);
-  game.shots=[p];
+  game.shots.push(p);
   if(t.weapon===3) {
     for(const delta of [-6,6]) {
       const side=launch(t,clamp(t.angle+delta,0,90));
@@ -222,6 +235,7 @@ function fire() {
     }
   }
   t.anchored=false;
+  if(t.boss) launchMortars(t);
   emit('muzzle',p.x,p.y,Math.atan2(p.vy,p.vx));
   emit('sound','fire');
 }
@@ -256,31 +270,23 @@ function nextShooter() {
 }
 
 function endTurn() {
+  if(game.objective.kind==='volley' && !game.objective.firing) return lockVolley(true);
+  if(resolveEnvironment()) return;
   hazardTurnEnd();
   if(game.replaying) {
     game.phase='replayEnd';
     return;
   }
-  const survivors=new Set(game.tanks.filter(t=>t.health).map(t=>t.team));
-  if(survivors.size<2) {
-    const [winner]=survivors;
-    if(winner!==undefined) game.score[winner]++;
+  const winner=objectiveResult();
+  if(winner!==undefined) {
+    if(winner!==null) game.score[winner]++;
     game.phase=game.score.includes(game.rules.wins)?'over':'round';
-    game.result=winner===undefined?'Draw!':teamName(winner)+(game.phase==='over'?' wins!':' takes round '+game.round);
+    game.result=winner===null?'Draw!':teamName(winner)+(game.phase==='over'?' wins!':' takes round '+game.round);
     if(game.phase==='round' && shopOpen(game.rules)) for(const p of game.players) p.credits+=game.rules.income;
     emit('sound','win');
     return;
   }
-  game.active=nextShooter();
-  game.turn++;
-  game.turnStart=game.clock;
-  game.drive=0;
-  updateWind();
-  game.phase='aim';
-  game.plan=null;
-  if(!current().ammo[current().weapon]) current().weapon=0;
-  if(auto()) prepareCPU();
-  emit('sound','turn');
+  advanceObjective();
 }
 
 function tick() {
@@ -296,6 +302,7 @@ function tick() {
     settleTank(t,dt);
   }
   tickTactics();
+  tickEnvironment(dt);
   if(game.phase==='aim') {
     if(!current().health) {
       // A fatal landing can end a round before anyone fires.
@@ -307,7 +314,9 @@ function tick() {
     }
     if(game.charge) updateCharge();
     const expired=game.rules.turnSeconds>0 && remainingTicks()<=0;
+    const turn=game.turn;
     if(auto()) stepCPU(dt,expired);
+    if(game.turn!==turn) return;
     if(expired && game.phase==='aim') {
       if(game.charge) applyInput(game.active,{type:'release'});
       else if(game.tanks.some(t=>t.fall || t.slide)) {

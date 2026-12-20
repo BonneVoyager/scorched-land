@@ -2,8 +2,14 @@
 // dialog and headless rooms. Only flat primitives cross the match boundary.
 const RULE_VERSION=1;
 const ALL_WEAPONS=(1<<18)-1;
+// Widths are whole terrain cells. These keys travel with presets and rooms.
+const mapSizes=Object.freeze({compact:1256,standard:1672,wide:2092,massive:3344});
+const featureWorlds=Object.freeze({
+  paper:'Folded Sky',hive:'Amber Vault',forge:'Hammerfall',pinball:'Tilt City',glacier:'Deep Freeze'
+});
 const WORLD_NAMES=Object.freeze({
-  desert:'Sunset Duel',jungle:'Monsoon Steps',moon:'Earthrise Array',ocean:'Whalefall',bell:'The Last Bell'
+  desert:'Sunset Duel',jungle:'Monsoon Steps',moon:'Earthrise Array',ocean:'Whalefall',bell:'The Last Bell',
+  ...featureWorlds
 });
 // Only supply missing settings. Explicit lobby rules and saved presets win.
 const WORLD_DEFAULTS=Object.freeze({
@@ -11,9 +17,23 @@ const WORLD_DEFAULTS=Object.freeze({
   jungle:{wind:'pair',gravity:100,gas:false,water:true,lava:false,slides:true},
   moon:{wind:'off',gravity:60,gas:false,water:false,lava:false,slides:true},
   ocean:{wind:'pair',gravity:100,gas:false,water:false,lava:false,slides:true},
-  bell:{wind:'pair',gravity:100,gas:false,water:false,lava:false,slides:false}
+  bell:{wind:'pair',gravity:100,gas:false,water:false,lava:false,slides:false},
+  paper:{wind:'shot',gravity:100,gas:false,water:false,lava:false,slides:false},
+  hive:{wind:'pair',gravity:100,gas:false,water:false,lava:false,slides:false},
+  forge:{wind:'pair',gravity:100,gas:false,water:false,lava:true,slides:false},
+  pinball:{wind:'pair',gravity:100,gas:false,water:false,lava:false,slides:false},
+  glacier:{wind:'pair',gravity:100,gas:false,water:false,lava:false,slides:false}
 });
 const ruleFields=Object.freeze({
+  objective:  {value:'classic',choices:['classic','hill','survival','volley','boss']},
+  holdTurns:  {value:2,min:1,max:6},
+  waves:      {value:3,min:2,max:6},
+  weather:    {value:'off',choices:['off','dynamic','storm','current','eruption']},
+  forecastInterval:{value:3,min:1,max:6},
+  reactions:  {value:false},
+  classPowers:{value:true},
+  mapSize:    {value:'standard',choices:Object.keys(mapSizes)},
+  battlefield:{value:''},
   seats:      {value:2,min:2,max:8},
   teams:      {value:'ffa',choices:['ffa','sides']},
   friendlyFire:{value:true},
@@ -46,6 +66,7 @@ const ruleFields=Object.freeze({
   world:      {value:'desert',choices:Object.keys(WORLD_NAMES)},
   plumes:     {value:true},
   resonance:  {value:true},
+  worldEffects:{value:true},
   terrain:    {value:'random',choices:['random','classic','canyon','mesa','peaks','dunes']},
   relief:     {value:100,min:50,max:150,step:5},
   gas:        {value:true},
@@ -59,7 +80,7 @@ const casualWorlds=Object.fromEntries(Object.entries(WORLD_DEFAULTS).map(([world
   [world,Object.freeze({...CASUAL,...defaults,world})]));
 
 // Use a dedicated stream so shooting, shopping and weather never affect the
-// rotation. The first-to-three match visits each world once before repeats.
+// rotation. Each world occurs once per shuffle, even in matches with draws.
 function casualRules(seed,round=1) {
   const worlds=Object.keys(casualWorlds);
   const random=randomStream(Math.imul(seed+1,0x9e3779b1));
@@ -77,17 +98,18 @@ function normalizeRules(input={}) {
   if(Object.hasOwn(input,'world') && !ruleFields.world.choices.includes(input.world))
     throw new RangeError('Invalid setting for world');
   // Casual snapshots carry the exact defaults of their current world. A
-  // caller explicitly choosing a world (including the desert) pins it in Sandbox.
+  // caller explicitly choosing a world or size pins it in Sandbox.
   const casual=input.mode==='casual';
   const r={...CASUAL,...(casual?{}:WORLD_DEFAULTS[input.world]),...input};
-  if(input.mode===undefined && Object.hasOwn(input,'world')) r.mode='sandbox';
+  if(input.mode===undefined && (Object.hasOwn(input,'world') || Object.hasOwn(input,'mapSize'))) r.mode='sandbox';
   // Earlier version 1 Casual saves used all six original weapon slots.
   if(input.mode==='casual' && r.weapons===63) r.weapons=ALL_WEAPONS;
   if(r.version!==RULE_VERSION) throw new Error('Unsupported settings version');
   if(!['casual','sandbox'].includes(r.mode)) throw new Error('Unknown mode');
   for(const [key,field] of Object.entries(ruleFields)) {
     const n=r[key];
-    const valid=field.choices ? field.choices.includes(n)
+    const valid=key==='battlefield' ? typeof n==='string' && (!n || validateBattlefield(n,r.world,r.mapSize))
+      : field.choices ? field.choices.includes(n)
       : typeof field.value==='boolean' ? typeof n==='boolean'
       : Number.isInteger(n) && n>=field.min && n<=field.max && (n-field.min)%(field.step||1)===0;
     if(!valid) throw new RangeError('Invalid setting for '+key);
@@ -95,6 +117,10 @@ function normalizeRules(input={}) {
     if(!casual && n!==field.value) r.mode='sandbox';
   }
   if(r.bots>=1<<r.seats) throw new RangeError('Bot assigned to a missing seat');
+  if(isCoop(r)) {
+    r.teams='sides';
+    r.bots|=2;
+  }
   return Object.freeze(r);
 }
 

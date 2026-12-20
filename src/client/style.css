@@ -205,3 +205,29 @@ kbd { font:inherit; color:#ffcd2a; text-align:center }
   #rack {grid-template-columns:repeat(2,minmax(0,1fr))}
   #rack button {padding:.5em .25em;column-gap:.22em}
 }
+
+/* The map strip is independent of the world transform and the firing HUD. */
+#viewTools {
+  position:absolute; bottom:12.95%; left:50%; transform:translateX(-50%);
+  display:flex; align-items:stretch; gap:.2cqw; padding:.24cqw;
+  background:#160e24f2; border:.12cqw solid #a68b99;
+  box-shadow:0 .2cqw #100b19; touch-action:none;
+}
+.at-title #viewTools,main.picking #viewTools,main.charging #viewTools {display:none}
+#viewTools button {
+  display:grid;place-items:center;min-width:2.9cqw;
+  background:#3a2943;color:#ffdd69;font:700 2cqw/1 Pixelify,monospace;
+}
+#viewTools button:disabled {color:#806980}
+#viewTools button:enabled:is(:hover,:focus-visible) {background:#624460;color:#fff4bb}
+#viewTools #fitView {font-size:1.28cqw;padding:0 .55cqw}
+#viewTools svg {width:1.45cqw;height:1.45cqw}
+#viewTools canvas {width:19.2cqw;height:2.9cqw;background:#201a32;cursor:grab;image-rendering:pixelated}
+#viewTools canvas:active {cursor:grabbing}
+@media (pointer:coarse) {
+  #viewTools {bottom:13.6%;gap:.45cqw}
+  #viewTools button {min-width:4.7cqw;font-size:3cqw}
+  #viewTools #fitView {font-size:1.75cqw}
+  #viewTools svg {width:2.2cqw;height:2.2cqw}
+  #viewTools canvas {width:24cqw;height:4.1cqw}
+}

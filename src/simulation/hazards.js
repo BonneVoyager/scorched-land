@@ -15,19 +15,26 @@ function initHazards() {
     for(const tank of banks) makeReservoir(tank,water);
   }
   if(world==='ocean' && plumes) {
-    for(const x of [720,954]) {
+    for(const x of ventCenters(map.width)) {
       const bottom=ground(x);
       h.vents.push({x,left:x-52,right:x+52,top:Math.max(108,bottom-324),bottom,active:true,brokenAt:null});
     }
   }
   if(map.bell && resonance) {
     h.bell={hits:0,struckAt:null,turn:-1,wave:0,
-      shelves:[{left:120,right:320},{left:1320,right:1520}]};
+      shelves:map.width===W?[{left:120,right:320},{left:1320,right:1520}]:
+        banks.map(t=>({left:t.x-100,right:t.x+100}))};
   }
 
   // Locate pockets against the same candidate basins in every ruleset.
   // Only enabled basins are carved into the playable terrain.
   const layout=land.slice();
+  const compact=map.width===mapSizes.compact;
+  const crowded=(map.width!==W || Object.hasOwn(featureWorlds,world)) && game.tanks.length>2;
+  const narrow=compact && crowded && world!=='jungle';
+  const radius=narrow?5:12, reach=narrow?8:19;
+  const count=Math.ceil(game.tanks.length/2);
+  const lineup=bankPositions(map,count);
   let sign=random()<.5?1:-1;
   for(const tank of banks) {
     // Reserve the same random draws even for disabled features. Editing the
@@ -35,21 +42,27 @@ function initHazards() {
     // Jungle water is finite. Keep an optional lava pool farther down
     // the valley, clear of the spillways.
     const distance=(world==='jungle'?430:145)+random()*30;
-    const center=Math.round((tank.x+tank.dir*distance)/CELL);
+    const center=Math.round((tank.x+tank.dir*(narrow?120:distance))/CELL);
     // Preserve the illustrated ridge on the classic map. Its underground
     // springs can still be breached by a crater.
-    const enabled=sign>0 ? water && world!=='jungle' : lava;
-    if(map.seed && (enabled || gas)) {
+    const enabled=sign>0 ? water && world!=='jungle' : lava && !map.anvil;
+    // Keep a buried spring if the next firing pad occupies its basin.
+    // Compact's shorter gap can still fit a narrow surface pool.
+    const clear=!crowded || game.tanks.every((_,seat)=>{
+      const pos=lineup[Math.floor(seat/2)], x=seat%2?map.width-pos:pos;
+      return Math.abs(x-center*CELL)>=(22+reach)*CELL;
+    });
+    if(map.seed && clear && (enabled || gas)) {
       const rim=land[center];
-      for(let j=-19;j<=19;j++) {
+      for(let j=-reach;j<=reach;j++) {
         const i=center+j, d=Math.abs(j);
-        const bowl=rim+Math.round(6*(1-(j/12)**2))*CELL;
-        const transition=clamp((d-13)/6,0,1);
-        const y=d<=12?bowl:Math.round((rim+(land[i]-rim)*transition)/CELL)*CELL;
+        const bowl=rim+Math.round(6*(1-(j/radius)**2))*CELL;
+        const transition=clamp((d-radius-1)/(reach-radius-1),0,1);
+        const y=d<=radius?bowl:Math.round((rim+(land[i]-rim)*transition)/CELL)*CELL;
         layout[i]=y;
         if(!enabled) continue;
         map.ridge[i]=land[i]=y;
-        if(d<=12) h.depth[i]=sign*(y-rim);
+        if(d<=radius) h.depth[i]=sign*(y-rim);
       }
     }
     if(enabled) h.springs.push({center,sign,y:land[center]+36,spent:false});
@@ -67,7 +80,7 @@ function initHazards() {
       const reach=map.world?30:18;
       for(let col=desired-reach;col<=desired+reach;col++) {
         const x=col*CELL;
-        if(x<40 || x>W-40 || Math.abs(x-tank.x)<108 || Math.abs(col-center)<20) continue;
+        if(x<40 || x>map.width-40 || Math.abs(x-tank.x)<108 || Math.abs(col-center)<20) continue;
         if(bellColumn(col-7) || bellColumn(col+7)) continue;
         const roof=Math.max(...layout.slice(col-7,col+8));
         // Avoid exposing a geode in the floor of a deep crater or terrace.
@@ -76,12 +89,26 @@ function initHazards() {
         const cost=Math.abs(col-desired)+Math.max(0,y-layout[col]-88)*3+shallow*100;
         if(cost<best) {best=cost;pocket={x,y,spent:false};}
       }
-      h.gas.push(pocket);
+      if(pocket) h.gas.push(pocket);
     }
   }
+  if(map.anvil && lava) {
+    // Collect molten steel in both channels beside the die. A crowded
+    // firing pad may occupy part of a channel, displacing its capacity.
+    for(let i=0;i<land.length;i++) {
+      if(Math.abs(Math.abs(i*CELL-map.width/2)-map.anvil-88)>68) continue;
+      if(crowded && lineup.slice(0,count).some(p=>Math.abs(p-Math.min(i*CELL,map.width-i*CELL))<88)) continue;
+      if(land[i]>map.channelY) h.depth[i]=map.channelY-land[i];
+    }
+    settlePools(land,h.depth);
+  }
   if(world==='jungle' && water && !lava && game.rules.terrain==='random') {
-    // Fill only the low ground between the two receiving terraces.
-    const a=132,b=278;
+    // Keep the central pool between the two receiving terraces. On
+    // crowded banks leave room for the innermost pair of firing pads.
+    const margin=crowded?Math.max(...lineup.slice(0,count))+88:0;
+    const a=Math.max(h.reservoirs[0].x+148,margin)/CELL;
+    const b=Math.min(h.reservoirs[1].x-148,map.width-margin)/CELL;
+    if(b<=a) return;
     const surface=Math.max(land[a],land[b],Math.max(...land.slice(a,b))-24);
     for(let i=a;i<b;i++) h.depth[i]=Math.max(0,land[i]-surface);
   }
@@ -89,22 +116,31 @@ function initHazards() {
 
 function makeReservoir(tank,water) {
   const {land,map,hazards}=game, dir=tank.dir;
-  const x=dir>0?380:1260, surface=ground(tank.x)+12;
+  const compact=map.width===mapSizes.compact;
+  const x=map.width===W?(dir>0?380:1260):tank.x+dir*(compact?132:156);
+  const surface=ground(tank.x)+12;
+  // Narrow the reservoir on Compact to preserve both its spillway
+  // and a full turret's worth of clearance on the next firing pad.
+  const radius=compact?10:15, rim=radius+3;
   // Keep the dry masonry even with water disabled. The inner lip stands
   // one cell above the waterline and separates the pool from a lower step.
-  for(let j=-18;j<=34;j++) {
+  for(let j=-rim;j<=rim+16;j++) {
     const i=x/CELL+dir*j;
-    const depth=clamp((15-Math.abs(j))*12,0,44);
-    const y=j>18?Math.max(land[i],surface+88+4*Math.floor((j-19)/2))
+    const depth=clamp((radius-Math.abs(j))*12,0,44);
+    const y=j>rim?Math.max(land[i],surface+88+4*Math.floor((j-rim-1)/2))
       :depth?surface+depth:surface-4;
     land[i]=map.ridge[i]=Math.min(776,y);
     if(water) hazards.depth[i]=depth;
   }
-  if(water) hazards.reservoirs.push({x,left:x-56,right:x+60,surface,dir,
-    lip:x+dir*66,broken:false});
+  if(water) hazards.reservoirs.push({x,left:x-(radius-1)*CELL,right:x+radius*CELL,surface,dir,
+    lip:x+dir*(radius*CELL+6),broken:false});
 }
 
 function checkSources() {
+  const f=game.hazards.feature;
+  if(f?.kind==='hive') for(const c of f.cells) {
+    if(c.brokenAt===null && ground(c.x)>=c.y-c.r) releaseHoney(f,c);
+  }
   for(const vent of game.hazards.vents) {
     if(!vent.active || ground(vent.x)===vent.bottom) continue;
     vent.active=false;
@@ -120,6 +156,15 @@ function checkSources() {
 function bellColumn(i) {
   const bell=game.map.bell;
   return bell && i*CELL>=bell.left && i*CELL<=bell.right;
+}
+function fixedColumn(i) {
+  const f=game.hazards.feature;
+  return bellColumn(i) || (f?.kind==='forge' && f.flat && Math.abs(i*CELL-f.x)<=f.radius);
+}
+function strikeLandmark(p) {
+  if(!fixedColumn(Math.floor(p.x/CELL))) return false;
+  if(game.map.bell) strikeBell(p);
+  return true;
 }
 function strikeBell(p) {
   if(!bellColumn(Math.floor(p.x/CELL))) return false;
@@ -180,6 +225,7 @@ function hazardDrag(x,y) {
 }
 
 function hazardTurnEnd() {
+  resetFeatureCycle();
   for(const t of game.tanks) {
     if(t.health>0 && touchesPool('lava',t.x,t.y)) dealDamage(t,10,'lava');
   }
@@ -187,6 +233,7 @@ function hazardTurnEnd() {
 
 function onCrater(x,y,r) {
   const h=game.hazards;
+  heatSource(x,y,r);
   for(const mine of h.mines.slice()) {
     if(!mine.spent && Math.hypot(mine.x-x,mine.y-y)<r+14) detonateMine(mine);
   }
@@ -277,7 +324,7 @@ function stepHazards(dt) {
     for(let i=h.direction;i<land.length-1;i+=2) {
       const j=i+1, diff=land[j]-land[i];
       if((h.loose[i] || h.loose[j]) && Math.abs(diff)>2*CELL &&
-          !bellColumn(i) && !bellColumn(j)) {
+          !fixedColumn(i) && !fixedColumn(j)) {
         const transfer=CELL*Math.sign(diff);
         const from=transfer>0?i:j;
         if(h.cover[from]) erodeCover(from,land[from],land[from]+CELL);

@@ -1,14 +1,18 @@
 // Cosmetic particles have their own fixed distribution. Rewinding a shot
 // needs only the simulation clock and the hazard state to reproduce a frame.
-const weatherSpecks=(()=>{
+const fieldSpecks=Object.fromEntries(Object.values(mapSizes).map(width=>{
   const random=randomStream(0x24ad8fc7);
-  return Array.from({length:192},()=>({u:random(),v:random(),s:random(),phase:random()*Math.PI*2}));
-})();
+  const length=Math.round(192*width/W);
+  return [width,Array.from({length},()=>({u:random(),v:random(),s:random(),phase:random()*Math.PI*2}))];
+}));
+const weatherSpecks=fieldSpecks[W];
 
 function drawWorldAtmosphere(ctx) {
   const {map,hazards,scars,wind,time,rules:{world}}=game;
+  const width=fieldWidth(), particles=fieldSpecks[width];
+  const {top,scale}=skyFrame(width), skyLine=Math.round(top+85*scale);
   const surface=x=>ground(x)-Math.abs(hazards.depth[clamp(Math.floor(x/CELL),0,game.land.length-1)]);
-  const wrap=x=>x-W*Math.floor(x/W);
+  const wrap=x=>x-width*Math.floor(x/width);
   function block(color,x,y,w,h,alpha=1) {
     ctx.globalAlpha=clamp(alpha,0,1);
     ctx.fillStyle=color;
@@ -21,12 +25,13 @@ function drawWorldAtmosphere(ctx) {
   }
   function rain(tropical) {
     const color=tropical?'#d7ffec':'#d7f0e2';
-    const count=tropical?112:weatherSpecks.length;
+    const count=tropical?Math.round(112*width/W):particles.length;
     for(let i=0;i<count;i++) {
-      const {u,v,s}=weatherSpecks[i];
-      const y=85+(v*740+time*(490+260*s))%740;
+      const {u,v,s}=particles[i];
+      const span=825-skyLine;
+      const y=skyLine+(v*span+time*(490+260*s))%span;
       const slope=wind*(.014+.006*s);
-      const x=wrap(u*W+slope*y), floor=surface(x);
+      const x=wrap(u*width+slope*y), floor=surface(x);
       if(y>=floor) continue;
       const alpha=.10+.24*s;
       if(floor-y<8) {
@@ -43,7 +48,7 @@ function drawWorldAtmosphere(ctx) {
   function frond(x,length,phase) {
     const sway=wind*1.6+Math.sin(time*1.7+phase)*4;
     for(let i=0;i<length;i++) {
-      const t=i/length, y=86+i*5;
+      const t=i/length, y=skyLine+1+i*5;
       const stem=x+sway*t*t+Math.sin(4*t+phase)*9;
       block('#103e36',stem,y,4,6);
       if(i%3) continue;
@@ -107,10 +112,10 @@ function drawWorldAtmosphere(ctx) {
   }
 
   function moon() {
-    for(let i=0;i<40;i++) {
-      const {u,v,phase}=weatherSpecks[i];
-      const x=u*W, y=96+v*215;
-      if(x>600 && x<1100) continue;
+    for(let i=0;i<Math.round(40*width/W);i++) {
+      const {u,v,phase}=particles[i];
+      const x=u*width, y=top+(96+v*215)*scale;
+      if(x>600*scale && x<1100*scale) continue;
       const light=Math.sin(phase+time*1.1);
       if(light>.83) glint(x,y,'#b2d8ff',(light-.83)*3.3);
     }
@@ -146,14 +151,15 @@ function drawWorldAtmosphere(ctx) {
   function vent(v) {
     const {x,left,right,top,bottom,active,brokenAt}=v;
     const age=active?0:time-brokenAt;
-    if(!active && (brokenAt==null || age>=(bottom-60)/110)) return;
+    const level=skyLine-5;
+    if(!active && (brokenAt==null || age>=(bottom-level+20)/110)) return;
     const width=right-left,height=bottom-top;
     // The bright jet marks the lifting current. Bubbles keep their buoyancy
     // above it and spread into the light at the ocean surface.
-    const count=Math.ceil(68*(bottom-80)/height);
+    const count=Math.ceil(68*(bottom-level)/height);
     for(let i=0;i<count;i++) {
-      const {u,v:offset,s,phase}=weatherSpecks[(i+Math.floor(x))%weatherSpecks.length];
-      const speed=110+136*s, waterline=80+16*Math.sin(phase);
+      const {u,v:offset,s,phase}=particles[(i+Math.floor(x))%particles.length];
+      const speed=110+136*s, waterline=level+16*Math.sin(phase);
       const distance=bottom-waterline;
       const rise=(offset+time*speed/distance+x*.042)%1*distance;
       // On a broken vent only bubbles emitted before the impact survive.
@@ -188,10 +194,10 @@ function drawWorldAtmosphere(ctx) {
     }
   }
   function ocean() {
-    for(let i=0;i<108;i++) {
-      const {u,v,s,phase}=weatherSpecks[i];
-      const x=wrap(u*W+time*wind*(1+1.8*s)+8*Math.sin(time+phase));
-      const y=96+v*560+5*Math.sin(phase+time*.86);
+    for(let i=0;i<Math.round(108*width/W);i++) {
+      const {u,v,s,phase}=particles[i];
+      const x=wrap(u*width+time*wind*(1+1.8*s)+8*Math.sin(time+phase));
+      const y=skyLine+11+v*(645-skyLine)+5*Math.sin(phase+time*.86);
       if(y+6>=surface(x)) continue;
       const size=s>.86?4:2;
       block('#89ffe0',x,y,size,size,.33+.23*Math.sin(time*1.7+phase));
@@ -209,7 +215,7 @@ function drawWorldAtmosphere(ctx) {
       if(state.hits===2 && scars[col]>=state.struckAt) {
         const age=time-scars[col];
         if(age<.64 && i%3===0) {
-          const {s:shine,u,v}=weatherSpecks[i];
+          const {s:shine,u,v}=weatherSpecks[i%weatherSpecks.length];
           const y=map.ridge[col]+10+32*v+age*age*510;
           if(y<ground(x)-10) {
             const px=x+(u-.5)*age*54;
@@ -310,12 +316,13 @@ function drawWorldAtmosphere(ctx) {
   ctx.save();
   if(world==='jungle') {
     rain(true);
-    frond(42,24,.6);
-    frond(W-57,31,2.1);
+    frond(42*scale,24,.6);
+    frond(width-57*scale,31,2.1);
     for(const pool of hazards.reservoirs) spillway(pool);
   } else if(world==='moon') moon();
   else if(world==='ocean') ocean();
   else if(world==='bell') {rain(false);bell();}
+  else drawExpansionAtmosphere(ctx,{particles,block,glint,surface,wrap,skyLine,scale});
   impacts();
   ctx.restore();
 }

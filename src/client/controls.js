@@ -3,7 +3,10 @@ const main=document.querySelector('main');
 const menu=$('menu'), picker=$('picker'), adjust=$('adjust'), range=$('range');
 const fireButton=$('fire');
 const fuelDisplay=$('fuel'), fuelValue=fuelDisplay.querySelector('b');
-let drag, toastTimer, lastPhase, lastTurn, holdSource;
+// Browsers block external manifests on file URLs. The single-file build
+// embeds its manifest and can keep it even when launched from disk.
+if(location.protocol==='file:') document.querySelector('link[rel=manifest][href$=".webmanifest"]')?.remove();
+let toastTimer, lastPhase, lastTurn, holdSource;
 const input=action=>applyInput(game.active,action);
 
 const newSeed=()=>1+Math.floor(Math.random()*999999);
@@ -28,7 +31,7 @@ function notify(message) {
 function closeTools() {
   picker.hidden=adjust.hidden=true;
   main.classList.remove('picking');
-  drag=null;
+  cancelNavigation();
 }
 
 function readout() {
@@ -62,6 +65,7 @@ function refresh() {
   $('ability').dataset.hint=ability.hint+' [E]';
   $('angle').disabled=$('weapon').disabled=!canAim();
   fireButton.disabled=!canAim() && !game.charge;
+  fireButton.setAttribute('aria-label','Hold to charge, release to '+(game.objective.kind==='volley'?'lock shot':'fire'));
   main.classList.toggle('charging',!!game.charge);
   main.classList.toggle('busy',!canAim());
   const t=current();
@@ -132,7 +136,8 @@ document.addEventListener('visibilitychange',()=>{
 });
 
 function menuLabels() {
-  $('mapName').textContent=game.map.name+(game.map.seed?' · #'+game.map.seed:'')+(game.daily?' · '+game.daily:'');
+  const size=fieldWidth()===W?'':' · '+game.rules.mapSize+' · '+fieldWidth()+' px';
+  $('mapName').textContent=game.map.name+size+(game.map.seed?' · #'+game.map.seed:'')+(game.daily?' · '+game.daily:'');
   $('score').textContent=game.score.map((n,i)=>teamName(i)+' '+n).join('  ·  ')+'  ·  First to '+game.rules.wins;
   $('matchSetup').querySelector('span').textContent=(game.daily?'Daily':game.rules.mode)+'  ›';
   $('classic').hidden=!game.map.seed || game.rules.terrain==='classic';
@@ -153,6 +158,8 @@ function showMenu() {
   game.paused=true;
   menu.querySelector('h1').textContent=roundDone()?game.result:'Scorched Land';
   $('guide').hidden=roundDone();
+  $('guide').querySelector('p').textContent=game.objective.kind==='classic'?
+    'Hold Space or Fire to charge. Release to shoot. High arcs drift farther in the wind.':objectiveHints[game.objective.kind];
   $('garageOpen').hidden=game.phase==='round';
   $('garageOpen').textContent=game.round===1 && !game.turn && game.phase==='aim'?
     (shopOpen(game.rules)?'Garage & shop':'Garage'):'New match · Garage';
@@ -163,6 +170,7 @@ function showMenu() {
 }
 
 function resume() {
+  leaveTitle();
   game.paused=false;
   menu.close();
   document.activeElement?.blur();
@@ -205,12 +213,20 @@ function newMatch(seed,rules) {
   resume();
 }
 $('newMap').onclick=()=>game.rules.mode==='casual'?newMatch(newCasualSeed(),CASUAL):
-  newMatch(newSeed(),game.rules.terrain==='classic'?
-    normalizeRules({...game.rules,terrain:'random'}):game.rules);
+  newMatch(newSeed(),normalizeRules({...game.rules,battlefield:'',
+    terrain:game.rules.terrain==='classic'?'random':game.rules.terrain}));
 $('classic').onclick=()=>{
   const desert=game.rules.world==='desert';
   newMatch(desert?0:game.seed,desert && game.rules.mode==='casual'?CASUAL:
-    normalizeRules({...game.rules,mode:'sandbox',terrain:'classic'}));
+    normalizeRules({...game.rules,mode:'sandbox',terrain:'classic',battlefield:''}));
+};
+function startEditedMap(seed,rules,cpu) {
+  game.cpu=cpu;
+  newMatch(seed,rules);
+}
+$('editMap').onclick=()=>{
+  menu.close();
+  openEditor(startEditedMap,showMenu);
 };
 function editMatch(mode,page) {
   menu.close();
@@ -356,7 +372,7 @@ $('face').onclick=()=>{
 
 function aimAt(e) {
   const box=canvas.getBoundingClientRect();
-  const x=(e.clientX-box.left)*W/box.width, y=(e.clientY-box.top)*H/box.height;
+  const {x,y}=shotCamera.unproject((e.clientX-box.left)*W/box.width,(e.clientY-box.top)*H/box.height);
   const t=current();
   if((x-t.x)*t.dir<-18) input({type:'face',dir:-t.dir});
   const b=barrel(t);
@@ -367,23 +383,22 @@ function aimAt(e) {
 window.addEventListener('pointerdown',()=>{
   sfx.unlock();
 },{capture:true});
-canvas.onpointerdown=e=>{
-  if(!canAim() || e.button!==0) return;
-  if(!picker.hidden || !adjust.hidden) {closeTools();return;}
-  const box=canvas.getBoundingClientRect();
-  const y=(e.clientY-box.top)*H/box.height;
-  if(y<90 || y>=828) return;
-  canvas.setPointerCapture(e.pointerId);
-  drag=e.pointerId;
-  aimAt(e);
-};
-canvas.onpointermove=e=>{if(drag===e.pointerId) aimAt(e);};
-canvas.onlostpointercapture=()=>{drag=null;};
+initNavigation();
 
 window.addEventListener('keydown',e=>{
   if(e.altKey || e.ctrlKey || e.metaKey || !game.tanks) return;
   sfx.unlock();
   const key=e.key.toLowerCase();
+  if(titleOpen) {
+    if(document.querySelector('dialog[open]') || e.repeat) return;
+    if(key==='escape' && titleCanResume) resume();
+    else if(key==='m') sfx.toggle();
+    else if((key===' '||key==='enter') && document.activeElement?.tagName!=='BUTTON') {
+      e.preventDefault();
+      $(titleCanResume?'titleResume':'quick').click();
+    }
+    return;
+  }
   if(game.replaying) {
     if(key==='escape' || key===' ') {e.preventDefault();finishReplay();}
     return;
@@ -407,6 +422,7 @@ window.addEventListener('keydown',e=>{
     return;
   }
   if(!canAim()) return;
+  if(navigateKey(key)) {e.preventDefault();return;}
   const step=e.shiftKey?5:1;
   const number=e.code.match(/^(?:Digit|Numpad)([1-9])$/);
   if(Object.hasOwn(directions,key)) {
@@ -432,6 +448,8 @@ function pump(now) {
   while(accumulator>=STEP-1e-10) { tick(); fx.update(STEP); accumulator-=STEP; }
 }
 function frame(now) {
+  sfx.update(game,titleOpen);
+  if(titleOpen && !reduceMotion.matches) drawTitle(now);
   if(!game.paused) {
     pump(now);
     if(game.phase==='replayEnd') {finishReplay(); requestAnimationFrame(frame);return;}
@@ -446,7 +464,8 @@ function frame(now) {
     render();
     if(lastPhase!==game.phase || lastTurn!==game.turn) {
       closeTools();
-      holdSource=null;
+      // The next local gunner can start charging between a lock and this frame.
+      if(!game.charge) holdSource=null;
       lastTurn=game.turn;
       lastPhase=game.phase;
       refresh();
@@ -458,14 +477,19 @@ function frame(now) {
 
 function start() {
   prepareArt();
+  initTitle();
   const params=new URLSearchParams(location.search);
-  const seed=params.get('seed'), world=params.get('world');
+  const seed=params.get('seed'), world=params.get('world'), size=params.get('size');
+  const settings={};
+  if(Object.hasOwn(WORLD_NAMES,world)) settings.world=world;
+  if(Object.hasOwn(mapSizes,size)) Object.assign(settings,{mode:'sandbox',mapSize:size});
   resetGame(/^\d{1,6}$/.test(seed) ? Number(seed) : newSeed(),undefined,'',
-    Object.hasOwn(WORLD_NAMES,world)?{world}:CASUAL);
+    Object.keys(settings).length?settings:CASUAL);
   lastPhase=game.phase;
   lastTurn=game.turn;
   menuLabels();
   refresh();
+  if(!params.has('seed') && !params.has('world') && !settings.mapSize) titleMenu();
   requestAnimationFrame(frame);
 }
 if(Array.from(document.images).every(image=>image.complete)) start();

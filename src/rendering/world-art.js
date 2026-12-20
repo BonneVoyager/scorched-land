@@ -4,32 +4,145 @@ const worldMaterials={
   jungle:{row:0,cap:'#eeff85',rim:'#a4dc27',face:'#598526',dark:'#1d2332',soil:'#765345'},
   moon:  {row:1,cap:'#fffdf8',rim:'#d7dfff',face:'#8387b3',dark:'#292038',soil:'#aba0bf'},
   ocean: {row:2,cap:'#bcfff1',rim:'#55ebdc',face:'#16828c',dark:'#091833',soil:'#72c5cd'},
-  bell:  {row:3,cap:'#ffffff',rim:'#c4e7fc',face:'#7a9ab8',dark:'#132336',soil:'#96abb7'}
+  bell:  {row:3,cap:'#ffffff',rim:'#c4e7fc',face:'#7a9ab8',dark:'#132336',soil:'#96abb7'},
+  paper:   {cap:'#fffde5',rim:'#ffdf9a',face:'#434f85',dark:'#101632',soil:'#7a8be1',
+    haze:['#75bcdb60','#bde4f77d','#9bddf985','#bdefff00']},
+  hive:    {cap:'#fffce6',rim:'#ffcd41',face:'#e37711',dark:'#40102c',soil:'#eb8234',
+    haze:['#c36f3361','#ffc57290','#ffdb8359','#ffde8c00']},
+  forge:   {cap:'#ffffff',rim:'#afdfff',face:'#4b617c',dark:'#090e28',soil:'#76849f'},
+  pinball: {cap:'#f2fffc',rim:'#17fbff',face:'#0675c4',dark:'#190925',soil:'#bf3788',
+    haze:['#23163a78','#45236a92','#6036a6a0','#7235ba00']},
+  glacier: {cap:'#ffffff',rim:'#ccecff',face:'#40ddeb',dark:'#062e71',soil:'#23bbdf'}
 };
-let earthLayer;
-function prepareWorld(sky,map) {
-  const {row}=worldMaterials[map.world];
-  const skies=document.getElementById('worldSkies');
-  const sw=Math.floor(skies.naturalWidth/2), sh=Math.floor(skies.naturalHeight/2);
-  sky.drawImage(skies,(row%2)*sw+3,Math.floor(row/2)*sh+3,sw-6,sh-6,0,0,W,H);
-  const shade=sky.createLinearGradient(0,0,0,164);
-  shade.addColorStop(0,'#100d21de');
-  shade.addColorStop(.5,'#100d2199');
-  shade.addColorStop(1,'#100d2100');
-  sky.fillStyle=shade;
-  sky.fillRect(0,0,W,164);
+let upperWorldSky=null;
+function skyFrame(width) {
+  // Scale the sky uniformly around the distant horizon. Compact fields
+  // need a lower horizon because the camera fits the bottom of the map.
+  const scale=width/W;
+  const top=Math.round((width<W?860:410)*(1-scale));
+  return {top,scale};
+}
+function prepareWorld(sky,map,earth) {
+  const {width,world}=map;
+  const {row,haze}=worldMaterials[world];
+  const single=row===undefined;
+  const skies=document.getElementById(single?'sky-'+world:'worldSkies');
+  const sw=Math.floor(skies.naturalWidth/(single?1:2)), sh=Math.floor(skies.naturalHeight/(single?1:2));
+  const {top:skyTop,scale}=skyFrame(width);
+  const sx=single?3:(row%2)*sw+3, sySky=single?3:Math.floor(row/2)*sh+3;
+  function paintSky(g,offset) {
+    const height=Math.round(H*scale);
+    // The ribbons trail downwind. Mirror both halves of a wide panorama
+    // together, without changing the position of the fold below.
+    g.save();
+    if(world==='paper' && game.wind<0) {
+      g.translate(width,0);
+      g.scale(-1,1);
+    }
+    if(offset>0) g.drawImage(skies,sx,sySky,sw-6,1,0,0,width,offset);
+    g.drawImage(skies,sx,sySky,sw-6,sh-6,0,offset,width,height);
+    // Soften the kites, bees and neon rails behind the playable layer.
+    // Anchor the haze to the sky so it joins across the two wide-map canvases.
+    if(haze) {
+      const mist=g.createLinearGradient(0,offset,0,offset+height*.72);
+      haze.forEach((color,i)=>mist.addColorStop(i/(haze.length-1),color));
+      g.fillStyle=mist;
+      g.fillRect(0,0,width,g.canvas.height);
+    }
+    g.restore();
+    // Only the live HUD needs a dark band behind the score.
+    if(sky!==generated || offset<=-164) return;
+    const shade=g.createLinearGradient(0,offset,0,offset+164);
+    shade.addColorStop(0,'#100d21de');
+    shade.addColorStop(.5,'#100d2199');
+    shade.addColorStop(1,'#100d2100');
+    g.fillStyle=shade;
+    g.fillRect(0,0,width,offset+164);
+  }
+  paintSky(sky,skyTop);
+  // Only live matches can pan above world y=0. Keep editor thumbnails
+  // independent so a preview cannot change the active match's sky.
+  if(sky===generated) {
+    if(skyTop<0) {
+      if(upperWorldSky?.canvas.width!==width) {
+        upperWorldSky=layer(width);
+        upperWorldSky.canvas.height=-skyTop;
+        upperWorldSky.imageSmoothingEnabled=false;
+      }
+      paintSky(upperWorldSky,0);
+    } else upperWorldSky=null;
+  }
 
+  if(single) paintExpansionEarth(earth,map);
+  else paintAtlasEarth(earth,map,row);
+  const fade=earth.createLinearGradient(0,751,0,831);
+  fade.addColorStop(0,'#241b2900');
+  fade.addColorStop(.67,'#241b2950');
+  fade.addColorStop(1,'#241b29');
+  earth.fillStyle=fade;
+  earth.fillRect(0,751,width,90);
+}
+
+// The editor and setup cards share the same layered scenery as a match.
+// Keeping their canvases separate protects the paused game's cached ground.
+function fieldPreview(width) {
+  const picture=layer(width),sky=layer(width),stone=layer(width);
+  let world,leftward;
+  function paint() {
+    const {map,tanks,wind}=game;
+    const reversed=map.world==='paper' && wind<0;
+    if(map.world) {
+      if(world!==map.world || leftward!==reversed) prepareWorld(sky,map,stone);
+      paintWorld(picture,sky,map,stone);
+    } else {
+      drawValley(picture,map.width);
+      paintMap(picture,map);
+      paintRim(picture,game.land,[],false);
+    }
+    world=map.world;
+    leftward=reversed;
+    paintMaterials(picture);
+    drawHazards(picture);
+    if(map.world) drawWorldAtmosphere(picture);
+    else drawAtmosphere(picture);
+    drawEnvironment(picture);
+    for(const tank of tanks) {
+      const index=tank.seat%2, sprite=sprites[index], sheet=tankSheet(tank,index);
+      if(tank.boss) drawKiln(picture,tank,false);
+      picture.save();
+      picture.translate(tank.x-sprite.x,tank.y-sprite.y);
+      for(const part of ['body','gun']) {
+        const patch=sprite[part+'Patch'];
+        cut(picture,sprite[part],()=>picture.drawImage(sheet,...patch,...patch));
+      }
+      picture.restore();
+      if(tank.boss) drawKiln(picture,tank,true);
+    }
+  }
+  return {canvas:picture.canvas,paint};
+}
+
+function paintAtlasEarth(g,map,row) {
+  const {width,world}=map;
   const stone=document.getElementById('worldEarth');
   const w=stone.naturalWidth, h=stone.naturalHeight/4;
-  const g=earthLayer??=layer();
   const top=map.world==='ocean'?490:428, sy=Math.round(row*h)+3;
-  // Extend the dark upper rock into the highest optional sandbox peaks.
+  // Keep the large fossils and lander out of the reflected edges.
+  const anchor={moon:.91,jungle:.12,ocean:.07,bell:.5}[world];
+  const zoom=width===mapSizes.massive?1.32:1;
   g.save();
-  g.translate(0,top);
-  g.scale(1,-1);
-  g.drawImage(stone,0,sy,w,108,0,0,W,165);
+  g.translate(0,(680-90)*(1-zoom));
+  drawPanorama(g,width,()=>{
+    // Extend the dark upper rock into the highest optional sandbox peaks.
+    g.save();
+    g.translate(0,top);
+    g.scale(1,-1);
+    g.drawImage(stone,0,sy,w,108,0,0,W,165);
+    if(world==='ocean') g.drawImage(stone,0,sy+108,w,44,0,165,W,68);
+    g.restore();
+    g.drawImage(stone,0,sy,w,Math.floor(h)-6,0,top,W,860-top);
+  },anchor,zoom);
   g.restore();
-  g.drawImage(stone,0,sy,w,Math.floor(h)-6,0,top,W,860-top);
   if(map.bell) {
     // The girdle, crown and engraved crack are from the approved sprite.
     // The bell's profile is also used by the collision solver in terrain.js.
@@ -44,24 +157,19 @@ function prepareWorld(sky,map) {
       ()=>g.drawImage(document.getElementById('worldSheet'),x,y,w,h+44,x,y,w,h+44));
     g.restore();
   }
-  const fade=g.createLinearGradient(0,751,0,831);
-  fade.addColorStop(0,'#241b2900');
-  fade.addColorStop(.67,'#241b2950');
-  fade.addColorStop(1,'#241b29');
-  g.fillStyle=fade;
-  g.fillRect(0,751,W,90);
 }
 
-function paintWorld(g,sky,map) {
+function paintWorld(g,sky,map,earth) {
   const {land:ridge,scars}=game;
   const {cap,rim,face,dark,soil}=worldMaterials[map.world];
   const random=randomStream(Math.imul(map.seed,0x7145da39));
   g.drawImage(sky.canvas,0,0);
+  if(game.hazards.feature?.kind==='pinball') paintBumperMounts(g,game.hazards.feature.bumpers);
   g.save();
   g.beginPath();
   for(let i=0;i<ridge.length;i++) g.rect(i*CELL,ridge[i],CELL,H-ridge[i]);
   g.clip();
-  g.drawImage(earthLayer.canvas,0,0);
+  g.drawImage(earth.canvas,0,0);
   g.restore();
 
   paintSurfaceDetails(g,map);
@@ -79,6 +187,22 @@ function paintWorld(g,sky,map) {
       continue;
     }
     const cut=scars[i]!==undefined;
+    if(map.world==='pinball') {
+      // Narrow the neon bands on steep steps so the dark blue edge
+      // stays close to the playable surface, even on a vertical wall.
+      const steep=depth>5;
+      g.fillStyle=dark;
+      g.fillRect(x,y,CELL,depth+23);
+      g.fillStyle=face;
+      g.fillRect(x,y,CELL,depth+(cut?9:15));
+      g.fillStyle=rim;
+      g.fillRect(x,y,CELL,depth+(cut?4:steep?6:11));
+      if(!cut) {
+        g.fillStyle=cap;
+        g.fillRect(x,y,CELL,depth+(steep?3:5));
+      }
+      continue;
+    }
     const thickness=cut?5:8+Math.round(grain*4);
     const skirt=Math.max(thickness+(cut?4:9),depth+6,(ridge[i-2]??y)-y,(ridge[i+2]??y)-y);
     g.fillStyle=dark;
@@ -102,13 +226,14 @@ function paintWorld(g,sky,map) {
 
 function paintSurfaceDetails(g,map) {
   const {world}=map, {cap,rim,face,dark}=worldMaterials[world];
+  const left=spawnX(map,0),right=spawnX(map,1);
   const random=randomStream(Math.imul(map.seed,0x1f679ab));
   const rect=(c,x,y,w,h)=>{g.fillStyle=c;g.fillRect(Math.round(x),Math.round(y),w,h);};
   // Separate seeds per tuft keep surviving plants in place through a blast.
   for(let i=2;i<game.land.length-2;i+=2+Math.floor(random()*6)) {
     const x=i*CELL,y=game.land[i], trait=random();
     if(game.scars[i]!==undefined || bellColumn(i) || poolAt(x) ||
-      Math.abs(x-225)<60 || Math.abs(x-1419)<60 || Math.abs(ground(x+4)-ground(x-4))>20) continue;
+      Math.abs(x-left)<60 || Math.abs(x-right)<60 || Math.abs(ground(x+4)-ground(x-4))>20) continue;
     if(world==='jungle') {
       for(let j=-2;j<=2;j++) {
         const height=2+Math.round(4*(.5+.5*Math.sin(i+j*3.1+trait*17)));

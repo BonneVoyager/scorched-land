@@ -14,9 +14,9 @@
   border:max(2px,.15em) solid; border-radius:.45em;
   box-shadow:0 0 0 .18em #120f21,0 .5em #130f20aa,inset 0 0 0 .2em #48324b;
   padding:.9em 1.15em 1em;
-  font:700 clamp(13px,min(1.9vw,3dvh),27px)/1.12 Pixelify,monospace;
+  font:700 clamp(13px,min(1.7vw,2.77dvh),27px)/1.12 Pixelify,monospace;
   text-transform:uppercase;
-  width:53em; max-width:96vw; max-height:94dvh;
+  width:57em; max-width:96vw; max-height:94dvh;
   overflow:auto; overscroll-behavior:contain; touch-action:pan-y;
 }
 #setup::backdrop {background:#100a21b8}
@@ -44,36 +44,27 @@
 #setup aside {display:grid;gap:.36em;align-content:start}
 #setup canvas {height:auto;cursor:default;image-rendering:pixelated;border:2px solid var(--line)}
 #setup nav {display:grid;grid-template-columns:1fr 1fr;gap:.3em}
-#setup nav button {font-size:.92em;padding:.2em;min-height:2.55em;background:#312338;border-color:transparent}
+#setup nav button {font-size:.92em;padding:.2em;min-height:2.04em;background:#312338;border-color:transparent}
 #setup nav [aria-pressed=true] {border-left:.25em solid var(--gold);background:#593750;color:#ffda4c}
 #setup .s-panel {display:flex;flex-direction:column;gap:.55em;min-width:0}
 #setup .s-title {min-height:1.95em}
 #setup [data-default] {font-size:.77em;color:var(--soft);background:transparent}
-#setup .s-hint {margin:auto 0 0;color:var(--soft);font-size:.87em;padding:.6em .7em;background:#302238;line-height:1.24;text-transform:none}
 #setup .s-fields {display:grid;gap:.2em}
 #setup[data-section=worlds] .s-panel {gap:.3em}
 #setup[data-section=worlds] .s-hint {padding:.45em .7em}
-#setup .s-hint strong {display:block;color:var(--gold);margin-bottom:.15em}
 #setup [data-world] {
-  display:grid;grid-template-columns:6em 1fr 1.25em;align-items:center;
-  gap:.8em;text-align:left;padding:0 .75em 0 0;background:#312338;
+  display:grid;grid-template-columns:5.5em minmax(0,1fr);align-items:center;
+  text-align:left;padding:.14em;gap:.52em;font-size:.97em;background:#312338;
 }
-#setup [data-world] canvas {border:0;cursor:pointer}
-#setup [data-world] small {display:block;color:var(--soft);text-transform:none;font-size:.81em;margin-top:.16em}
-#setup [data-world]::after {
-  content:"";justify-self:end;width:.74em;height:.74em;
-  box-shadow:inset 0 0 0 .11em var(--line);background:var(--bg);
-}
+#setup [data-world] canvas {border:0;cursor:pointer;aspect-ratio:2.05;object-fit:cover}
+#setup [data-world] small {display:block;color:var(--soft);text-transform:none;font-size:.74em;margin-top:.16em}
 #setup [data-world][aria-pressed=true] {border-color:var(--gold);background:#593750;color:var(--gold)}
 #setup [data-world][aria-pressed=true] small {color:#ffefbc}
-#setup [data-world][aria-pressed=true]::after {
-  background:var(--gold);box-shadow:inset 0 0 0 .11em var(--gold),inset 0 0 0 .25em var(--bg);
-}
 #setup .s-row,#setup .s-info {
-  border-top:1px solid var(--line); min-height:3em; display:flex;
+  min-height:2.74em;display:flex;
   align-items:center;gap:.65em;cursor:pointer;
 }
-#setup .s-info {cursor:default;color:var(--gold);min-height:2.16em}
+#setup .s-info {border-top:1px solid var(--line);cursor:default;color:var(--gold);min-height:2.16em}
 #setup .s-info span {color:#ffefbc}
 #setup .s-fields p {text-transform:none;color:var(--soft);line-height:1.26}
 #setup .s-custom {margin-top:.55em;color:var(--gold);border-color:var(--gold)}
@@ -109,28 +100,27 @@
 #setup [data-bot] span {color:#98ebc3;margin-left:auto;font-size:.86em}
 #setup [data-bot][aria-pressed=true] span {color:#ffca73}
 #setup [data-bot]:disabled {opacity:1;border-color:transparent}
-@media (min-width:661px), (orientation:landscape) {
-  #setup[data-section=players] .s-fields {grid-template-columns:1fr 1fr;column-gap:1em}
-  #setup[data-section=players] .s-row {min-height:2.9em}
-  #setup[data-section=players] .s-row > span {width:auto}
-  #setup[data-section=players] output {min-width:1em}
-  #setup .s-seats {grid-column:span 2}
-}
 #setup .s-arm-actions {margin-left:auto;display:flex;gap:.35em;font-size:.78em}
 #setup .s-arm-actions button {color:var(--gold)}
-#setup .s-weapons {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.25em}
+#setup .s-weapons {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.2em}
 #setup .s-weapons label {
   display:flex;align-items:center;gap:.35em;cursor:pointer;background:#36273e;
-  padding:.1em .45em .1em .28em;font-size:.83em;min-height:2em;border-left:.22em solid var(--weapon);
+  min-width:0;padding:.05em .55em .05em .28em;font-size:.83em;min-height:1.9em;
+  border-left:.22em solid var(--weapon);-webkit-touch-callout:none;user-select:none;
 }
 #setup .s-weapons canvas {width:1.8em;height:1.8em;border:0;cursor:inherit;flex-shrink:0}
 #setup .s-weapons input {width:1.15em;height:1.15em;margin:0 0 0 auto;font:inherit;flex-shrink:0}
 #setup .s-weapons label:has(input:disabled) {opacity:1}
 #setup .s-weapons label:has(input:not(:checked)) {color:var(--soft);border-color:#68475f;background:#291e32}
-#setup .s-weapons label:has(input:enabled):is(:hover,:focus-within) {background:#593750}
+#setup .s-weapons label:is([data-active],:hover) {background:#593750}
+#setup .s-weapons label[data-active] {outline:1px solid var(--gold)}
 #setup .s-recipes,#setup .s-share {display:flex;gap:.4em}
 #setup .s-recipes button,#setup .s-share button {flex:1;padding:.28em .1em}
-#setup .s-recipes button {color:#ffd447}
+#setup .s-recipe {flex:1;display:flex;align-items:stretch;min-width:0;background:#39283f;border:2px solid var(--line)}
+#setup .s-recipe [data-recipe] {color:#ffd447;border:0;min-height:1.9em}
+#setup .s-recipe:is([data-active],:hover) {border-color:var(--gold)}
+#setup .s-recipe button[data-help] {font-size:.84em;min-width:1.55em;margin:0;height:auto}
+#setup .s-recipe [data-help] span {border:0;background:transparent}
 #setup .s-slots {margin-block:.45em}
 #setup .s-slots div {display:flex;align-items:center;gap:.45em;border-bottom:1px solid var(--line);padding:.25em 0}
 #setup [data-load] {margin-left:auto}
@@ -140,32 +130,12 @@
 #setup footer {border-top:2px solid var(--line);padding-top:.7em}
 #setup footer label {font-size:.9em}
 #setup footer select {margin-left:.5em}
-@media (max-width:660px) and (orientation:portrait) {
-  #setup {font-size:clamp(12px,min(3.85vw,1.96dvh),21px);padding:.9em}
-  #setup h2 {font-size:1.14em}
-  #setup .s-modes button {min-width:0;padding:.3em .44em}
-  #setup .s-grid {grid-template-columns:1fr;gap:.7em}
-  #setup aside {grid-template-columns:30% auto;align-items:center}
-  #setup nav {gap:.18em}
-  #setup nav button {font-size:.82em;padding:.22em;min-height:1.92em}
-  #setup .s-weapons {grid-template-columns:1fr 1fr}
-  #setup .s-seats {margin-top:.5em}
-  #setup [data-bot] {min-height:2.55em}
-  #setup .s-title {gap:.25em}
-  #setup .s-arm-actions button {padding-inline:.38em}
-  #setup [data-world] {grid-template-columns:6.7em 1fr .8em;gap:.5em;padding-right:.5em}
-  #setup .s-row > span {width:7.15em}
-  #setup .s-row {gap:.4em;min-height:3em}
-  #setup .s-hint {min-height:3.75em}
-  #setup .s-info,#setup .s-recipes {font-size:.9em}
-  #setup footer label {font-size:0}
-  #setup footer select {font-size:clamp(12px,min(3.85vw,1.96dvh),21px);margin:0}
-  #setup [data-start] {font-size:1em}
-}
 #setup .s-hazards {display:grid;grid-template-columns:1fr 1fr;column-gap:1.3em}
 #setup .s-hazards .s-row > span {width:auto}
 #setup .s-hazards b {width:3.75em}
 #setup .s-hazards .toggle {min-height:3em}
+#setup[data-section=land] .s-row {min-height:2.55em}
+#setup[data-section=land] .s-hint {padding:.45em .7em}
 #setup input[type=range] {
   appearance:none; cursor:ew-resize; font:inherit;
   background:linear-gradient(to right,#ffcc26 var(--level),#74536a var(--level)) center / 100% .29em no-repeat;
@@ -177,36 +147,156 @@
 }
 #setup input[type=range]::-moz-range-thumb {background:#ffcb27;width:.75em;height:1.05em;border:0;border-radius:0}
 #setup input[type=range]:hover::-webkit-slider-thumb {background:#fff1bd}
-@media (max-height:490px) and (orientation:landscape) {
-  #setup {font-size:clamp(11px,min(2vw,3.28dvh),15px);padding:.5em 1em .65em;width:min(94vw,52em)}
-  #setup .s-grid {margin-block:.45em;grid-template-columns:15em minmax(0,1fr)}
-  #setup [data-world] {grid-template-columns:5.3em 1fr 1.25em}
-  #setup header {padding-bottom:.35em}
-  #setup footer {padding-top:.4em}
-  #setup .s-slots {margin-block:.2em}
+#setup .s-seats button:disabled[aria-pressed=true] {border-color:#ca856c}
+
+/* Inline help for each Sandbox setting. */
+#setup .s-option {display:flex;align-items:center;min-width:0;border-top:1px solid var(--line)}
+#setup .s-option:has(> [hidden]) {display:none}
+#setup .s-option .s-row {flex:1;min-width:0}
+#setup .s-option[data-active] {background:#33243b}
+#setup button[data-help] {
+  flex:none;display:grid;place-items:center;min-width:1.9em;height:2.2em;min-height:0;
+  padding:0;margin-right:.25em;background:transparent;color:var(--soft);border:0;
 }
-@media (max-height:350px) and (orientation:landscape) {
-  #setup {padding-block:.4em .5em}
-  #setup .s-grid {margin-block:.4em}
-  #setup .s-panel {gap:.3em}
-  #setup aside canvas {display:none}
-  #setup nav button {min-height:3em}
-  #setup[data-section=players] .s-row {min-height:2.3em}
-  #setup .s-weapons {gap:.2em}
-  #setup .s-weapons label {font-size:.77em}
-  #setup [data-world] {grid-template-columns:4.85em 1fr 1.25em}
-  #setup .s-row,#setup .s-hazards .toggle {min-height:2.55em}
+#setup [data-help] span {
+  display:grid;place-items:center;font-size:.86em;line-height:1;width:1.32em;height:1.32em;
+  border:.11em solid #98758b;background:#291e32;
 }
-@media (max-height:600px) and (orientation:portrait) {
-  #setup [data-world] {grid-template-columns:6.25em 1fr .8em}
-  #setup nav button {padding:.05em .12em;min-height:1.69em}
-  #setup .s-weapons label {min-height:1.8em;font-size:.77em}
-  #setup .s-weapons canvas {width:1.6em;height:1.6em}
-  #setup [data-bot] {min-height:2.1em}
+#setup :is([data-active],[data-topic]:hover) [data-help] span {
+  color:var(--bg);background:var(--gold);border-color:#ffea92;
 }
+#setup .s-option[data-active] .s-row > span {color:var(--gold)}
+#setup .s-hint {
+  display:flex;align-items:center;gap:.84em;background:#302238;margin:auto 0 0;text-transform:none;
+  color:#efd3c4;font-size:.91em;line-height:1.2;min-height:5.15em;padding:.46em .7em;
+}
+#setup .s-hint canvas {flex:none;width:9em;border:0}
+#setup .s-hint strong {display:block;margin-bottom:.15em;color:#ffd753;line-height:1.15;text-transform:uppercase}
+#setup .s-hint strong:empty {display:none}
+#setup .s-option select {text-overflow:ellipsis}
+#setup[data-section=arsenal] .s-panel {gap:.22em}
+#setup[data-section=arsenal] .s-option .s-row {min-height:2.24em;padding-inline:.55em}
+#setup[data-section=worlds] .s-fields {grid-template-columns:repeat(2,minmax(0,1fr));gap:.36em}
+#setup[data-section=worlds] .s-hint {min-height:4em}
+#setup[data-section=casual] .s-hint {min-height:2.6em}
+#setup .s-opponent {display:flex;align-items:center}
+#setup .s-opponent [data-help] {font-size:.92em}
+#setup[data-section=casual] .s-opponent [data-help] {display:none}
+
+@media (orientation:landscape) {
+  #setup[data-section=worlds] .s-fields {gap:.22em .36em}
+  #setup [data-world] {padding-block:0;grid-template-columns:5.25em 1fr}
+}
+
+@media (min-width:661px), (orientation:landscape) {
+  #setup[data-section=players] .s-fields {grid-template-columns:1fr 1fr;column-gap:1em}
+  #setup[data-section=players] .s-row {min-height:2.9em}
+  #setup[data-section=players] .s-row > span {width:auto}
+  #setup[data-section=players] output {min-width:1em}
+  #setup .s-seats {grid-column:span 2}
+}
+
 @media (max-width:660px) and (orientation:portrait) {
+  #setup {font-size:clamp(12px,min(3.85vw,1.96dvh),21px);padding:.9em}
+  #setup h2 {font-size:1.14em}
+  #setup .s-modes button {min-width:0;padding:.3em .44em}
+  #setup .s-grid {grid-template-columns:1fr;gap:.7em}
+  #setup aside {grid-template-columns:30% auto;align-items:center}
+  #setup nav {gap:.18em}
+  #setup nav button {font-size:.82em;padding:.1em .22em;min-height:1.55em}
+  #setup .s-weapons {grid-template-columns:1fr 1fr}
+  #setup .s-seats {margin-top:.5em}
+  #setup [data-bot] {min-height:2.55em}
+  #setup .s-title {gap:.25em}
+  #setup .s-arm-actions button {padding-inline:.38em}
+  #setup .s-row {gap:.4em}
+  #setup .s-info,#setup .s-recipes {font-size:.9em}
+  #setup .s-recipes {display:grid;grid-template-columns:1fr 1fr}
+  #setup footer label {font-size:0}
+  #setup footer select {font-size:clamp(12px,min(3.85vw,1.96dvh),21px);margin:0}
+  #setup [data-start] {font-size:1em}
   #setup .s-hazards {column-gap:.7em}
   #setup .s-hazards .s-row {font-size:.87em}
   #setup .s-hazards b {width:3em}
   #setup .s-info {min-height:2.6em}
+  #setup .s-option .s-row > span {width:6.25em}
+  #setup .s-option .s-row {min-height:2.82em}
+  #setup .s-option .s-row select {padding-inline:.4em}
+  #setup .s-hazards .s-row > span {width:auto}
+  #setup .s-hazards .s-option {gap:0}
+  #setup button[data-help] {min-width:1.7em;margin-right:.13em}
+  #setup .s-hint {padding:.42em .5em;gap:.56em;min-height:6.15em}
+  #setup .s-hint canvas {width:6.9em}
+  #setup .s-hint strong {font-size:.92em}
+  #setup [data-world] {grid-template-columns:4.8em 1fr;gap:.3em;font-size:.84em;min-height:3.65em}
+  #setup [data-world] small {display:none}
+  #setup .s-weapons label {font-size:.8em;gap:.25em}
+  #setup .s-row input[name=seed] {width:6.8em}
+}
+
+@media (max-height:490px) and (orientation:landscape) {
+  #setup {font-size:clamp(11px,min(1.8vw,3.05dvh),15px);padding:.5em 1em .65em;width:min(95vw,58em)}
+  #setup .s-grid {margin-block:.45em;grid-template-columns:15em minmax(0,1fr)}
+  #setup header {padding-bottom:.35em}
+  #setup footer {padding-top:.4em}
+  #setup .s-slots {margin-block:.2em}
+  #setup .s-recipes {font-size:.9em}
+  #setup .s-option .s-row {min-height:2.6em}
+  #setup .s-hint {font-size:.95em;min-height:4.7em}
+  #setup .s-hint canvas {width:8em}
+  #setup .s-weapons label {font-size:.88em}
+  #setup [data-world] {grid-template-columns:5.05em 1fr}
+  #setup:is([data-section=players],[data-section=land]) .s-fields {row-gap:.1em}
+  #setup[data-section=land] .s-panel {gap:.27em}
+  #setup[data-section=land] .s-option .s-row {min-height:2.28em}
+  #setup[data-section=players] .s-seats {gap:.18em;margin-top:0}
+}
+
+@media (max-height:350px) and (orientation:landscape) {
+  #setup {padding-block:.4em .5em}
+  #setup .s-grid {margin-block:.4em;grid-template-columns:12.5em minmax(0,1fr);gap:.72em}
+  #setup .s-panel {gap:.3em}
+  #setup aside canvas {display:none}
+  #setup[data-section=players] .s-row {min-height:2.3em}
+  #setup[data-section=land] .s-row {min-height:2.18em}
+  #setup nav button {min-height:2.75em}
+  #setup .s-option .s-row {min-height:2.28em}
+  #setup .s-weapons label {font-size:.78em}
+  #setup .s-option .s-row select {min-height:1.7em;padding-block:.1em}
+  #setup [data-world] {gap:.35em;grid-template-columns:4.35em 1fr}
+  #setup .s-hint {min-height:4.15em;font-size:.9em;padding:.25em .6em}
+  #setup .s-hint canvas {width:7.8em}
+  #setup[data-section=worlds] .s-fields {row-gap:.1em}
+  #setup[data-section=worlds] [data-world] small {margin-top:0;font-size:.7em}
+  #setup[data-section=presets] .s-slots div {padding-block:.12em}
+  #setup[data-section=presets] .s-fields {gap:0}
+  #setup[data-section=presets] .s-fields button {padding-block:.12em;min-height:1.9em}
+  #setup[data-section=arsenal] .s-weapons {row-gap:.09em}
+  #setup[data-section=arsenal] .s-weapons canvas {width:1.5em;height:1.5em}
+  #setup[data-section=arsenal] .s-weapons label {min-height:1.65em}
+  #setup:is([data-section=arsenal],[data-section=worlds],[data-section=presets]) .s-hint {padding-block:.18em}
+  #setup[data-section=players] .s-seats [data-bot] {min-height:1.73em}
+  #setup[data-section=players] button[data-help] {height:2em}
+}
+
+@media (max-height:600px) and (orientation:portrait) {
+  #setup {padding-block:.55em}
+  #setup .s-grid {margin-block:.45em;gap:.45em}
+  #setup .s-panel {gap:.31em}
+  #setup .s-weapons label {min-height:1.8em;font-size:.74em}
+  #setup .s-weapons canvas {width:1.6em;height:1.6em}
+  #setup [data-bot] {min-height:2.1em}
+  #setup .s-option .s-row {min-height:2.4em}
+  #setup .s-hint {min-height:5.3em;font-size:.85em}
+}
+
+@media (max-height:350px) and (orientation:landscape), (max-height:600px) and (orientation:portrait) {
+  #setup[data-section=land] .s-option .s-row {min-height:2.06em}
+  #setup[data-section=land] button[data-help] {height:2em}
+  #setup[data-section=land] .s-hint {padding-block:.15em}
+  #setup[data-section=players] .s-seats {gap:.15em;margin-top:0}
+  #setup[data-section=players] .s-panel {gap:.18em}
+  #setup[data-section=players] .s-option .s-row {min-height:2.15em}
+  #setup[data-section=players] [data-bot] {min-height:1.9em;padding-block:.1em}
+  #setup:is([data-section=players],[data-section=arsenal]) .s-hint {padding-block:.2em}
 }

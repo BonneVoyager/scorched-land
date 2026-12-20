@@ -1,5 +1,7 @@
-// Physics coordinates are pixels at the concept's native resolution.
-const W = 1672, H = 941, CELL = 4, GRAVITY = 500, RAD = Math.PI / 180;
+// The viewport and atlas keep their original size. Every physics calculation
+// uses the active field, with the same distances and units at every size.
+const W = mapSizes.standard, H = 941, CELL = 4, GRAVITY = 500, RAD = Math.PI / 180;
+const fieldWidth=()=>game.map?.width??W;
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
 // Rotate each illustrated barrel about its own mounting pin.
 function barrel(t, angle = t.angle) {
@@ -16,10 +18,12 @@ function launch(t, angle=t.angle, power=t.power) {
   const {x,y} = barrel(t,angle);
   const speed = power*10.1;
   return {x, y, vx:t.dir*speed*Math.cos(angle*RAD), vy:-speed*Math.sin(angle*RAD),
-    age:0, ax:windForce(t), weapon:t.weapon, child:false, owner:t.seat??game.active};
+    age:0, ax:windForce(t), weapon:t.weapon, child:false, owner:t.seat??game.active,
+    current:t.anchored?0:game.environment?.flow||0};
 }
 
 function impact(p, direct) {
+  if(p.mortar) return explode(p.x,p.y,62,24,direct,'mortar',p.owner);
   const w = weapons[p.weapon];
   if(p.weapon>=6 && ![8,9,15].includes(p.weapon) && tacticalImpact(p,direct)) return;
   const cause=p.weapon===9?'harpoon':p.weapon===15?'shockwave':'';
@@ -54,16 +58,17 @@ function explode(x,y,r,damage,direct=null,cause='',owner=game.active) {
       t.pullFrom=gunner.x;
       impulse=Math.sign(gunner.x-t.x)*480*(force||1);
     }
-    if(impulse) t.slide=clamp((t.slide||0)+impulse,-780,780);
+    if(impulse && !classBrace(t)) t.slide=clamp((t.slide||0)+impulse,-780,780);
   }
   if(shock) {
     game.wave={x,y,r,at:game.time};
     return;
   }
+  breakFeature(x,y,r,owner);
   // Remove earth under the lower arc. Unsupported dirt settles immediately.
   for (let i=0; i<game.land.length; i++) {
     const dx = i*CELL-x;
-    if (Math.abs(dx) >= r || bellColumn(i)) continue;
+    if (Math.abs(dx) >= r || fixedColumn(i)) continue;
     const floor=craterFloor(i,y,r,dx);
     if (floor <= game.land[i]) continue;
     game.land[i] = floor;
@@ -89,10 +94,11 @@ function ricochet(p,prevX,prevY) {
 }
 
 function burrow(p,dt) {
-  p.x = clamp(p.x+p.vx*dt,0,W-1);
+  const width=fieldWidth();
+  p.x = clamp(p.x+p.vx*dt,0,width-1);
   p.y = Math.min(793,p.y+p.vy*dt);
   p.drill -= dt;
-  if (p.y<ground(p.x) || strikeBell(p) || p.drill<=0 || p.y>=793 || p.x===0 || p.x===W-1) {
+  if (p.y<ground(p.x) || strikeLandmark(p) || p.drill<=0 || p.y>=793 || p.x===0 || p.x===width-1) {
     impact(p);
     return;
   }
@@ -106,15 +112,16 @@ function burrow(p,dt) {
 function shotBoundary(p) {
   if(p.age>=14) return 'exit';
   const {walls,ceiling}=game.rules;
-  if(p.x<0 || p.x>=W) {
+  const width=fieldWidth();
+  if(p.x<0 || p.x>=width) {
     if(walls==='open') return 'exit';
     if(walls==='solid') {
-      p.x=clamp(p.x,0,W-1);
+      p.x=clamp(p.x,0,width-1);
       return 'impact';
     }
-    if(walls==='wrap') p.x=(p.x+W)%W;
+    if(walls==='wrap') p.x=(p.x+width)%width;
     else {
-      p.x=clamp(p.x<0?-p.x:2*W-p.x,0,W-.001);
+      p.x=clamp(p.x<0?-p.x:2*width-p.x,0,width-.001);
       p.vx*=-.85;
     }
   }
@@ -128,10 +135,12 @@ function shotBoundary(p) {
   }
 }
 
-function stepBallistic(p,dt=STEP) {
+function stepBallistic(p,dt=STEP,live=false) {
   // Linear air resistance. Full drag has a three-second damping time.
   const drag=game.rules.drag/300;
-  const ax=p.ax-drag*p.vx;
+  // The moving high-altitude band eases into still air below it. Sampling
+  // the flow at launch keeps bursts and concurrent volleys in the same gust.
+  const ax=p.ax-drag*p.vx+(p.current||0)*clamp((418-p.y)/150,0,1);
   let ay=gravity();
   for(const vent of game.hazards.vents) {
     if(!vent.active || p.x<vent.left || p.x>=vent.right || p.y<vent.top || p.y>=vent.bottom) continue;
@@ -146,7 +155,7 @@ function stepBallistic(p,dt=STEP) {
   p.y += (p.vy + ay*dt/2)*dt;
   p.vx += ax*dt;
   p.vy += ay*dt;
-  return shotBoundary(p);
+  return shotBoundary(p) || (game.hazards.feature ? featureContact(p,live) : undefined);
 }
 
 function hitTank(p) {
@@ -195,10 +204,10 @@ function roll(p,dt) {
   if(event==='exit') return;
   const y=ground(p.x)-4;
   // Strike a cliff at the incoming height instead of jumping to its top.
-  if(event || strikeBell(p) || y<p.y-4) return impact(p);
+  if(event || strikeLandmark(p) || y<p.y-4) return impact(p);
   p.y=y;
   if(hitTank(p)) return;
-  if(p.age>=p.rollUntil || Math.abs(p.vx)<8) return impact(p);
+  if(p.age>=p.rollUntil || Math.abs(p.vx)<8 || stickyGround(p.x)) return impact(p);
   if(Math.floor(p.age*30)!==Math.floor((p.age-dt)*30)) emit('trail',p.x,p.y);
   game.shots.push(p);
 }
@@ -207,7 +216,7 @@ function advance(p,dt) {
   if (p.drill) return burrow(p,dt);
   if (p.rolling) return roll(p,dt);
   const prevX = p.x, prevY = p.y;
-  const event=stepBallistic(p,dt);
+  const event=stepBallistic(p,dt,true);
   if(event==='exit') return;
   if(event==='impact') return impact(p);
   if (p.weapon===1 && !p.child && p.vy >= 0) {
@@ -219,17 +228,17 @@ function advance(p,dt) {
   }
   if(hitTank(p)) return;
   if (p.y>=ground(p.x)) {
-    const bronze=strikeBell(p);
+    const fixed=strikeLandmark(p);
     if (p.weapon===4 && (p.bounces || 0)<2) {
       ricochet(p,prevX,prevY);
-    } else if (p.weapon===5 && !bronze) {
+    } else if (p.weapon===5 && !fixed) {
       // Cut into the hill, then detonate on the far face or when the fuse expires.
       p.drill = .42;
       p.vx = 260*p.vx/Math.hypot(p.vx,p.vy);
       p.vy = 110;
       emit('muzzle',p.x,p.y,Math.atan2(-p.vy,-p.vx));
       emit('sound','split');
-    } else if(p.weapon===8 && !bronze) {
+    } else if(p.weapon===8 && !fixed && !stickyGround(p.x)) {
       const direction=Math.sign(rollerSlope(p.x)) || Math.sign(p.vx) || 1;
       p.rolling=true;
       p.rollUntil=p.age+2.6;
@@ -248,14 +257,14 @@ function support(x) {
 }
 
 function freeTrack(t,x) {
-  if(x<54 || x>W-54) return false;
+  if(x<54 || x>fieldWidth()-54) return false;
   return !game.tanks.some(other=>other!==t && other.health &&
     Math.abs(other.x-x)<115 && Math.abs(other.x-x)<Math.abs(other.x-t.x));
 }
 
 function slideTank(t,dt) {
   const x=t.x+t.slide*dt;
-  if(!t.health || !freeTrack(t,x) || t.y-support(x)>26) {
+  if(!t.health || !freeTrack(t,x) || t.y-support(x)>26 || (stickyGround(x) && t.y>=support(x)-8)) {
     t.slide=0;
     return;
   }
@@ -309,15 +318,16 @@ function settleTank(t,dt) {
 function driveTank(dir,dt) {
   const t=current();
   if(t.slide || t.y<support(t.x)) return false;
-  const distance=chassis[t.chassis].speed*dt, x=t.x+dir*distance;
+  const distance=chassis[t.chassis].speed*dt*(stickyGround(t.x) ? .5 : 1), x=t.x+dir*distance;
   if(!freeTrack(t,x) || t.fuel<=0) return false;
   const rise=Math.max(0,support(t.x)-support(x));
   // Steep banks cost extra. A boost can climb a sheer crater wall.
   if(rise>26 && !t.boosted && t.gear!==2) return false;
-  const cost=(distance+(t.gear===2?0:rise*.64))*hazardDrag(t.x,t.y)*terrainGrip(t,x);
+  const cost=(distance+(t.gear===2?0:rise*.64))*classDrag(t)*terrainGrip(t,x);
   if(cost>t.fuel) {t.fuel=0;return false;}
   t.fuel-=cost;
   t.x=x;
+  classDrive(t,distance);
   // Treads follow little bumps. Driving off a ledge must leave the tank
   // airborne so that the normal landing rules apply.
   const floor=support(x);

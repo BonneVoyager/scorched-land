@@ -1,0 +1,531 @@
+// Explanations use the draft rules, never the paused match. The map editor
+// shares these tips so a landmark has the same name in both places.
+const featureLabels={
+  paper:'Folding peak',hive:'Honey cells',forge:'Drop hammer',pinball:'Bumpers',glacier:'Ice faults'
+};
+
+function worldTip(r) {
+  if(featureLabels[r.world] && !r.worldEffects) return featureLabels[r.world]+' disabled. Turn the feature on in Terrain.';
+  switch(r.world) {
+    case 'jungle': return r.battlefield?'The map editor controls pond placement.':
+      r.water?'Break a spillway to flood the shelves below.':'Enable Water in Terrain to fill the reservoirs.';
+    case 'moon': return r.gravity<100?'Aim lower. Lunar gravity keeps shells in flight longer.':'Bank a Bounce shell off the crater wall.';
+    case 'ocean': return r.plumes?'Bubbles lift passing shells. Hit a vent to stop the flow.':'Enable Thermal plumes in Terrain to lift shots.';
+    case 'bell': return r.resonance?'Ring the bell once to crack the ledges and twice to drop them.':'Bell resonance is off. The ledges stay intact.';
+    case 'paper': return 'Shoot the red crease. The peak folds downwind and changes your line of fire.';
+    case 'hive': return 'Crack a honey cell. Sticky ground halves driving speed and stops Rollers.';
+    case 'forge': return 'Every second '+(r.objective==='volley'?'volley':'turn')+' the hammer drops. Knock a rival underneath.';
+    case 'pinball': return 'Bank a shot off a lit bumper cap. It goes dark for the rest of the volley.';
+    case 'glacier': return 'Blast a glowing crack to drop the shelf and send tanks sliding.';
+    default: return 'Dig a crater under a rival to cause a fall or block their route.';
+  }
+}
+
+function settingTip(key,r,bots) {
+  const coop=isCoop(r), volley=r.objective==='volley';
+  const unit=volley?'volley':'turn', n=r[key];
+  const noShop=r.weapons===1 || r.ammunition==='unlimited';
+  const needShop=noShop?'Enable a special weapon and limited ammo in Arsenal to unlock the shop.':
+    !r.shop?'Turn on Ammo shop to use credits.':'';
+  switch(key) {
+    case 'objective': return {
+      classic:'Eliminate every other tank or team to win the round.',
+      hill:'End a turn with only your team between the flags to score. Recover fuel each turn.',
+      survival:'Defeat waves on the same damaged map. Your crew recovers some health and fuel between waves.',
+      volley:'Each tank locks in one shot. All shots launch together in the same wind.',
+      boss:'Fight the Kiln together. Dodge the marked mortar strikes or use EMP to block them.'
+    }[n];
+    case 'holdTurns': return 'Earn '+n+' hill point'+(n===1?'':'s')+' to win. Enemies inside the flags stop you scoring.';
+    case 'waves': return 'Face '+n+' enemies in sequence. Craters and damage carry over between waves.';
+    case 'classPowers': return 'Medium repairs while driving, Scout clears mines and stationary Siege resists pushes.';
+    case 'weather': return {
+      off:'No weather events. Your wind and field reaction settings still apply.',
+      dynamic:'Storms, high currents and eruptions take turns. Watch the forecast before moving.',
+      storm:'Lightning hits the marked spot and travels through water. Get out or freeze the pool.',
+      current:'High shots catch a second wind that reverses each forecast. Aim low to avoid it.',
+      eruption:'Eruptions blast the marked ground and spill lava downhill. Move uphill to escape.'
+    }[n];
+    case 'forecastInterval': return 'Weather changes every '+n+' '+unit+(n===1?'':'s')+'. A timed pass also counts.';
+    case 'reactions': return 'Add towers that collapse and groves that catch fire. Flames spread downwind.';
+    case 'seats': return coop?'One slot belongs to the enemy. The other '+(n-1)+' fight on your crew.':
+      'Choose 2–8 tanks. Tap their names below to switch between local players and CPU.';
+    case 'teams': return coop?'Co-op locks everyone onto the same team against the CPU enemy.':
+      n==='sides'?'Sun and Tide alternate turns. Each team rotates through its surviving tanks.':'Every tank fights for itself. The last one standing wins.';
+    case 'friendlyFire': return r.teams!=='sides'?'Choose Two teams to decide if allies can hurt each other.':
+      n?'Your weapons can hit allies. Check the blast radius before firing.':'Shots pass through allies. You can still hit yourself or cause a fall.';
+    case 'personality': return !bots?'Assign a CPU tank below to choose its tactics.':{
+      mixed:r.seats>2?'CPU tanks use different styles based on their seat.':'Rust changes weapons and tactics as the duel develops.',
+      sniper:'Picks vulnerable targets and takes careful shots. Uses EMP against shields.',
+      engineer:'Undermines high ground and can flood a basin to set up an Arc shot.',
+      hunter:'Closes the gap and favors close-range attacks and Harpoon.',
+      gambler:'Picks a random enemy and tries unpredictable weapons and high arcs.'
+    }[n];
+    case 'bots': return coop?'The enemy is always CPU. Tap a crewmate to change who controls that tank.':
+      'Mica is yours. Tap another tank to switch it between a local player and CPU.';
+    case 'opponent': return 'CPU automates the other tanks. Local lets players share this device. Mix seats in Players.';
+    case 'wins': return 'First to win '+n+' round'+(n===1?'':'s')+' takes the match. Draws do not count.';
+    case 'starter': return n==='alternate'?'The first move rotates to the next seat each round.':
+      (n==='first'?'Mica':r.objective==='boss'?'The Kiln':r.objective==='survival'?'Raid':'Rust')+' opens every round. Choose Alternate to rotate the advantage.';
+    case 'turnSeconds': return !n?'Zero gives unlimited time. Set 1–300 seconds to limit each turn.':
+      n*1000<r.chargeMs?'Full power takes longer than this turn. Add time or shorten Full charge.':
+      'At zero, a held shot '+(volley?'locks in':'fires')+'. An idle player passes. Flight time is free.';
+    case 'seed': return 'Repeat this number with the same rules to replay the layout. Reroll generates a new field.';
+    case 'mapSize': return r.battlefield?'Resizes the drawn ridge and repositions stamps. Tank sizes stay the same.':
+      mapSizes[n]+' pixels across. '+({compact:'Short shots make self-damage a risk.',standard:'The original spacing used in Casual.',wide:'Allow for extra drift on longer shots.',massive:'Save fuel to close the gap in a headwind.'})[n];
+    case 'terrain': return r.battlefield?'Changing the ridge replaces your custom drawing with generated terrain.':{
+      random:'Use the chosen world’s own terrain. The seed varies the layout.',
+      classic:'A fixed ridge that stays the same between rounds.',
+      canyon:'A deep gap separates the banks. Use Paver to build a crossing.',
+      mesa:'A raised plateau blocks low shots. Climb it or fire over it.',
+      peaks:'Two high ridges give cover. Dig through them or shoot a steeper arc.',
+      dunes:'Rolling slopes make it easier to reach the other side on tracks.'
+    }[n];
+    case 'relief': return r.battlefield?'Changing hill height replaces your custom drawing with generated terrain.':
+      'Raise this to make steeper hills and deeper valleys. Lower it for flatter firing lanes.';
+    case 'gas': return 'Buried amber pockets explode when exposed. Drill near one to set off a second blast.';
+    case 'slides': return 'Loose ground slides into fresh craters. A steep bank can give way under a tank.';
+    case 'water': return r.world==='jungle'?'Fill the reservoirs. Break a spillway to flood lower ground.':
+      'Add natural water sources. Pools double fuel use. Scouts with class powers are exempt.';
+    case 'lava': return 'Add natural lava. Tanks touching it take 10 damage each turn before defenses.';
+    case 'plumes': return 'Vents push passing shells upward. Hit a vent to shut it down.';
+    case 'resonance': return 'Two strikes on the bell drop both rooftops. Only one hit counts per volley.';
+    case 'worldEffects': return worldTip({...r,worldEffects:true});
+    case 'wind': return {
+      off:'No wind drift. Weather can still add a current high above the ground.',
+      steady:'Choose one speed and direction for the whole match.',
+      round:'The wind changes at the start of each round, then stays fixed.',
+      pair:volley?'Two volleys share one wind before it changes.':'Two turns share the same wind. Use the first shot to judge the next.',
+      shot:volley?'The wind changes after each volley. All tanks fire in the same wind.':'The wind changes after every turn, even a pass. Check the arrow before aiming.'
+    }[n];
+    case 'steadyWind': return n?'Without drag, shots drift '+Math.abs(n)*4+' px '+(n<0?'left':'right')+' in one second. High arcs drift farther.':'Zero means calm. Slide left or right to push shells in that direction.';
+    case 'windLimit': return 'Random wind can reach '+n+' m/s either way. Larger gusts bend high shots more.';
+    case 'gravity': return n<100?'Lighter gravity gives shots more range and softens landings. Try a flatter arc.':
+      n>100?'Heavy gravity drops shells sooner and makes falls hurt more.':'Normal gravity. Lower it for longer arcs or raise it for shorter shots.';
+    case 'chargeMs': return 'Hold Space or Fire for '+n/1000+' s to reach full power. Release earlier for a slower shot.';
+    case 'walls': case 'ceiling': return {
+      open:key==='walls'?'Shots that cross a side leave the map. Tanks still stop at the edge.':'High shots can leave the screen and fall back onto the map.',
+      solid:'A shell that hits '+(key==='walls'?'either side':'the ceiling')+' bursts there. Aim near the edge to reach cover.',
+      bounce:'Shots bounce back with less speed. Bank one around cover.',
+      wrap:'A shot leaving one side comes back through the other. Watch your back.'
+    }[n];
+    case 'drag': return 'Air resistance slows shells in flight. More drag shortens their range, especially on long shots.';
+    case 'knockback': return n?'Raise this to push tanks farther with a blast. Aim beside a rival to force a fall.':
+      'Ordinary blasts cause no push. Harpoon and Shockwave can still move a tank.';
+    case 'materials': return 'Rock resists craters. Sand gives way easily and takes 40% more fuel to cross.';
+    case 'hull': return 'Scales starting health for each chassis. A Medium starts with '+Math.round(chassis[0].health*n/100)+' HP.';
+    case 'fuel': return n?'Scales driving range. A Medium starts each round with '+Math.round(chassis[0].fuel*n/100)+' fuel.':'Zero disables driving and Boost. A Blink shot can still relocate your tank.';
+    case 'gear': return 'Allow automatic defenses from the Garage, such as shields, plating and parachutes.';
+    case 'abilities': return 'Use Repair, Boost or Anchor once per round. Choose one in the Garage and press E to activate.';
+    case 'fallDamage': return 'Longer drops hit harder. With this enabled, a 100 px fall costs '+Math.max(0,Math.floor((r.gravity-36)/4))+' HP before defenses.';
+    case 'ammunition': return r.weapons===1?'Select a special weapon to unlock ammo rules. HE is always unlimited.':
+      n==='limited'?'Each special shot uses one round of ammo. Leftovers carry over between rounds.':'Fire any enabled weapon as often as you want. The shop closes.';
+    case 'stock': return n?'Give each tank '+n+' of every enabled special weapon at the start of the match. HE stays free.':
+      r.shop?'Start with HE only. Buy special shots in the Garage.':'Zero stock with the shop off leaves every tank with only HE.';
+    case 'shop': return noShop?needShop:'Buy special ammo in the Garage before the match and between rounds. Leftover credits carry over.';
+    case 'credits': return needShop || 'Each tank starts with '+n+' credits to buy ammo before the first shot.';
+    case 'income': return needShop || 'Every tank earns '+n+' credits between rounds, whether it won or lost.';
+    case 'code': return 'Copy the rules, seed and any custom map. Paste a preset and choose Load text to try it.';
+    case 'load': case 'save': return 'Save keeps the setup in this browser slot. Load restores it here for review before you start.';
+    case 'he': return 'Disable every special weapon. The free HE shell stays available and the ammo shop closes.';
+    case 'all': return 'Enable all 18 weapons. Starting stock and ammo rules still apply.';
+    case 'recipe-0': return 'Tall peaks, 30-second turns and powerful winds that change after every shot.';
+    case 'recipe-1': return 'Low gravity, calm air and unlimited ammunition over rolling dunes.';
+    case 'recipe-2': return 'Heavier hulls, no driving or special weapons and steady wind to the left.';
+    case 'recipe-3': return 'Team up with Jade against Rust and Nova. Bank shots off walls without hitting allies.';
+  }
+  if(key.startsWith('arm-')) return weapons[+key.slice(4)].detail;
+  throw Error('Missing setup hint for '+key);
+}
+
+// A single, persistent illustration avoids covering sliders or stealing focus.
+// The Arsenal uses the tiles and controls themselves as its help targets.
+function setupGuide(dialog,labels,recipes,drawWorld,state) {
+  const panel=dialog.querySelector('.s-hint'), title=panel.querySelector('strong');
+  const copy=panel.querySelector('span'), canvas=panel.querySelector('canvas'), g=canvas.getContext('2d');
+  const fields=dialog.querySelector('.s-fields');
+  const names={...labels,code:'Rules & seed',save:'Save preset',load:'Load preset',
+    he:'HE only',all:'All weapons'};
+  const first={modes:'objective',weather:'weather',players:'seats',match:'turnSeconds',land:'mapSize',
+    flight:'wind',physics:'walls',tanks:'hull',arsenal:'arm-0',economy:'shop',presets:'code'};
+  const helpButton=(key,name)=>{
+    const b=document.createElement('button');
+    b.type='button';
+    b.dataset.help=key;
+    b.setAttribute('aria-label','Explain '+name);
+    b.innerHTML='<span aria-hidden="true">?</span>';
+    return b;
+  };
+  const opponent=dialog.querySelector('.s-opponent');
+  opponent.prepend(helpButton('opponent',labels.opponent));
+  bind(opponent,'opponent');
+  let key='', current, start, previous, active;
+  function clear() {
+    key='';
+    delete panel.dataset.key;
+    opponent.querySelector('select').removeAttribute('aria-description');
+    active?.removeAttribute('data-active');
+    active=null;
+    canvas.hidden=true;
+    title.textContent=copy.textContent='';
+  }
+  function bind(node,topic) {
+    if(node) node.dataset.topic=topic;
+  }
+  function withHelp(control,kind,topic,name) {
+    const box=document.createElement('div');
+    box.className=kind;
+    bind(box,topic);
+    control.replaceWith(box);
+    box.append(control,helpButton(topic,name));
+  }
+  function mount(page) {
+    const {rules:r}=state();
+    for(const row of fields.querySelectorAll('.s-row')) {
+      const field=row.querySelector('[name]');
+      const topic=field.name;
+      const name=topic==='worldEffects'?featureLabels[r.world]:labels[topic];
+      const box=document.createElement('div');
+      box.className='s-option';
+      bind(box,topic);
+      row.replaceWith(box);
+      if(page!=='arsenal') box.append(helpButton(topic,name));
+      box.append(row);
+    }
+    for(const tile of fields.querySelectorAll('.s-weapons label')) {
+      bind(tile,'arm-'+tile.querySelector('[data-arm]').dataset.arm);
+    }
+    bind(fields.querySelector('.s-seats'),'bots');
+    for(const b of fields.querySelectorAll('[data-recipe]')) withHelp(b,'s-recipe','recipe-'+b.dataset.recipe,b.textContent);
+    for(const b of fields.querySelectorAll('[data-save],[data-load]')) bind(b,b.dataset.save?'save':'load');
+    for(const b of dialog.querySelectorAll('[data-mask]')) bind(b,b.dataset.mask==='1'?'he':'all');
+    for(const b of fields.querySelectorAll('[data-import],[data-copy],[name=code]')) bind(b,'code');
+    for(const b of fields.querySelectorAll('[data-world]')) bind(b,'world-'+b.dataset.world);
+    show(first[page],true);
+  }
+  function describeControls() {
+    const {rules:r,bots,previewRules}=state();
+    for(const item of dialog.querySelectorAll('[data-topic]')) {
+      const id=item.dataset.topic;
+      const summary=item.dataset.world?worldTip(previewRules(item.dataset.world)):settingTip(id,r,bots);
+      for(const field of item.querySelectorAll('input,select,button')) field.setAttribute('aria-description',summary);
+      if(item.matches('input,select,button')) item.setAttribute('aria-description',summary);
+      // HE is always on. HE-only mode also disables the ammo selector.
+      if(dialog.dataset.section==='arsenal' && item.closest('.s-fields')) {
+        if(item.querySelector(':disabled')) {
+          item.tabIndex=0;
+          item.setAttribute('aria-description',summary);
+        } else {
+          item.removeAttribute('tabindex');
+          item.removeAttribute('aria-description');
+        }
+      }
+    }
+  }
+  function show(topic,changed=false) {
+    if(!topic || dialog.dataset.section==='casual') return;
+    if(topic!==key) {
+      key=topic;
+      start=performance.now();
+    }
+    refresh(changed);
+  }
+  function refresh(changed=true) {
+    if(!key) return;
+    if(changed) describeControls();
+    const {rules:r,seed,bots,speed,previewRules}=state();
+    const world=key.startsWith('world-'), arm=key.startsWith('arm-'), recipe=key.startsWith('recipe-');
+    const invalid=fields.querySelector('[name=turnSeconds]:invalid,[name=seed]:invalid');
+    const i=+key.split('-')[1];
+    let heading=names[key], detail;
+    if(world) {
+      const sample=previewRules(key.slice(6));
+      drawWorld(dialog.querySelector('aside canvas'),sample.world);
+      const wind=sample.wind==='off'?'Calm':sample.wind==='steady'?sample.steadyWind+' m/s wind':
+        sample.wind==='pair'?'Wind every two turns':sample.wind==='round'?'Wind per round':'Wind per shot';
+      heading=sample.gravity+'% gravity · '+wind;
+      detail=worldTip(sample);
+    } else {
+      if(arm) heading=weapons[i].name+' · '+weapons[i].family;
+      if(recipe) heading=recipes[i][0];
+      if(key==='worldEffects') heading=featureLabels[r.world];
+      detail=settingTip(key,r,bots);
+    }
+    if(invalid) detail=invalid.name==='turnSeconds'?'Set a whole number from 0 to 300 seconds.':'Choose a seed from 1 to 999999.';
+    panel.dataset.key=key;
+    title.textContent=heading;
+    copy.textContent=detail;
+    active?.removeAttribute('data-active');
+    active=dialog.querySelector('[data-topic="'+key+'"]');
+    if(active) active.setAttribute('data-active','');
+    canvas.hidden=world;
+    if(world) return;
+    const terrain=['mapSize','terrain','relief','seed'].includes(key);
+    const example=recipe?normalizeRules(recipes[i][1]):r;
+    current={key:recipe?['windLimit','gravity','hull','teams'][i]:key,r:example,seed,
+      bots:recipe?example.bots:bots,speed,drawWorld,
+      static:terrain || arm || ['worldEffects','plumes','resonance','all','he','ammunition','stock'].includes(key),
+      ridge:terrain?(r.battlefield?decodeBattlefield(r.battlefield):makeMap(seed,r)).ridge:null};
+    previous=-Infinity;
+    animate(performance.now());
+  }
+  function animate(now) {
+    if(!key || canvas.hidden || now-previous<55 || ((current.static || reduceMotion.matches) && previous>=0)) return;
+    previous=now;
+    g.save();
+    drawSetting(g,current,reduceMotion.matches?1.32:(now-start)/1000);
+    g.restore();
+  }
+  function inspect(e) {
+    const item=e.target.closest('[data-topic]');
+    if(!item || !key || dialog.dataset.section==='casual') return;
+    // Keep an unrelated hint from taking over while dragging a slider.
+    if(e.type==='pointerover' && (e.buttons || e.pointerType==='touch')) return;
+    if(item.dataset.topic!==key) show(item.dataset.topic);
+  }
+  for(const name of ['pointerover','pointerdown','focusin','input']) dialog.addEventListener(name,inspect);
+  // Touch has no hover. A normal tap still toggles the weapon, while a
+  // sustained press shows its description without changing the loadout.
+  let reading;
+  fields.addEventListener('pointerdown',e=>{
+    reading=e.pointerType==='touch' && e.target.closest('.s-weapons label') ? e : null;
+  });
+  fields.addEventListener('pointercancel',()=>{reading=null;});
+  fields.addEventListener('click',e=>{
+    if(reading && e.pointerType==='touch' && e.timeStamp-reading.timeStamp>=400) e.preventDefault();
+    reading=null;
+  });
+  function restoreSelection() {
+    if(key.startsWith('world-')) show('world-'+state().rules.world);
+  }
+  fields.addEventListener('pointerleave',restoreSelection);
+  fields.addEventListener('focusout',e=>{if(!fields.contains(e.relatedTarget)) restoreSelection();});
+  return {mount,clear,show,refresh,animate,warn(message){copy.textContent=message;}};
+}
+
+// Tiny pixel diagrams illustrate one change at a time. They never tick the
+// engine or consume a gameplay random stream.
+function drawSetting(g,{key,r,seed,speed,bots,ridge,drawWorld},time) {
+  const gold='#ffce26', pale='#fff1be', hot='#ff795b', blue='#69d9ff', green='#71e0aa', dark='#16132a';
+  const loop=time%2.6/2.6, phase=Math.min(1,loop*1.3);
+  const rect=(c,x,y,w,h)=>{g.fillStyle=c;g.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h));};
+  function caption(str,x,y,c=pale,size=15) {
+    g.font='700 '+size+'px Pixelify,monospace';
+    g.textBaseline='middle';g.textAlign='center';
+    g.fillStyle=dark;g.fillText(str,x,y+2,150);
+    g.fillStyle=c;g.fillText(str,x,y,150);
+  }
+  function tank(x,y,seat=0,s=1) {
+    // Match the HUD sprites even when the paused game uses other paints.
+    const flip=seat%2, sprite=sprites[flip];
+    g.save();
+    g.translate(Math.round(x),Math.round(y));
+    g.scale(.29*s,.29*s);
+    g.translate(-sprite.x,-sprite.y);
+    for(const part of ['body','gun']) {
+      const box=sprite[part+'Patch'];
+      cut(g,sprite[part],()=>g.drawImage(atlas,...box,...box));
+    }
+    g.restore();
+  }
+  function platform(x,y,width,c='#f7ac69') {
+    rect('#492b48',x,y,width,72-y);rect('#77384b',x,y,width,8);rect(c,x,y,width,3);
+  }
+  function bar(x,y,w,n,c) {
+    rect('#352841',x,y,w,11);rect('#776082',x,y,w,2);
+    rect(c,x,y,Math.round(w*n),11);
+    for(let i=1;i<5;i++) rect(dark,x+w*i/5-1,y,2,11);
+  }
+  function flag(x,y,c) {
+    rect(pale,x,y-24,2,24);rect(c,x+2,y-24,12,8);rect(c,x+14,y-22,3,5);
+  }
+  function star(x,y,c) {
+    rect(c,x-4,y-1,9,3);rect(c,x-1,y-4,3,9);rect(pale,x-1,y-1,3,3);
+  }
+  g.imageSmoothingEnabled=false;
+  rect('#1a1835',0,0,160,72);
+  for(let i=0;i<11;i++)rect('#433256',i*17%160,i*37%61,2,2);
+  if(['worldEffects','plumes','resonance'].includes(key)) {
+    drawWorld(g.canvas,r.world,key==='worldEffects'?'landmark':'view');
+    return;
+  }
+  if(key.startsWith('arm-') || ['all','he','ammunition','stock'].includes(key)) {
+    const firstSpecial=weapons.findIndex((_,j)=>j>0 && allowedWeapon(r,j));
+    const i=key.startsWith('arm-')?+key.slice(4):key==='he'?0:Math.max(0,firstSpecial), w=weapons[i];
+    if(key==='all') {
+      for(let j=0;j<18;j++) drawWeaponIcon(g,j,3+j%6*26,Math.floor(j/6)*24,23);
+      return;
+    }
+    drawWeaponIcon(g,i,6,9,54);
+    const limited=i && r.ammunition==='limited';
+    const supply=key==='stock'?'EACH':key==='ammunition'?'AMMO':w.damage?w.damage+' DMG':w.family.toUpperCase();
+    caption(supply,108,23,w.color);
+    caption(!allowedWeapon(r,i)?'OFF':limited?'× '+r.stock:'∞',108,48,pale,23);
+    return;
+  }
+  if(ridge) {
+    const width=mapSizes[r.mapSize], span=key==='mapSize'?150*width/mapSizes.massive:154;
+    const inset=Math.floor((160-span)/2);
+    for(let i=0;i<span;i+=2) {
+      const y=clamp(Math.round(ridge[Math.floor(i*ridge.length/span)]/13),19,59);
+      platform(i+inset,y,2,gold);
+    }
+    caption(key==='mapSize'?width+' PX':key==='seed'?'# '+seed:key==='relief'?r.relief+'%':WORLD_NAMES[r.world].toUpperCase(),80,12,blue,14);
+    return;
+  }
+  if(['gravity','drag','wind','windLimit','steadyWind','walls','ceiling'].includes(key)) {
+    // Fixed launch angle and speed. Use the same acceleration and linear
+    // damping as shells, so moving a slider visibly changes the arc.
+    const wall=key==='walls',roof=key==='ceiling',wind=key.startsWith('wind') || key==='steadyWind';
+    const force=wind?(key==='windLimit'?r.windLimit:speed):0;
+    const gravity=key==='gravity'?r.gravity:100;
+    const drag=key==='drag'?r.drag/300:0;
+    platform(0,59,160);tank(16,59,0,.81);
+    if(wall || roof) for(let j=0;j<(wall?60:160);j+=7) {
+      const c=r[key]==='open'?'#745975':blue;
+      if(wall) rect(c,149,j,3,5);
+      else rect(c,j,9,5,3);
+    }
+    if(wind) {
+      const d=Math.sign(force);
+      if(!d) caption('CALM',78,9,blue,13);
+      else {
+        const w=11+Math.abs(force)*1.25, tip=80+d*w;
+        rect(blue,80-d*w,7,d*w*2,4);
+        for(let i=0;i<5;i++) rect(blue,tip-i*d*2,8-i*1.6,3,2+i*3.2);
+      }
+    }
+    function arc(base) {
+      let x=28,y=35,vx=wall?850:roof?370:wind?340:key==='gravity'?360:530,vy=roof?-640:wall?-330:-430;
+      const dt=1/60, scale=(wind || key==='gravity') ? .103 : .112;
+      for(let i=0;i<200 && y<59;i++) {
+        const a=base?0:force*8-drag*vx, b=base?500:5*gravity-drag*vy;
+        x+=(vx+a*dt/2)*dt*scale;y+=(vy+b*dt/2)*dt*scale;
+        vx+=a*dt;vy+=b*dt;
+        if(!base && wall && x>=149) {
+          if(r.walls==='solid'){star(149,y,hot);break;}
+          if(r.walls==='wrap') x-=149;
+          if(r.walls==='bounce'){x=298-x;vx*=-.85;}
+        }
+        if(!base && roof && y<10) {
+          if(r.ceiling==='solid'){star(x,10,hot);break;}
+          if(r.ceiling==='bounce'){y=20-y;vy*=-.85;}
+        }
+        if(i%5===0) rect(base?'#877297':pale,x,y,base?2:3,base?2:3);
+        if(!base && i===Math.round(phase*(roof?148:115))) star(x,y,gold);
+      }
+    }
+    if(!wall && !roof) arc(true);
+    arc(false);
+    return;
+  }
+  if(['shop','credits','income','save','load','code'].includes(key)) {
+    if(['shop','credits','income'].includes(key)) {
+      const value=key==='income'?r.income:r.credits;
+      for(let j=0;j<3;j++) for(let i=0;i<1+Math.min(6,Math.floor(value/55))+[0,2,1][j];i++) {
+        const x=10+16*j,y=56-5*i;
+        rect('#d87521',x,y,15,5);rect(gold,x+1,y,13,3);rect(pale,x+3,y,4,2);
+      }
+      caption(shopOpen(r)?(key==='income'?'+':'')+value:'OFF',109,29,gold,23);
+      caption('CREDITS',109,49,pale,14);
+    } else {
+      for(let i=0;i<3;i++) {
+        const x=10+i*49,c=key==='code'?blue:i===0?gold:'#756282';
+        rect(c,x,14,39,43);rect(dark,x+7,14,24,16);
+        rect(c,x+20,17,6,10);rect(pale,x+5,37,29,20);
+        for(let j=0;j<3;j++)rect('#917585',x+9,41+j*5,21,2);
+      }
+    }
+    return;
+  }
+  if(['turnSeconds','chargeMs','fuel','hull','gear','abilities','classPowers'].includes(key)) {
+    const charge=key==='chargeMs', timer=key==='turnSeconds';
+    const remaining=r.turnSeconds-time%(r.turnSeconds+1);
+    const n=charge?Math.min(1,time%(r.chargeMs/1000+.6)*1000/r.chargeMs):
+      timer?r.turnSeconds?Math.max(0,remaining/r.turnSeconds):1:key==='hull'||key==='fuel'?r[key]/200:1;
+    const msg=charge?Math.round(n*100)+'%':timer?r.turnSeconds?Math.ceil(remaining)+' S':'∞':
+      key==='hull'?Math.round(.8*r.hull)+' HP':key==='fuel'?Math.round(3.2*r.fuel)+' FUEL':
+      key==='gear'?'SHIELD':key==='abilities'?'REPAIR':'CLASS';
+    platform(0,55,160);
+    tank(29,55,0,1.3);
+    if(key==='gear') {
+      g.strokeStyle=blue;g.lineWidth=2;g.beginPath();g.arc(30,53,25,Math.PI,0);g.stroke();
+    }
+    if(key==='abilities'||key==='classPowers') star(32,13+Math.sin(time*4)*3,green);
+    caption(msg,103,23,pale,16);bar(61,37,83,n,charge?gold:timer?blue:green);
+    return;
+  }
+  if(['teams','seats','bots','opponent','friendlyFire','starter','personality','wins','waves'].includes(key)) {
+    const roster=['teams','seats','bots','opponent'].includes(key);
+    const count=roster?r.seats:2;
+    const starter=r.starter==='alternate'?Math.floor(time/2)%count:Number(r.starter==='second');
+    if(count>4) {
+      for(let i=0;i<count;i++) {
+        const x=21+39*(i%4), y=i<4?18:53;
+        const color=paints[r.teams==='sides'?i%2:i];
+        tank(x,y,i,.66);
+        caption(bots & (1<<i)?'CPU':'P'+(i+1),x,y+8,color,12);
+      }
+      return;
+    }
+    platform(0,53,160);
+    for(let i=0;i<count;i++) {
+      const x=18+124*i/(count-1), color=paints[r.teams==='sides'?i%2:i];
+      tank(x,53,i,.9);
+      rect(color,x-8,56,16,4);
+      if(roster) caption(bots & (1<<i)?'CPU':'P'+(i+1),x,15,color,12);
+      if(key==='starter' && i===starter)flag(x-12,31,gold);
+    }
+    if(key==='friendlyFire') {tank(84,53,0,.85);star(28+phase*(r.friendlyFire?54:108),36,hot);}
+    if(key==='personality') {caption('CPU',132,13,hot);star(73,35,blue);}
+    if(key==='wins'||key==='waves') {
+      const steps=r[key];
+      for(let i=0;i<steps;i++) rect(i<=phase*steps?gold:'#66485a',80+(i-steps/2)*13,12,10,10);
+    }
+    return;
+  }
+  if(key==='objective' || key==='holdTurns') {
+    platform(0,55,160);
+    if(r.objective==='hill') {
+      platform(40,44,80,green);flag(42,44,gold);flag(108,44,gold);tank(78,44);
+      caption(r.holdTurns+' PTS',80,8,gold,13);
+    } else {
+      tank(20,55);tank(134,55,1,r.objective==='boss'?1.5:1);
+      if(r.objective==='survival') tank(101,55,1,.8);
+      star(35+phase*84,32-Math.sin(phase*Math.PI)*18,gold);
+      if(r.objective==='volley')star(124-phase*84,32-Math.sin(phase*Math.PI)*25,hot);
+    }
+    return;
+  }
+  if(key==='knockback'||key==='fallDamage') {
+    const falling=key==='fallDamage';
+    platform(0,35,66);platform(66,63,94);
+    tank(falling?52+Math.min(1,phase*3)*34:48+r.knockback*.41*phase,
+      falling?35+28*Math.pow(clamp((phase-.4)*2,0,1),2):phase*r.knockback>80?63:35,1,.86);
+    if(!falling)star(24,30,hot);
+    if(falling && phase>.9 && r.fallDamage)caption('−HP',117,39,hot);
+    return;
+  }
+  // Material and hazard cross-sections
+  const weather=key==='weather'||key==='forecastInterval';
+  const kind=weather?r.weather==='dynamic'?['storm','current','eruption'][Math.floor(time/2)%3]:r.weather:key;
+  const water=kind==='water'||kind==='storm', lava=kind==='lava'||kind==='eruption';
+  for(let x=0;x<160;x+=2) {
+    const y=31+Math.round(clamp(1-Math.abs(x-80)/48,0,1)*(kind==='slides'?29-phase*16:30));
+    platform(x,y,2,kind==='materials' && x>80?'#abaabb':'#ffce87');
+    if((water||lava)&&y>=47) {
+      rect(water?'#237795':'#e74726',x,47,2,y-46);rect(water?blue:gold,x,47,2,2);
+    }
+  }
+  tank(16,31,0,.73);
+  if(kind==='materials'){caption('SAND',30,53,gold,13);caption('ROCK',130,53,blue,13);}
+  if(kind==='gas')for(let i=0;i<4;i++) star(26+i*7,48+(i%2)*8,gold);
+  if(kind==='slides')for(let i=0;i<6;i++) rect('#be7444',38+phase*32+i*3,27+phase*19+i,5,5);
+  if(kind==='storm')for(let i=0;i<12;i++) rect(i%2?pale:blue,77+Math.sin(i*.65)*6,i*4,5,5);
+  if(kind==='reactions') {
+    for(let x=92;x<144;x+=20) {rect('#bc8855',x,22,4,17);rect(green,x-6,9,16,14);}
+    drawFlame(g,110,29,18,time,4);
+  }
+  if(lava) for(let i=0;i<7;i++)rect(gold,70+i*4,45-(kind==='eruption'?40:11)*((time*.68+i/7)%1),3,4);
+  if(kind==='current')for(let i=0;i<5;i++)rect(blue,(i*31+time*56)%132+10,7+i%3*7,14,2);
+  if(kind==='off')caption('CLEAR',83,20,blue,16);
+}

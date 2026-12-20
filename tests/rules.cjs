@@ -138,7 +138,7 @@ assert.deepEqual(game.players,structuredClone(freshRoster()));
 // hazards and wind. Restart from any round recreates the same opener.
 game.cpu=false;
 const openers=new Set();
-for(let seed=0;seed<40;seed++) {
+for(let seed=0;seed<100;seed++) {
   resetGame(seed);
   const first=game.rules;
   openers.add(first.world);
@@ -163,7 +163,12 @@ for(let seed=0;seed<40;seed++) {
   resetGame(seed,game.initial,'',game.rules);
   assert.deepEqual(game.rules,first);
 }
-assert.equal(openers.size,5);
+assert.equal(openers.size,10);
+assert.equal(Object.keys(WORLD_NAMES).length,10);
+for(let seed=0;seed<100;seed++) {
+  const rotation=Array.from({length:10},(_,i)=>casualRules(seed,i+1).world);
+  assert.equal(new Set(rotation).size,10);
+}
 assert.equal(casualRules(0).world,'desert');
 for(const world of Object.keys(WORLD_NAMES)) {
   start({world},[],123);

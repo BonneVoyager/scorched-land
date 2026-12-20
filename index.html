@@ -4,10 +4,27 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Scorched Land</title>
-  <link rel="icon" href="data:,">
+  <meta name="description" content="A pixel-art artillery game with destructible worlds, shifting winds and local battles for up to eight tanks.">
+  <meta name="theme-color" content="#100e1a">
+  <meta name="application-name" content="Scorched Land">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Scorched Land">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <link rel="icon" type="image/x-icon" sizes="16x16 32x32 48x48" href="favicon.ico">
+  <link rel="icon" type="image/png" sizes="16x16" href="assets/icons/favicon-16.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png">
+  <link rel="icon" type="image/svg+xml" sizes="any" href="assets/icons/favicon.svg">
+  <link rel="apple-touch-icon" sizes="152x152" href="assets/icons/apple-touch-icon-152.png">
+  <link rel="apple-touch-icon" sizes="167x167" href="assets/icons/apple-touch-icon-167.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png">
+  <link rel="mask-icon" color="#ffcc21" href="assets/icons/pinned-tab.svg">
+  <link rel="manifest" href="site.webmanifest">
   <link rel="stylesheet" href="src/client/style.css">
   <link rel="stylesheet" href="src/client/garage.css">
   <link rel="stylesheet" href="src/client/setup.css">
+  <link rel="stylesheet" href="src/client/editor.css">
+  <link rel="stylesheet" href="src/client/title.css">
   <script defer src="src/client/audio.js"></script>
   <script defer src="src/rendering/effects.js"></script>
   <script defer src="src/simulation/rules.js"></script>
@@ -15,17 +32,30 @@
   <script defer src="src/simulation/physics.js"></script>
   <script defer src="src/simulation/terrain.js"></script>
   <script defer src="src/simulation/hazards.js"></script>
+  <script defer src="src/simulation/battlefields.js"></script>
+  <script defer src="src/simulation/environment.js"></script>
   <script defer src="src/simulation/duel.js"></script>
   <script defer src="src/simulation/cpu.js"></script>
+  <script defer src="src/simulation/classes.js"></script>
+  <script defer src="src/simulation/modes.js"></script>
+  <script defer src="src/simulation/worlds.js"></script>
   <script defer src="src/rendering/terrain-art.js"></script>
   <script defer src="src/rendering/atmosphere.js"></script>
   <script defer src="src/rendering/hazard-art.js"></script>
   <script defer src="src/rendering/world-atmosphere.js"></script>
+  <script defer src="src/rendering/expansion-art.js"></script>
   <script defer src="src/rendering/world-art.js"></script>
   <script defer src="src/rendering/tactical-art.js"></script>
+  <script defer src="src/rendering/environment-art.js"></script>
+  <script defer src="src/rendering/mode-art.js"></script>
+  <script defer src="src/rendering/camera.js"></script>
   <script defer src="src/rendering/art.js"></script>
   <script defer src="src/client/garage.js"></script>
+  <script defer src="src/client/setup-guide.js"></script>
   <script defer src="src/client/setup.js"></script>
+  <script defer src="src/client/editor.js"></script>
+  <script defer src="src/client/title.js"></script>
+  <script defer src="src/client/navigation.js"></script>
   <script defer src="src/client/controls.js"></script>
 </head>
 <body>
@@ -34,7 +64,52 @@
     <img hidden id="worldSheet" src="assets/art/four-landscapes.png" alt="">
     <img hidden id="worldSkies" src="assets/art/world-skies.png" alt="">
     <img hidden id="worldEarth" src="assets/art/world-earth.png" alt="">
+    <img hidden id="concept-paper" src="concepts/worlds-06-10/folded-sky.png" alt="">
+    <img hidden id="sky-paper" src="assets/art/sky-paper.png" alt="">
+    <img hidden id="concept-hive" src="concepts/worlds-06-10/amber-vault.png" alt="">
+    <img hidden id="sky-hive" src="assets/art/sky-hive.png" alt="">
+    <img hidden id="concept-forge" src="concepts/worlds-06-10/hammerfall.png" alt="">
+    <img hidden id="sky-forge" src="assets/art/sky-forge.png" alt="">
+    <img hidden id="concept-pinball" src="concepts/worlds-06-10/tilt-city.png" alt="">
+    <img hidden id="sky-pinball" src="assets/art/sky-pinball.png" alt="">
+    <img hidden id="concept-glacier" src="concepts/worlds-06-10/deep-freeze.png" alt="">
+    <img hidden id="sky-glacier" src="assets/art/sky-glacier.png" alt="">
     <canvas width="1672" height="941" aria-label="Artillery duel. Click the sky or use up and down to aim. Hold Space or Fire to charge, release to fire. Escape cancels a charge or opens the menu."></canvas>
+    <section id="title" aria-label="Scorched Land · Main menu" hidden>
+      <h1 class="sr">Scorched Land</h1>
+      <nav aria-label="Play Scorched Land">
+        <button id="titleResume" class="sun" hidden>Resume match</button>
+        <button id="quick" class="sun">Play casual</button>
+        <button id="titleModes">Game modes</button>
+        <button id="titleSandbox">Sandbox</button>
+        <button id="titleEditor">Map editor</button>
+        <button id="titleDaily">Daily duel</button>
+      </nav>
+      <button id="titleOptions">Options</button>
+    </section>
+    <dialog id="modeBook" class="book" aria-labelledby="bookName">
+      <header><h2 id="bookName">Game modes</h2><button data-close aria-label="Close game modes">×</button></header>
+      <div id="bookGrid">
+        <div id="modeList"></div>
+        <section>
+          <canvas width="600" height="216" aria-hidden="true"></canvas>
+          <h3></h3><p></p>
+        </section>
+      </div>
+      <footer>
+        <label>Play with <select id="partners"><option value="cpu">CPU</option><option value="local">Local players</option></select></label>
+        <button id="modeCustomize">Customize</button>
+        <button id="modeStart" class="sun">Start match</button>
+      </footer>
+    </dialog>
+    <dialog id="preferences" class="book" aria-labelledby="optionName">
+      <header><h2 id="optionName">Options</h2><button data-close aria-label="Close options">×</button></header>
+      <button data-setting="sound">Master sound <b></b></button>
+      <button data-setting="music">Music <b></b></button>
+      <button data-setting="ambience">World ambience <b></b></button>
+      <button data-setting="camera">Cinematic camera <b></b></button>
+      <button data-close class="sun">Done</button>
+    </dialog>
     <div role="group" id="hud" aria-label="Duel controls">
       <span class="drive-target left"><button id="left" class="drive" aria-label="Drive left" data-hint="Drive left [A]">◀</button></span>
       <span id="fuel">Fuel <b></b></span>
@@ -45,6 +120,15 @@
       <button id="angle" aria-label="Adjust angle" data-hint="Angle  [↑ ↓]"></button>
       <meter id="power" class="sr" min="0" max="100" aria-label="Launch power"></meter>
       <button id="fire" aria-label="Hold to charge, release to fire" aria-keyshortcuts="Space" data-hint="Hold to charge [Space]"></button>
+    </div>
+    <div id="viewTools" role="group" aria-label="Battlefield view" hidden>
+      <button id="zoomOut" aria-label="Zoom out" title="Zoom out [−]">−</button>
+      <canvas id="minimap" width="320" height="48" aria-label="Battlefield overview. Drag to pan or press the bracket keys."></canvas>
+      <button id="zoomIn" aria-label="Zoom in" title="Zoom in [+]">+</button>
+      <button id="focusView" aria-label="Follow active tank" title="Follow active tank [C]">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M7 0h2v3h4v4h3v2h-3v4H9v3H7v-3H3V9H0V7h3V3h4zM5 5v6h6V5zM7 7h2v2H7z" fill-rule="evenodd"/></svg>
+      </button>
+      <button id="fitView" aria-label="Show entire map" title="Show entire map [0]">Fit</button>
     </div>
     <div id="status" role="status" class="sr"></div>
     <div id="toast" hidden></div>
@@ -86,6 +170,9 @@
         <button id="reset">Restart match</button>
         <button id="newMap">New terrain</button>
         <button id="classic">Classic map</button>
+        <button id="editMap">Map editor</button>
+        <button id="options">Audio &amp; camera</button>
+        <button id="home">Main menu</button>
       </div>
       <button id="resume" class="primary">Resume</button>
     </dialog>

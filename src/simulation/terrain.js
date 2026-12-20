@@ -26,45 +26,76 @@ function randomStream(seed) {
 }
 
 
-function noise1D(random, spacing) {
-  const values=Array.from({length:Math.ceil(W/spacing)+2},()=>2*random()-1);
+function noise1D(random, spacing, width=W) {
+  const values=Array.from({length:Math.ceil(width/spacing)+2},()=>2*random()-1);
   return x=>{
     const i=Math.floor(x/spacing), t=x/spacing-i;
     return values[i]+(values[i+1]-values[i])*t*t*(3-2*t);
   };
 }
 
+// Positions in the original illustration are deliberately asymmetric.
+// On larger fields leave extra space behind the tanks for manoeuvring
+// so the opening duel still fits within a full-power shot in calm air.
+function spawnX({width},seat) {
+  if(width===W) return seat%2?1419:225;
+  const edge=width===mapSizes.compact?192:Math.max(296,width/2-900);
+  return seat%2?width-edge:edge;
+}
+
+function bellBounds(width) {
+  const center=CELL*Math.round(width/(2*CELL)), half=width===mapSizes.compact?108:280;
+  return {left:center-half,right:center+half};
+}
+
+function ventCenters(width) {
+  if(width===W) return [720,954];
+  const center=CELL*Math.round(width/(2*CELL)), gap=width===mapSizes.compact?88:116;
+  return [center-gap,center+gap];
+}
+
 const mapNames=['Sunset Duel','Split Canyon','High Mesa','Twin Peaks','Red Dunes'];
 const terrainProfiles=['classic','canyon','mesa','peaks','dunes'];
-function makeMap(seed,{terrain='random',relief=100,world='desert'}={}) {
-  if(world!=='desert') return makeWorldMap(seed||1,world,terrain,relief);
+function makeMap(seed,{terrain='random',relief=100,world='desert',mapSize='standard'}={}) {
+  if(world!=='desert') return makeWorldMap(seed||1,world,terrain,relief,mapSize);
+  const width=mapSizes[mapSize];
+  const a=spawnX({width},0), b=spawnX({width},1);
   const profile=terrainProfiles.indexOf(terrain);
   if(profile===0 || (!seed && profile<0)) {
     // The illustrated playfield has a hand-traced, fixed collision ridge.
-    return {seed:0,name:mapNames[0],ridge:original.slice()};
+    if(width===W) return {width,seed:0,name:mapNames[0],ridge:original.slice()};
+    const ridge=Array.from({length:width/CELL},(_,i)=>{
+      const x=i*CELL;
+      const source=original[Math.floor(i*W/width)];
+      const blend=clamp((Math.min(Math.abs(a-x),Math.abs(b-x))-80)/72,0,1);
+      const pad=x<width/2?557:493;
+      return Math.round(pad+(source-pad)*blend);
+    });
+    return {width,seed:0,name:mapNames[0],ridge,formation:true,flag:Math.round(width*.675/CELL)*CELL};
   }
   // Zero selects classic art, so a forced procedural map needs a nonzero seed.
   if(!seed) seed=1;
   const random=randomStream(seed*0x9e3779b1);
   const type=profile>0?profile:1+(seed%4);
-  const center=710+random()*240, span=180+random()*110;
+  const scale=width===W?1:(b-a)/1200;
+  const center=width/2-126+random()*240, span=(180+random()*110)*scale;
   const left=444+random()*160, right=444+random()*160;
-  const swell=noise1D(random,212), bluff=noise1D(random,77), rocks=noise1D(random,19);
+  const swell=noise1D(random,212,width), bluff=noise1D(random,77,width), rocks=noise1D(random,19,width);
   const bell=(x,width)=>Math.exp(-((x/width)**2));
-  const ridge=original.map((_,i)=>{
+  const ridge=Array.from({length:width/CELL},(_,i)=>{
     const x=i*CELL, offset=x-center;
     let y;
     switch(type) {
       case 1: y=493+210*bell(offset,span*1.28); break;
       case 2: y=610-225*bell(offset,span); break;
-      case 3: y=622-192*bell(offset+233,137)-210*bell(offset-214,153); break;
+      case 3: y=622-192*bell(offset+233*scale,137*scale)-210*bell(offset-214*scale,153*scale); break;
       case 4: y=551+85*Math.sin(offset*.013)+23*Math.sin(offset*.026); break;
     }
     y+=swell(x)*70+bluff(x)*27+rocks(x)*5;
     // Keep a level platform under the full track and clear the muzzle.
-    const distance=Math.min(Math.abs(x-225),Math.abs(x-1419));
+    const distance=Math.min(Math.abs(x-a),Math.abs(x-b));
     const t=clamp((distance-75)/203,0,1);
-    const platform=x<W/2?left:right;
+    const platform=x<width/2?left:right;
     y=platform+(y-platform)*t*t*(3-2*t);
     // Scale after blending to keep the spawn platforms level at every relief.
     if(relief!==100) y=540+(y-540)*relief/100;
@@ -72,12 +103,12 @@ function makeMap(seed,{terrain='random',relief=100,world='desert'}={}) {
   });
   // Plant the windsock on a crest with enough clearance either way.
   let flag, best=Infinity;
-  for(let i=170;i<310;i++) {
+  for(let i=Math.round(170*width/W);i<Math.round(310*width/W);i++) {
     const rise=ridge[i]-Math.min(...ridge.slice(i-20,i+21));
-    const score=Math.abs(i*CELL-1129)+Math.max(0,rise-22)*18;
+    const score=Math.abs(i*CELL-1129*width/W)+Math.max(0,rise-22)*18;
     if(score<best) {flag=i*CELL;best=score;}
   }
-  return {seed,name:mapNames[type],ridge,flag};
+  return {width,seed,name:mapNames[type],ridge,flag};
 }
 
 
@@ -102,38 +133,43 @@ function bellSurface(b,x) {
 
 // Signature ridges vary with seed and relief. Explicit ridge choices use
 // the same terrain generator as the desert, then add physical landmarks.
-function makeWorldMap(seed,world,terrain,relief) {
+function makeWorldMap(seed,world,terrain,relief,mapSize='standard') {
+  if(Object.hasOwn(featureWorlds,world)) return makeFeatureMap(seed,world,terrain,relief,mapSize);
+  const width=mapSizes[mapSize];
+  const a=spawnX({width},0), b=spawnX({width},1);
+  const scale=width===W?1:(b-a)/1200;
   const rng=randomStream(Math.imul(seed,0x68e31da4));
-  const rough=noise1D(rng,42), broad=noise1D(rng,168);
-  const left=475+rng()*57, right=475+rng()*57, mid=836+(rng()-.5)*96;
-  const width=475+rng()*60;
+  const rough=noise1D(rng,42,width), broad=noise1D(rng,168,width);
+  const left=475+rng()*57, right=475+rng()*57, mid=width/2+(rng()-.5)*96;
+  const radius=475+rng()*60;
   const smooth=u=>{u=clamp(u,0,1);return u*u*(3-2*u);};
   const snap=y=>CELL*Math.round(y/CELL);
-  const ridge=terrain!=='random'?makeMap(seed,{terrain,relief}).ridge:original.map((_,i)=>{
-    const x=i*CELL, distance=Math.abs(x-mid), spawn=x<mid?225:1419;
+  const ridge=terrain!=='random'?makeMap(seed,{terrain,relief,mapSize}).ridge:Array.from({length:width/CELL},(_,i)=>{
+    const x=i*CELL, distance=Math.abs(x-mid)/scale, spawn=x<mid?a:b;
     const platform=x<mid?left:right;
     const clearance=smooth((Math.abs(x-spawn)-75)/130);
     const noise=rough(x)*7+broad(x)*22;
     let y;
     if(world==='moon') {
       // The rounded bowl has a steep rim and two slightly raised landing pads.
-      const u=Math.min(1,distance/width);
-      y=platform+(745-platform)*(1-u**2.55)+noise*.65-21*Math.exp(-(((distance-width)/50)**2));
+      const u=Math.min(1,distance/radius);
+      y=platform+(745-platform)*(1-u**2.55)+noise*.65-21*Math.exp(-(((distance-radius)/50)**2));
     } else if(world==='jungle') {
-      const first=width-110;
+      const first=radius-110;
       y=platform+noise+74*smooth((first-distance)/54)+77*smooth((first-98-distance)/62)+
         84*smooth((first-197-distance)/78);
     } else if(world==='ocean') {
-      y=platform+(638-platform)*smooth((width+65-distance)/470)+noise;
+      y=platform+(638-platform)*smooth((radius+65-distance)/470)+noise;
     } else {
-      y=platform+noise+191*smooth((width+41-distance)/302);
+      y=platform+noise+191*smooth((radius+41-distance)/302);
     }
     const base=platform+clearance*(y-platform);
     return snap(clamp(525+(base-525)*relief/100,354,748));
   });
-  const map={seed,world,name:WORLD_NAMES[world],ridge,flag:1128};
+  const map={width,seed,world,name:WORLD_NAMES[world],ridge,flag:Math.round(1128*width/W/CELL)*CELL};
   if(world==='ocean') {
-    for(const [center,height] of [[720,59],[954,88]]) {
+    for(const [index,center] of ventCenters(width).entries()) {
+      const height=index?88:59;
       const floor=ridge[Math.floor(center/CELL)];
       for(let i=0;i<ridge.length;i++) {
         const d=Math.abs(i*CELL-center);
@@ -144,7 +180,7 @@ function makeWorldMap(seed,world,terrain,relief) {
     }
   }
   if(world==='bell') {
-    const b=map.bell={left:556,right:1116,top:272,bottom:736};
+    const b=map.bell={...bellBounds(width),top:width===mapSizes.compact?528:272,bottom:736};
     for(let i=0;i<ridge.length;i++) {
       const x=i*CELL;
       const outside=Math.max(b.left-x,x-b.right);
@@ -160,29 +196,62 @@ function makeWorldMap(seed,world,terrain,relief) {
 
 // Alternate banks by seat. The two special silhouettes need clear space
 // for the bell mouth and thermal vents. Platforms never share a track.
+function bankPositions(map,count) {
+  const {width,world,bell}=map;
+  const first=spawnX(map,0);
+  if(Object.hasOwn(featureWorlds,world)) {
+    // Keep an open firing lane around the hammer, crease and bumpers.
+    if(width===mapSizes.compact) return [first,432,72,312];
+    if(width===W) return [first,440,76,560];
+    if(width===mapSizes.wide) return [first,660,108,492];
+    return [first,1112,544,1280];
+  }
+  if(width===mapSizes.compact) {
+    // Keep an extra space between the inner pair on the shortest maps.
+    if(bell || world==='ocean') return [first,432,72,312];
+    return [first,448,72,564];
+  }
+  if(width===mapSizes.wide) return bell?[first,660,108,492]:[first,680,108,world==='ocean'?820:876];
+  if(width===mapSizes.massive) return [first,1112,544,bell?1280:1420];
+  if(bell) return count===2?[225,440]:count===3?[225,76,440]:[208,68,344,480];
+  if(world==='ocean' && count>2) return count===3?[225,486,634]:[225,76,486,634];
+  return count===2?[225,590]:count===3?[225,560,748]:[225,76,560,748];
+}
+
 function placeRoster() {
   const {map,land,tanks,hazards:h}=game;
-  const bankCount=Math.ceil(tanks.length/2);
-  let lineup=bankCount===2?[225,590]:bankCount===3?[225,560,748]:[225,76,560,748];
-  if(map.bell) lineup=bankCount===2?[225,440]:bankCount===3?[225,76,440]:[208,68,344,480];
-  if(map.world==='ocean' && bankCount>2) lineup=bankCount===3?[225,486,634]:[225,76,486,634];
+  const lineup=bankPositions(map,Math.ceil(tanks.length/2));
   map.formation=true;
-  const base=land.slice();
+  const base=land.slice(), pads=[], standard=map.width===W && !Object.hasOwn(featureWorlds,map.world);
   for(const [seat,t] of tanks.entries()) {
     const pos=lineup[Math.floor(seat/2)];
-    t.x=seat%2 ? (pos===225?1419:W-pos) : pos;
-    // The original pads are already part of the seeded ridge.
-    if(pos===225) continue;
+    const primary=seat<2 && pos===spawnX(map,0);
+    if(primary && standard) continue;
+    t.x=primary?spawnX(map,seat):seat%2?map.width-pos:pos;
     const center=Math.floor(t.x/CELL);
-    let height=Math.min(740,base[center]-4);
+    let height=primary?base[center]:Math.min(740,base[center]-4);
     // Both turret directions need clearance. Keep the extra pads above
     // the waterline even when a wide seed puts two pads in the same pool.
-    for(let i=center-20;i<=center+20;i++) {
+    const clearance=standard?20:22;
+    for(let i=center-clearance;i<=center+clearance;i++) {
       if(i<0 || i>=base.length || bellColumn(i)) continue;
       height=Math.min(height,base[i]+36);
       if(h.depth[i]) height=Math.min(height,base[i]-Math.abs(h.depth[i])-64);
     }
-    const y=CELL*Math.floor(height/CELL);
+    pads.push({center,height:CELL*Math.floor(height/CELL)});
+  }
+  // On tight banks, a neighbouring pad can sit under the end of a
+  // barrel. Limit height changes along each connected row of pads.
+  if(!standard) {
+    pads.sort((a,b)=>a.center-b.center);
+    for(const row of [pads,pads.slice().reverse()]) {
+      for(let j=1;j<row.length;j++) {
+        const previous=row[j-1], pad=row[j];
+        if(Math.abs(pad.center-previous.center)<=40) pad.height=Math.min(pad.height,previous.height+32);
+      }
+    }
+  }
+  for(const {center,height:y} of pads) {
     for(let i=center-18;i<=center+18;i++) {
       if(i<0 || i>=land.length || bellColumn(i)) continue;
       const d=Math.abs(i-center);
@@ -195,7 +264,7 @@ function placeRoster() {
   if(h.depth.some(Boolean)) settlePools(land,h.depth);
   // An extra firing position may sit over a geode or uncover its roof.
   h.gas=h.gas.filter(g=>tanks.every(t=>Math.abs(t.x-g.x)>80) &&
-    g.y>Math.max(...land.slice(g.x/CELL-7,g.x/CELL+8))+32);
+    g.y>=Math.max(...land.slice(g.x/CELL-7,g.x/CELL+8))+(standard?33:36));
 }
 
 // Seeded bands of hard rock and loose sand are shared by the collision
@@ -203,7 +272,7 @@ function placeRoster() {
 function materialAt(i) {
   const built=game.hazards.cover[i];
   if(built && game.land[i]<built.bottom) return built.kind;
-  if(!game.rules.materials || !game.map.seed || bellColumn(i)) return 'earth';
+  if(!game.rules.materials || !game.map.seed || fixedColumn(i)) return 'earth';
   const x=i*CELL;
   const strata=(x+Math.imul(game.map.seed,31)%281+562)%562;
   return strata<102?'rock':strata>=300 && strata<418?'sand':'earth';
