@@ -410,6 +410,7 @@ node tests/new-world-art.cjs
 node tests/new-world-editor.cjs
 node tests/lobby.cjs
 node tests/arsenal.cjs
+node tests/loading.cjs
 node tests/title.cjs
 node tests/audio.cjs
 node tests/editor.cjs

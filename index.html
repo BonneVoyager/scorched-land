@@ -21,6 +21,7 @@
   <link rel="mask-icon" color="#ffcc21" href="assets/icons/pinned-tab.svg">
   <link rel="manifest" href="site.webmanifest">
   <link rel="stylesheet" href="src/client/style.css">
+  <link rel="stylesheet" href="src/client/loading.css">
   <link rel="stylesheet" href="src/client/garage.css">
   <link rel="stylesheet" href="src/client/setup.css">
   <link rel="stylesheet" href="src/client/editor.css">
@@ -28,6 +29,8 @@
   <link rel="stylesheet" href="src/client/range.css">
   <link rel="stylesheet" href="src/client/pause.css">
   <link rel="stylesheet" href="src/client/choices.css">
+  <script defer src="src/rendering/masthead.js"></script>
+  <script defer src="src/client/loading.js"></script>
   <script defer src="src/client/audio.js"></script>
   <script defer src="src/rendering/effects.js"></script>
   <script defer src="src/simulation/rules.js"></script>
@@ -71,7 +74,7 @@
   <script defer src="src/client/controls.js"></script>
 </head>
 <body>
-  <main aria-label="Scorched Land">
+  <main aria-label="Scorched Land" inert>
     <img hidden id="atlas" src="assets/art/sunset-duel.png" alt="">
     <img hidden id="worldSheet" src="assets/art/four-landscapes.png" alt="">
     <img hidden id="worldSkies" src="assets/art/world-skies.png" alt="">
@@ -255,5 +258,26 @@
       </div>
     </dialog>
   </main>
+  <section id="loading" aria-label="Scorched Land">
+    <canvas aria-hidden="true"></canvas>
+    <div class="load-panel">
+      <div class="load-logo" aria-hidden="true">Scorched Land</div>
+      <div class="load-track" role="progressbar" aria-label="Loading Scorched Land" aria-valuenow="0">
+        <div class="load-tank" aria-hidden="true">
+          <svg viewBox="0 0 32 22" fill="#190f24" shape-rendering="crispEdges">
+            <path d="M25 0h4v2h2v3h-2v2h-3v2h-3v4h6v1h2v5h-2v2h-2v1H4v-1H2v-2H0v-5h2v-1h5V9h2V7h5V6h5v1h2V5h2V3h2z"/>
+            <path fill="#ed791d" d="M21 7h2V5h3V2h2v1h1v2h-2v1h-2v2h-3v2h-1zM9 10h2V9h8v1h2v3H9zM2 15h27v2H2z"/>
+            <path fill="#ffd027" d="M21 7h2V5h3V3h2v1h-1v1h-2v2h-2v1h-2zM9 10h2V9h8v1h1v2H9zM2 15h27v1H2z"/>
+            <path fill="#fff5a8" d="M10 10h4v1h-4zM3 15h7v1H3zM15 8h3v1h-3zM25 4h1v1h-1z"/>
+            <path fill="#805464" d="M3 17h25v2h-2v1H5v-1H3z"/>
+            <path fill="#e1ae8d" d="M5 17h3v2H5zm6 0h3v2h-3zm6 0h3v2h-3zm6 0h3v2h-3z"/>
+          </svg>
+        </div>
+      </div>
+      <div class="load-caption"><span role="status">Loading worlds</span><span aria-hidden="true">0%</span></div>
+      <button type="button" hidden>Retry</button>
+      <noscript>Enable JavaScript to play Scorched Land.</noscript>
+    </div>
+  </section>
 </body>
 </html>

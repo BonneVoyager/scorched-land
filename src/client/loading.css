@@ -1,0 +1,62 @@
+/* Stay independent of the large battlefield textures during startup. */
+#loading {
+  position:fixed;inset:0;display:grid;place-items:center;
+  background:linear-gradient(#130f29,#41224e 68%,#bd555e 85%,#190f29);
+  color:#fff1bd;cursor:progress;
+}
+#loading>canvas {position:absolute;inset:0;image-rendering:pixelated;cursor:inherit}
+.load-panel {
+  position:absolute;top:45%;transform:translateY(-50%);
+  width:min(78vw,65vh,540px);width:min(78vw,65dvh,540px);
+  font-size:clamp(15px,min(4.5vw,3.55dvh),27px);
+}
+.load-logo {
+  position:relative;display:grid;place-items:center;overflow:hidden;
+  aspect-ratio:880/360;font-size:1.55em;color:#ffce26;text-shadow:0 .12em #ae3e24;
+}
+.load-logo canvas {cursor:inherit;image-rendering:pixelated}
+.load-track {
+  --progress:0%;--step:100%;
+  position:relative;margin-top:18%;background:#492e51;
+  border:.17em solid #20122c;outline:.1em solid #ffdc96;
+  box-shadow:0 .26em 0 .11em #170f24;
+}
+.load-track::before,.load-track::after {
+  content:"";display:block;width:var(--progress);height:clamp(10px,2.4dvh,18px);
+  background:#ffcb27;box-shadow:inset 0 .16em #fff083,inset 0 -.19em #ee741c;
+}
+.load-track::after {
+  position:absolute;inset:0;width:100%;
+  background:repeating-linear-gradient(90deg,transparent 0 calc(var(--step) - 2px),#20122c calc(var(--step) - 2px) var(--step));
+  box-shadow:none;
+}
+.load-tank {position:absolute;bottom:calc(100% + .26em);width:14%;left:calc(var(--progress) * .86)}
+.load-tank svg {display:block;width:100%}
+.load-tank::before,.load-tank::after {
+  content:"";position:absolute;bottom:18%;left:-8%;width:8%;aspect-ratio:1;
+  background:#f18a49;animation:exhaust 1s steps(7) infinite;
+}
+.load-tank::after {animation-delay:-.5s;background:#ffc642}
+@keyframes exhaust {
+  from {opacity:1;transform:translate(0,0)}
+  to {opacity:0;transform:translate(-480%,-310%) scale(1.6)}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .load-track::before {transition:width .18s ease-out}
+  .load-tank {transition:left .18s ease-out}
+}
+@media (prefers-reduced-motion:reduce) {
+  .load-tank::before,.load-tank::after {display:none}
+}
+.load-caption {display:flex;justify-content:space-between;margin-top:.85em;text-shadow:0 .13em #170f24}
+.load-caption span+span {color:#ffd23e}
+#loading[data-error] {cursor:default}
+#loading[data-error] :is(.load-track,.load-caption span+span) {display:none}
+#loading[data-error] .load-caption {justify-content:center;text-align:center;margin-top:1.6em}
+#loading button {
+  display:block;margin:1em auto 0;padding:.48em 1.65em;
+  color:#29152a;background:#ffcf24;border:.12em solid #fff193;
+  box-shadow:inset 0 -.2em #df7c1d,0 .2em #170f24;
+}
+#loading button:hover {background:#ffe486}
+#loading button:focus-visible {outline-offset:.15em}

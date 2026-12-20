@@ -290,12 +290,12 @@ function aimAt(e) {
 }
 
 window.addEventListener('pointerdown',()=>{
-  sfx.unlock();
+  if(!main.inert) sfx.unlock();
 },{capture:true});
 initNavigation();
 
 window.addEventListener('keydown',e=>{
-  if(e.altKey || e.ctrlKey || e.metaKey || !game.tanks) return;
+  if(main.inert || e.altKey || e.ctrlKey || e.metaKey || !game.tanks) return;
   sfx.unlock();
   const key=e.key.toLowerCase();
   if(titleOpen) {
@@ -400,7 +400,6 @@ function start() {
   lastTurn=game.turn;
   refresh();
   if(!params.has('seed') && !params.has('world') && !settings.mapSize) titleMenu();
+  else render();
   requestAnimationFrame(frame);
 }
-if(Array.from(document.images).every(image=>image.complete)) start();
-else window.addEventListener('load',start,{once:true});
