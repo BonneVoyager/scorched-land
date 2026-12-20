@@ -179,6 +179,11 @@ function drawTactics(g) {
     g.fillStyle=game.tanks[m.owner].color;g.fillRect(x-15,y-10,30,6);
     g.fillStyle=m.turn===game.turn?'#efecbc':Math.floor(time*4)%2?'#ff433e':'#ffb239';
     g.fillRect(x-5,y-21,10,8);
+    if(isIcy(x)) {
+      g.fillStyle='#73ddffde';g.fillRect(x-21,y-20,42,20);g.fillRect(x-15,y-27,30,7);
+      g.fillStyle='#edffff';g.fillRect(x-15,y-28,30,4);g.fillRect(x-21,y-21,6,6);
+      g.fillRect(x-7,y-14,14,3);g.fillRect(x-2,y-19,4,14);
+    }
   }
   for(const t of game.tanks) if(time-t.pullAt<.48) {
     const n=Math.ceil(Math.abs(t.pullFrom-t.x)/7);
@@ -257,6 +262,7 @@ function rosterHUD(g) {
   });
 }
 function tankTag(t) {
+  if(game.practice && t.seat) return firingRange.target(t);
   const x=Math.round(t.x),y=Math.round(t.y);
   const c=t.color;
   const active=t===current() && game.phase==='aim';

@@ -85,11 +85,15 @@ function safeBlink(t,target,angle,power) {
 }
 
 function botWeapon(t,target,style,error,random) {
+  const protectedHull=target.reflect || target.deflect;
+  const lethal=Math.floor(weapons[0].damage*(target.gear===1?.8:1));
+  const finish=!protectedHull && error<18 && target.health+target.shield<=lethal;
+  // Experienced pilots take a clear finishing shot before trying a setup.
+  if(game.rules.difficulty==='veteran' && finish) return 0;
   if(style==='gambler') {
     const options=weapons.map((_,i)=>i).filter(i=>t.ammo[i] && !(i===17 && (t.boss || distantDuel(t,target))));
     return options[Math.floor(random()*options.length)];
   }
-  const protectedHull=target.reflect || target.deflect;
   if(protectedHull && t.ammo[3]) return 3;
   if(target.boss) {
     if(target.health<=weapons[0].damage && error<18) return 0;
@@ -116,8 +120,7 @@ function botWeapon(t,target,style,error,random) {
   if(style==='sniper') return (target.shield || protectedHull) && t.ammo[14]?14:0;
   if(style==='hunter') return [3,9,8,1].find(i=>t.ammo[i] && !(braced && i===9))??0;
   // Save limited ammunition when an accurate free hit should finish a tank.
-  const lethal=Math.floor(weapons[0].damage*(target.gear===1?.8:1));
-  if(!protectedHull && error<18 && target.health+target.shield<=lethal) return 0;
+  if(finish) return 0;
   // Aim control weapons at ground the opponent can actually be forced onto.
   const toward=Math.sign(t.x-target.x);
   const trap=x=>poolAt(x)==='lava' || (game.rules.fallDamage && !target.chute && support(x)-target.y>75);
@@ -131,6 +134,11 @@ function botWeapon(t,target,style,error,random) {
   return options[Math.floor(random()*options.length)];
 }
 
+function cpuAimTicks() {
+  const seconds=game.rules.turnSeconds;
+  return Math.round((seconds?Math.min(.6,seconds*.15):.6)*TICK_RATE);
+}
+
 function planTurn(canAdvance=false) {
   const random=turnRandom(721), style=botStyle(game.active);
   const t=current(), target=botTarget(style);
@@ -142,22 +150,31 @@ function planTurn(canAdvance=false) {
   // unchanged wind. Hidden volley orders and rerolled winds give no hint.
   const observed=game.turn===1 && target.lastPower && game.rules.wind!=='shot' && game.rules.objective!=='volley';
   const spread={sniper:26,engineer:85,hunter:68,gambler:300,mixed:observed?110:game.turn<3?325:185};
-  const aimX=target.x+(random()-.5)*Math.min(spread[style],distance*.65);
+  // Difficulty changes the pilot's range estimate and search effort. Keep
+  // the same random draws, equipment, charge curve and weather for everyone.
+  const rookie=game.rules.difficulty==='rookie', veteran=game.rules.difficulty==='veteran';
+  const scatter=rookie?280+spread[style]*.75:veteran?spread[style]*.45:spread[style];
+  const aimX=target.x+(random()-.5)*Math.min(scatter,distance*(rookie?.85:.65));
   const plumes=game.hazards.vents.some(v=>v.active);
   const {drag,walls,ceiling}=game.rules;
   const feature=game.hazards.feature;
   const stepped=plumes || game.environment?.flow || drag>0 || walls!=='open' || ceiling!=='open' ||
-    feature?.kind==='forge' || feature?.kind==='pinball';
-  const budget={steps:32000};
+    feature?.kind==='forge' || feature?.kind==='pinball' || game.wrecks.length>0;
+  const budget={steps:rookie?16000:veteran?48000:32000};
   let angle=plumes?20+Math.floor(random()*23):40+Math.floor(random()*17);
   if(style==='hunter') angle=24;
   if(style==='gambler') angle=50+Math.floor(random()*28);
-  let power=76, best=Infinity;
-  const minPower=distance<500?8:distance<850?20:36;
+  // A veteran considers the remaining charge time *after* driving and
+  // aiming. The others may have to release short when the timer runs out.
+  const maxPower=veteran && game.rules.turnSeconds ? chargePower(Math.max(0,remainingTicks()-cpuAimTicks())) : 100;
+  let power=Math.min(76,maxPower), best=Infinity;
+  const minPower=Math.min(maxPower,distance<500?8:distance<850?20:36);
   const elevations=[angle,38,33,49,56,60,64,68,24,15,76];
   if(distant) elevations.splice(1,0,43,30);
   // A low arc can thread the hammer opening. A tall arc can clear the press.
   if(feature?.kind==='forge') elevations.unshift(15,10,19,66,73);
+  if(rookie) elevations.length=5;
+  if(veteran) elevations.push(45,28,12,71,81);
   for(const elevation of elevations) {
     const tryPower=n=>{
       // Very short charges can skip individual percentages at 120 Hz.
@@ -170,13 +187,13 @@ function planTurn(canAdvance=false) {
     // At long range the most useful shots are near full charge. Stepping
     // upwards from 36 in threes would also miss 100 on the coarse pass.
     if(distant && stepped) {
-      for(let n=100;n>=minPower && budget.steps;n-=3) tryPower(n);
-    } else for(let n=minPower;n<=100 && budget.steps;n+=stepped?3:1) tryPower(n);
+      for(let n=maxPower;n>=minPower && budget.steps;n-=3) tryPower(n);
+    } else for(let n=minPower;n<=maxPower && budget.steps;n+=stepped?3:1) tryPower(n);
     if(stepped && angle===elevation) {
       const center=power;
-      for(let n=Math.max(minPower,center-2);n<=Math.min(100,center+2) && budget.steps;n++) tryPower(n);
+      for(let n=Math.max(minPower,center-2);n<=Math.min(maxPower,center+2) && budget.steps;n++) tryPower(n);
     }
-    if(best<18 || !budget.steps) break;
+    if(best<(veteran?9:18) || !budget.steps) break;
   }
   // Subtract the pilot's deliberate aim offset before spending fuel.
   // The second plan after driving cannot request another move.
@@ -210,6 +227,36 @@ function cpuShop(seat=1) {
   }
 }
 
+function minedRoad(t,x) {
+  return !hasClass(t,1) && game.hazards.mines.some(m=>!isIcy(m.x) && canHit(t,m.owner) &&
+    Math.hypot(m.x-x,m.y-support(x))<84);
+}
+
+// Check the short route to pickup range in terrain cells. Don't roll
+// through a hazard or spend a whole turn chasing an unreachable crate.
+function supplyTravel(t,crate) {
+  const dir=Math.sign(crate.x-t.x), distance=Math.abs(crate.x-t.x);
+  const speed=chassis[t.chassis].speed, limit=game.rules.turnSeconds?1:1.5;
+  if(distance>speed*limit+SUPPLY_REACH) return Infinity;
+  const landing=support(crate.x);
+  if(distance<=SUPPLY_REACH && Math.abs(t.y-landing)<SUPPLY_HEIGHT) return 0;
+  let travel=STEP, fuel=t.fuel, y=t.y;
+  for(let d=CELL;d<distance+CELL;d+=CELL) {
+    const x=t.x+d*dir, floor=support(x), rise=y-floor;
+    if(!freeTrack(t,x) || (rise>26 && !t.boosted && t.gear!==2) ||
+       (game.rules.fallDamage && landingDamage(-rise)>0) ||
+       minedRoad(t,x) || touchesPool('lava',x,floor) || hammerThreat(x,floor)) return Infinity;
+    const drag=hasClass(t,1)?1:hazardDrag(x,floor);
+    fuel-=(CELL+(t.gear===2?0:Math.max(0,rise)*.64))*terrainGrip(t,x)*drag;
+    travel+=CELL*(stickyGround(x)?2:1)/speed;
+    if(fuel<0 || travel>limit) return Infinity;
+    // Leave a cell of tolerance for the last fractional movement tick.
+    if(distance-d<=SUPPLY_REACH-CELL && Math.abs(floor-landing)<SUPPLY_HEIGHT-CELL) return travel;
+    y=floor;
+  }
+  return Infinity;
+}
+
 function prepareCPU() {
   const t=current(), rand=turnRandom(351), style=botStyle(game.active);
   if(!t.used && (t.health<t.maxHealth-15 || t.ability!==0)) useAbility();
@@ -229,6 +276,20 @@ function prepareCPU() {
     game.plan={travel:.9,dir,style,target:target.seat};
     return;
   }
+  if(timeToDrive && t.fuel && !lava && game.rules.objective!=='hill' && game.supplies.length) {
+    let best=Infinity, dir;
+    for(const crate of game.supplies) {
+      if(!supplyUseful(crate,t)) continue;
+      if(warning?.remaining===1 && warning.kind!=='current' && Math.abs(crate.x-warning.x)<80+SUPPLY_REACH) continue;
+      const travel=supplyTravel(t,crate);
+      if(travel<best) { best=travel; dir=Math.sign(crate.x-t.x); }
+    }
+    if(best===0) return planTurn();
+    if(best<Infinity) {
+      game.plan={travel:best,dir,style,target:target.seat};
+      return;
+    }
+  }
   const approach=style==='hunter' && Math.abs(target.x-t.x)>300;
   if(distantDuel(t,target) && !lava && !approach) return planTurn(timeToDrive && t.fuel>10);
   const reposition=style!=='sniper' && (game.turn>1 || game.wind>9);
@@ -245,9 +306,7 @@ function stepCPU(dt,expired) {
   if(a.travel) {
     // Avoid parking in lava if a clear firing position is available.
     const ahead=t.x+a.dir*20;
-    const mined=!hasClass(t,1) && game.hazards.mines.some(m=>canHit(t,m.owner) &&
-      Math.hypot(m.x-ahead,m.y-support(ahead))<84);
-    if(mined || (!touchesPool('lava',t.x,t.y) && touchesPool('lava',ahead,support(ahead)))) {
+    if(minedRoad(t,ahead) || (!touchesPool('lava',t.x,t.y) && touchesPool('lava',ahead,support(ahead)))) {
       planTurn();
       return;
     }
@@ -255,8 +314,7 @@ function stepCPU(dt,expired) {
     if(a.travel<=0 || !driveTank(a.dir,dt)) planTurn();
     return;
   }
-  const aimTime=game.rules.turnSeconds?Math.min(.6,game.rules.turnSeconds*.15):.6;
-  const elapsed=game.clock-a.start, aimTicks=Math.round(aimTime*TICK_RATE);
+  const elapsed=game.clock-a.start, aimTicks=cpuAimTicks();
   t.angle=Math.round(a.startAngle+(a.angle-a.startAngle)*Math.min(1,elapsed/aimTicks));
   if(elapsed<aimTicks) return;
   t.power=chargePower(elapsed-aimTicks);

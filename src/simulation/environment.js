@@ -103,10 +103,11 @@ function environmentTurn() {
 
 // A fire consumes its patch in two volleys, giving the other side time
 // to cool it. Fire damage is assessed by turn, never by wall-clock time.
-function igniteTree(tree) {
+function igniteTree(tree,owner=-1) {
   if(tree.spent || tree.lit!==null || poolAt(tree.x)==='water' || isIcy(tree.x)) return;
   const e=game.environment;
   tree.lit=game.time;
+  tree.owner=owner;
   tree.cycle=e.cycle;
   tree.spread=false;
   if(game.phase==='settle') game.delay=Math.max(game.delay,.24);
@@ -116,14 +117,16 @@ function igniteTree(tree) {
   }
 }
 
-function primeTower(tower) {
+function primeTower(tower,owner=-1) {
   if(tower.fallen!==null || tower.fuse!==null) return;
   tower.fuse=game.time;
+  tower.owner=owner;
   if(game.phase==='settle') game.delay=Math.max(game.delay,.22);
 }
 
 function dropTower(tower) {
-  const {a,b,x,feet,top}=tower;
+  const {a,b,x,feet,top,owner=-1}=tower;
+  const floors=game.tanks.map(t=>support(t.x));
   tower.fallen=game.time;
   for(let i=a;i<=b;i++) {
     const next=Math.max(feet[i-a],game.land[i]);
@@ -135,18 +138,19 @@ function dropTower(tower) {
   // Blast at the foundation. The deck falls before tanks take landing
   // damage, and a gas pocket or neighbouring scaffold can chain from here.
   emit('sound','collapse');
-  explode(x,top+58,82,12,null,'collapse',-1);
+  creditDrops(floors,owner);
+  explode(x,top+58,82,12,null,'collapse',owner);
   if(game.phase==='settle') game.delay=Math.max(game.delay,.94);
 }
 
-function heatSource(x,y,r) {
+function heatSource(x,y,r,owner=-1) {
   const e=game.environment;
   if(!e) return;
   for(const tree of e.trees) {
-    if(Math.hypot(tree.x-x,ground(tree.x)-20-y)<r+35) igniteTree(tree);
+    if(Math.hypot(tree.x-x,ground(tree.x)-20-y)<r+35) igniteTree(tree,owner);
   }
   for(const tower of e.towers) {
-    if(Math.hypot(tower.x-x,tower.top+32-y)<r+40) primeTower(tower);
+    if(Math.hypot(tower.x-x,tower.top+32-y)<r+40) primeTower(tower,owner);
   }
 }
 
@@ -156,7 +160,7 @@ function environmentalPayload(p,pulse) {
   if(p.weapon===10 || p.weapon===12) {
     for(const tree of e.trees) if(tree.lit!==null && Math.abs(tree.x-p.x)<=pulse.r) tree.spent=true;
   }
-  if(p.weapon===11) heatSource(p.x,p.y,pulse.r);
+  if(p.weapon===11) heatSource(p.x,p.y,pulse.r,p.owner);
   if(p.weapon===13 && (e.towers.length || e.trees.length)) {
     discharge(p.x,p.y,pulse.pool,p.owner,pulse.r);
   }
@@ -175,7 +179,7 @@ function discharge(x,y,pool,owner=-1,arcRadius=0) {
       const live=wet(t.a*CELL-CELL)||wet(t.b*CELL+CELL);
       if(!live && Math.hypot(t.x-node.x,t.top-node.y)>node.r+50) continue;
       struck.add(t);
-      primeTower(t);
+      primeTower(t,owner);
       nodes.push({x:t.x,y:t.top,r:154});
       links.push([node.x,node.y,t.x,t.top]);
       for(const i of [t.a-1,t.b+1]) {
@@ -197,10 +201,10 @@ function discharge(x,y,pool,owner=-1,arcRadius=0) {
     dealDamage(t,arcRadius?18:22,arcRadius?'arc':'lightning',owner);
   }
   for(const tree of e.trees) {
-    if(nodes.some(n=>Math.hypot(tree.x-n.x,ground(tree.x)-24-n.y)<n.r)) igniteTree(tree);
+    if(nodes.some(n=>Math.hypot(tree.x-n.x,ground(tree.x)-24-n.y)<n.r)) igniteTree(tree,owner);
   }
   for(const mine of h.mines.slice()) {
-    if(!mine.spent && (wet(mine.x) || nodes.some(n=>Math.hypot(mine.x-n.x,mine.y-n.y)<n.r))) detonateMine(mine);
+    if(!mine.spent && !isIcy(mine.x) && (wet(mine.x) || nodes.some(n=>Math.hypot(mine.x-n.x,mine.y-n.y)<n.r))) detonateMine(mine);
   }
   e.arcs={at:game.time,links,pools};
 }
@@ -232,7 +236,8 @@ function resolveEnvironment() {
   if(strikes) triggerForecast(e.forecast);
   const fire=e.trees.filter(tree=>tree.lit!==null && !tree.spent);
   for(const t of game.tanks) {
-    if(t.health && fire.some(tree=>Math.hypot(t.x-tree.x,t.y-ground(tree.x))<68)) dealDamage(t,8,'fire',-1);
+    const source=fire.find(tree=>Math.hypot(t.x-tree.x,t.y-ground(tree.x))<68);
+    if(source) dealDamage(t,8,'fire',source.owner??-1);
   }
   for(const tree of fire) if(tree.cycle<e.cycle) tree.spent=true;
   if(!strikes && !fire.length) return false;
@@ -266,10 +271,10 @@ function tickEnvironment() {
     for(const other of e.trees) {
       const dx=other.x-tree.x;
       const reach=96+clamp(Math.sign(dx)*game.wind*2,-24,36);
-      if(Math.hypot(dx,ground(tree.x)-ground(other.x))<=reach) igniteTree(other);
+      if(Math.hypot(dx,ground(tree.x)-ground(other.x))<=reach) igniteTree(other,tree.owner);
     }
     for(const tower of e.towers) {
-      if(Math.hypot(tower.x-tree.x,tower.top+52-ground(tree.x))<96) primeTower(tower);
+      if(Math.hypot(tower.x-tree.x,tower.top+52-ground(tree.x))<96) primeTower(tower,tree.owner);
     }
     for(const mine of game.hazards.mines.slice()) {
       if(mine.spent || Math.hypot(mine.x-tree.x,mine.y-ground(tree.x))>=58) continue;

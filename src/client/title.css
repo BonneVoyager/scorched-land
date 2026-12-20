@@ -23,10 +23,6 @@
   content:'';background:#382033;width:.62em;height:.7em;
   clip-path:polygon(0 0,27% 0,27% 17%,55% 17%,55% 34%,82% 34%,82% 43%,100% 43%,100% 57%,82% 57%,82% 66%,55% 66%,55% 83%,27% 83%,27% 100%,0 100%)
 }
-#title #titleOptions {
-  position:absolute;right:2.45cqw;bottom:2.1cqw;font-size:1.42cqw;min-height:3.1cqw;
-  padding:.45em .8em;border-color:#927b8b;
-}
 #titleOptions::before {content:'';width:.92em;height:.7em;background:linear-gradient(to bottom,#ffce38 20%,transparent 20% 39%,#ffce38 39% 61%,transparent 61% 80%,#ffce38 80%)}
 #title button:is(:hover,:focus-visible),.book button:is(:hover,:focus-visible),#modeList button[aria-pressed=true] {
   border-color:#ffdb58;background-color:#50344e;color:#ffe27a;
@@ -64,28 +60,11 @@
 #preferences button[data-setting] b {color:#b6a1ae}
 #preferences button[aria-pressed=true] b {color:#85f3bd}
 #preferences .sun {width:100%;margin-top:.95em}
-#menu #matchOpts #home {border-color:#ad8076}
-#menu {font-size:clamp(11px,min(1.63cqw,3dvh),30px);width:min(94vw,30em)}
-#menu #guide {margin-block:.45em;padding-block:.45em}
-#menu #matchOpts {grid-template-columns:repeat(3,1fr)}
-#matchOpts #home {grid-column:span 2}
-#matchOpts:has(#classic[hidden]) #home {grid-column:1/-1}
-#matchOpts:has(#garageOpen[hidden]) #home {grid-column:auto}
-@media (max-height:430px) and (orientation:landscape) {
-  #menu {width:min(94vw,43em);padding:.6em 1em}
-  #menu h1 {font-size:1.55em;margin-bottom:.14em}
-  #menu #score,#menu #mapName {margin-bottom:.3em}
-  #menu #guide {display:grid;grid-template-columns:repeat(3,1fr);margin-block:.28em;padding-block:.33em}
-  #guide p {grid-column:1/-1;margin-bottom:.1em}
-  #guide div {gap:.22em;grid-template-columns:1fr 1.5fr 1fr 1.5fr}
-  #menu #matchOpts button {padding-block:.32em;font-size:.95em}
-}
 @media (orientation:portrait) {
   .at-title {margin-top:max(-41dvh,-61cqw)}
   #title nav {width:88cqw;top:85%;gap:2.5cqw}
   #title button,#title.has-save #quick,#title.has-save #titleResume {font-size:3.9cqw;min-height:10.4cqw}
   #title #quick {font-size:4.7cqw}
-  #title #titleOptions {font-size:3.6cqw;top:calc(85% + 42cqw);bottom:auto;left:50%;right:auto;transform:translateX(-50%)}
   .book {font-size:clamp(12px,3.7vw,21px)}
   #bookGrid {grid-template-columns:1fr}
   #modeList {grid-template-columns:1fr 1fr}
@@ -97,7 +76,6 @@
 @media (max-aspect-ratio:1/1) and (min-aspect-ratio:3/4) {
   .at-title {margin-top:-38cqw}
   #title nav {top:69%}
-  #title #titleOptions {top:calc(69% + 42cqw)}
 }
 @media (prefers-reduced-motion:reduce) {
   #title nav button:is(:hover,:focus-visible) {transform:none}

@@ -2,7 +2,7 @@
 
 ## Playable now
 
-The [main menu](concepts/main-menu.png) opens on an animated battlefield. Choose Casual, the daily duel, a [game mode](README.md#game-modes), Sandbox or the [map editor](README.md#map-editor). Local players and bots can share a match with two to eight seats. Presets include the rules, seed, bot assignments and any custom map.
+The [main menu](concepts/main-menu.png) opens on an animated battlefield. Choose Casual, the daily duel, a [game mode](README.md#game-modes), Sandbox, the firing range or the [map editor](README.md#map-editor). Local players and bots can share a match with two to eight seats. Presets include the rules, seed, bot assignments and any custom map.
 
 King of the Hill rewards control of the central ridge. Survival and the Kiln boss battle let a crew fight a common enemy. Simultaneous volleys use sequential planning and a shared launch tick. Each chassis has a tactical power. Optional forecasts, electrical conduction, collapsing towers and spreading fires change the cost of holding ground. The camera, music and world ambience have independent switches.
 
@@ -11,6 +11,15 @@ The [first balance pass](BALANCE.md) covers CPU targeting, shopping and weapon p
 The Node room host validates live commands, timestamps input, enforces turn deadlines and coordinates purchases across all seats. Local and hosted simulations use the same fixed time step, bot decisions and team rotation. Browser tests replay a full Crossfire rotation against a room created from the exported preset. The playable client is still offline.
 
 [All ten worlds](concepts/landscapes.md) are playable at [four widths](README.md#map-size) in Sandbox and the map editor. Presets, replays and rooms retain the width. The minimap and camera are local to each player. The browser and room host both simulate the jungle reservoirs, lunar gravity, underwater plumes and collapsing rooftops. [Five more worlds](concepts/worlds-06-10/README.md) add folding terrain, sticky honey, a timed hammer, ricochet bumpers and breakable ice shelves. Sandbox gives each setting a short illustrated guide.
+
+### Local play additions
+
+- The [firing range](README.md#firing-range) has three stationary targets, unlimited ammunition and adjustable wind and gravity. Practice preserves a paused match.
+- [Wreck cover](README.md#terrain-and-hazards) stops one low shot. Tanks can crush the wrecks to open a firing lane.
+- [Supply drops](README.md#supply-drops) put fuel, repairs and ammunition up for grabs. Harpoon retrieves a crate, Shockwave pushes it and a blast can deny it to both sides.
+- [Weapon combinations](README.md#weapons) let Frost suppress mines, Shockwave break frozen pools and Arc detonate mines through connected water.
+- [CPU skill](README.md#teams-and-bots) offers Rookie, Standard and Veteran with any pilot style. Bots can weigh a supply run against fuel, hazards and time left.
+- [Match statistics](README.md#match-statistics) track direct hits, damage, eliminations and tactical contributions across rounds.
 
 ## Next multiplayer milestone
 
@@ -23,13 +32,16 @@ The first online mode keeps alternating turns. For concurrent planning in online
 
 ## Next playtest
 
+- Compare Rookie, Standard and Veteran on the same seeds and pilot styles. Check whether a tight turn clock changes the angles each pilot attempts.
+- Compare supply drops off, standard and frequent. Check whether reaching the first crate decides the match on Compact maps or becomes too costly on Massive maps.
+- Try a low shot and a high arc past the same wreck. Check whether both players can tell when the cover breaks.
+- Repeat a shot in the firing range with and without automatic restoration. Check how a multi-shell hit counts in practice and in **Stats** after a live match.
 - Compare duel length and the first hit on Compact and Massive. Test whether a tank can close the gap in a headwind with the available fuel and Blink charges.
 - Compare scoring and elimination in Hill duels. Check whether a Scout can contest a braced Siege on the steepest seeds.
 - Test Kiln telegraphs and EMP timing with human crews. Measure how long a player waits for a turn in larger Survival squads.
 - Check storm, current and eruption warnings on hand-drawn maps. Compare visibility during high flights and multi-shell volleys with the camera on and off.
-
 - Track whether each of the 18 weapons changes a decision. Score damage prevented by cover, fall damage caused by displacement, fuel saved by paving and routes denied by mines alongside direct hits.
-- Play Deluge into Arc against opponents with Frost. Check whether a defender can recognize the threat, freeze the pool or get clear before the next shot. Try removing ice with Magma and measure whether the landing is predictable.
+- Play Deluge into Arc against opponents with Frost. Check whether a defender can recognize the threat, freeze the pool or get clear before the next shot. Try breaking the ice with Shockwave, then triggering a submerged mine with Arc.
 - Test Salvo against single-use reflectors, EMP against groups with mixed defenses and Harpoon against tanks near cliffs. Check whether players understand which defenses remain available.
 - Compare Crossfire with friendly fire on and off. Check how often teammates can act on a setup shot and how long a player waits for another turn after losing a tank.
 - Check how often players use the water, vents and bell deliberately. Compare the first two turns on both sides of each world and test whether the warning gives players time to escape a collapse.

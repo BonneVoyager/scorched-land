@@ -5,12 +5,12 @@ const featureLabels={
 };
 
 function worldTip(r) {
-  if(featureLabels[r.world] && !r.worldEffects) return featureLabels[r.world]+' disabled. Turn the feature on in Terrain.';
+  if(featureLabels[r.world] && !r.worldEffects) return featureLabels[r.world]+' disabled. Turn it on in Battlefield under Terrain & hazards.';
   switch(r.world) {
     case 'jungle': return r.battlefield?'The map editor controls pond placement.':
-      r.water?'Break a spillway to flood the shelves below.':'Enable Water in Terrain to fill the reservoirs.';
+      r.water?'Break a spillway to flood the shelves below.':'Enable Water in Terrain & hazards to fill the reservoirs.';
     case 'moon': return r.gravity<100?'Aim lower. Lunar gravity keeps shells in flight longer.':'Bank a Bounce shell off the crater wall.';
-    case 'ocean': return r.plumes?'Bubbles lift passing shells. Hit a vent to stop the flow.':'Enable Thermal plumes in Terrain to lift shots.';
+    case 'ocean': return r.plumes?'Bubbles lift passing shells. Hit a vent to stop the flow.':'Enable Thermal plumes in Terrain & hazards to lift shots.';
     case 'bell': return r.resonance?'Ring the bell once to crack the ledges and twice to drop them.':'Bell resonance is off. The ledges stay intact.';
     case 'paper': return 'Shoot the red crease. The peak folds downwind and changes your line of fire.';
     case 'hive': return 'Crack a honey cell. Sticky ground halves driving speed and stops Rollers.';
@@ -38,6 +38,15 @@ function settingTip(key,r,bots) {
     case 'holdTurns': return 'Earn '+n+' hill point'+(n===1?'':'s')+' to win. Enemies inside the flags stop you scoring.';
     case 'waves': return 'Face '+n+' enemies in sequence. Craters and damage carry over between waves.';
     case 'classPowers': return 'Medium repairs while driving, Scout clears mines and stationary Siege resists pushes.';
+    case 'wrecks': return n?'Burning hulls stop one low shell. Drive through to crush them or fire over them.':
+      'Destroyed tanks leave no cover. Shells pass through the debris.';
+    case 'supplies': return n==='off'?'No supply crates. Rely on starting gear and the shop.':
+      'A crate drops at the start and every '+(n==='frequent'?2:3)+' '+unit+'s. Drive over it or reel it in with Harpoon.';
+    case 'difficulty': return !bots?'Assign a CPU tank to choose its skill.':{
+      rookie:'Checks fewer angles and makes wider misses. A forgiving opponent for practice.',
+      standard:'Uses normal aim and movement. CPU style sets its tactics.',
+      veteran:'Checks more arcs, watches the clock and saves ammo on finishing shots.'
+    }[n];
     case 'weather': return {
       off:'No weather events. Your wind and field reaction settings still apply.',
       dynamic:'Storms, high currents and eruptions take turns. Watch the forecast before moving.',
@@ -62,7 +71,8 @@ function settingTip(key,r,bots) {
     }[n];
     case 'bots': return coop?'The enemy is always CPU. Tap a crewmate to change who controls that tank.':
       'Mica is yours. Tap another tank to switch it between a local player and CPU.';
-    case 'opponent': return 'CPU automates the other tanks. Local lets players share this device. Mix seats in Players.';
+    case 'opponent': return coop?'The enemy is always CPU. Add tanks to share your crew with local players.':
+      'Choose CPU or Local for all opponents. Tap individual tanks below for a mixed roster.';
     case 'wins': return 'First to win '+n+' round'+(n===1?'':'s')+' takes the match. Draws do not count.';
     case 'starter': return n==='alternate'?'The first move rotates to the next seat each round.':
       (n==='first'?'Mica':r.objective==='boss'?'The Kiln':r.objective==='survival'?'Raid':'Rust')+' opens every round. Choose Alternate to rotate the advantage.';
@@ -137,32 +147,18 @@ function settingTip(key,r,bots) {
   throw Error('Missing setup hint for '+key);
 }
 
-// A single, persistent illustration avoids covering sliders or stealing focus.
-// The Arsenal uses the tiles and controls themselves as its help targets.
-function setupGuide(dialog,labels,recipes,drawWorld,state) {
+// The space for the illustration stays fixed. Only inspecting a control
+// shows its hint, so switching sections doesn't appear to pick an option.
+function setupGuide(dialog,labels,recipes,{drawWorld,showPreview},state) {
   const panel=dialog.querySelector('.s-hint'), title=panel.querySelector('strong');
   const copy=panel.querySelector('span'), canvas=panel.querySelector('canvas'), g=canvas.getContext('2d');
   const fields=dialog.querySelector('.s-fields');
   const names={...labels,code:'Rules & seed',save:'Save preset',load:'Load preset',
     he:'HE only',all:'All weapons'};
-  const first={modes:'objective',weather:'weather',players:'seats',match:'turnSeconds',land:'mapSize',
-    flight:'wind',physics:'walls',tanks:'hull',arsenal:'arm-0',economy:'shop',presets:'code'};
-  const helpButton=(key,name)=>{
-    const b=document.createElement('button');
-    b.type='button';
-    b.dataset.help=key;
-    b.setAttribute('aria-label','Explain '+name);
-    b.innerHTML='<span aria-hidden="true">?</span>';
-    return b;
-  };
-  const opponent=dialog.querySelector('.s-opponent');
-  opponent.prepend(helpButton('opponent',labels.opponent));
-  bind(opponent,'opponent');
   let key='', current, start, previous, active;
   function clear() {
     key='';
     delete panel.dataset.key;
-    opponent.querySelector('select').removeAttribute('aria-description');
     active?.removeAttribute('data-active');
     active=null;
     canvas.hidden=true;
@@ -171,36 +167,33 @@ function setupGuide(dialog,labels,recipes,drawWorld,state) {
   function bind(node,topic) {
     if(node) node.dataset.topic=topic;
   }
-  function withHelp(control,kind,topic,name) {
-    const box=document.createElement('div');
-    box.className=kind;
-    bind(box,topic);
-    control.replaceWith(box);
-    box.append(control,helpButton(topic,name));
-  }
-  function mount(page) {
+  function mount() {
     const {rules:r}=state();
     for(const row of fields.querySelectorAll('.s-row')) {
       const field=row.querySelector('[name]');
       const topic=field.name;
-      const name=topic==='worldEffects'?featureLabels[r.world]:labels[topic];
+      const name=topic==='worldEffects' && featureLabels[r.world] || labels[topic];
       const box=document.createElement('div');
       box.className='s-option';
       bind(box,topic);
       row.replaceWith(box);
-      if(page!=='arsenal') box.append(helpButton(topic,name));
       box.append(row);
+      const reset=document.createElement('button');
+      reset.dataset.undo=topic;
+      reset.title='Reset '+name;
+      reset.setAttribute('aria-label',reset.title);
+      reset.innerHTML='<svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M1 1h2v3h2V2h7v2h2v2h1v5h-2v2h-2v2H5v-2H3v-2h3v1h4v-1h2V6h-2V5H6v1H5v1h3v2H1Z"/></svg>';
+      box.append(reset);
     }
     for(const tile of fields.querySelectorAll('.s-weapons label')) {
       bind(tile,'arm-'+tile.querySelector('[data-arm]').dataset.arm);
     }
     bind(fields.querySelector('.s-seats'),'bots');
-    for(const b of fields.querySelectorAll('[data-recipe]')) withHelp(b,'s-recipe','recipe-'+b.dataset.recipe,b.textContent);
+    for(const b of fields.querySelectorAll('[data-recipe]')) bind(b,'recipe-'+b.dataset.recipe);
     for(const b of fields.querySelectorAll('[data-save],[data-load]')) bind(b,b.dataset.save?'save':'load');
     for(const b of dialog.querySelectorAll('[data-mask]')) bind(b,b.dataset.mask==='1'?'he':'all');
     for(const b of fields.querySelectorAll('[data-import],[data-copy],[name=code]')) bind(b,'code');
     for(const b of fields.querySelectorAll('[data-world]')) bind(b,'world-'+b.dataset.world);
-    show(first[page],true);
   }
   function describeControls() {
     const {rules:r,bots,previewRules}=state();
@@ -209,9 +202,10 @@ function setupGuide(dialog,labels,recipes,drawWorld,state) {
       const summary=item.dataset.world?worldTip(previewRules(item.dataset.world)):settingTip(id,r,bots);
       for(const field of item.querySelectorAll('input,select,button')) field.setAttribute('aria-description',summary);
       if(item.matches('input,select,button')) item.setAttribute('aria-description',summary);
-      // HE is always on. HE-only mode also disables the ammo selector.
-      if(dialog.dataset.section==='arsenal' && item.closest('.s-fields')) {
-        if(item.querySelector(':disabled')) {
+      // Disabled inputs aren't in the tab order. Make their explanation
+      // reachable from the keyboard through the surrounding row instead.
+      if(item.matches('.s-option,.s-weapons label')) {
+        if(item.querySelector('input:disabled,select:disabled')) {
           item.tabIndex=0;
           item.setAttribute('aria-description',summary);
         } else {
@@ -230,8 +224,8 @@ function setupGuide(dialog,labels,recipes,drawWorld,state) {
     refresh(changed);
   }
   function refresh(changed=true) {
-    if(!key) return;
     if(changed) describeControls();
+    if(!key) return;
     const {rules:r,seed,bots,speed,previewRules}=state();
     const world=key.startsWith('world-'), arm=key.startsWith('arm-'), recipe=key.startsWith('recipe-');
     const invalid=fields.querySelector('[name=turnSeconds]:invalid,[name=seed]:invalid');
@@ -239,7 +233,7 @@ function setupGuide(dialog,labels,recipes,drawWorld,state) {
     let heading=names[key], detail;
     if(world) {
       const sample=previewRules(key.slice(6));
-      drawWorld(dialog.querySelector('aside canvas'),sample.world);
+      showPreview(sample);
       const wind=sample.wind==='off'?'Calm':sample.wind==='steady'?sample.steadyWind+' m/s wind':
         sample.wind==='pair'?'Wind every two turns':sample.wind==='round'?'Wind per round':'Wind per shot';
       heading=sample.gravity+'% gravity · '+wind;
@@ -276,22 +270,33 @@ function setupGuide(dialog,labels,recipes,drawWorld,state) {
     g.restore();
   }
   function inspect(e) {
-    const item=e.target.closest('[data-topic]');
-    if(!item || !key || dialog.dataset.section==='casual') return;
-    // Keep an unrelated hint from taking over while dragging a slider.
-    if(e.type==='pointerover' && (e.buttons || e.pointerType==='touch')) return;
-    if(item.dataset.topic!==key) show(item.dataset.topic);
+    // Expanding a group can scroll a field under a stationary mouse. Wait
+    // for actual movement and ignore drags across the neighboring rows.
+    if(e.type==='pointermove' && (e.buttons || e.pointerType==='touch')) return;
+    const topic=e.target.closest('[data-topic]')?.dataset.topic;
+    if(topic && topic!==key) show(topic);
   }
-  for(const name of ['pointerover','pointerdown','focusin','input']) dialog.addEventListener(name,inspect);
-  // Touch has no hover. A normal tap still toggles the weapon, while a
-  // sustained press shows its description without changing the loadout.
+  for(const name of ['pointermove','pointerdown','focusin','input']) dialog.addEventListener(name,inspect);
+  function leave(e) {
+    if(!active || key.startsWith('world-') || !active.contains(e.target) || active.contains(e.relatedTarget)) return;
+    if(e.type==='pointerout' && (e.buttons || e.pointerType==='touch' || active.contains(document.activeElement))) return;
+    clear();
+  }
+  dialog.addEventListener('pointerout',leave);
+  dialog.addEventListener('focusout',leave);
+  // Long-press a label or tile to inspect it without activating it. Keep
+  // the native gestures on the sliders, text inputs and select controls.
   let reading;
   fields.addEventListener('pointerdown',e=>{
-    reading=e.pointerType==='touch' && e.target.closest('.s-weapons label') ? e : null;
+    reading=e.pointerType==='touch' && !e.target.matches('input,select,button[data-undo]') &&
+      e.target.closest('.s-row,.s-weapons label,[data-recipe],[data-bot]') ? e : null;
   });
   fields.addEventListener('pointercancel',()=>{reading=null;});
   fields.addEventListener('click',e=>{
-    if(reading && e.pointerType==='touch' && e.timeStamp-reading.timeStamp>=400) e.preventDefault();
+    if(reading && e.pointerType==='touch' && e.timeStamp-reading.timeStamp>=400) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
     reading=null;
   });
   function restoreSelection() {
@@ -344,6 +349,44 @@ function drawSetting(g,{key,r,seed,speed,bots,ridge,drawWorld},time) {
   g.imageSmoothingEnabled=false;
   rect('#1a1835',0,0,160,72);
   for(let i=0;i<11;i++)rect('#433256',i*17%160,i*37%61,2,2);
+  if(key==='supplies') {
+    platform(0,60,160);
+    tank(26,60);
+    if(r.supplies!=='off') {
+      g.save();
+      g.translate(86,Math.min(60,12+phase*66));
+      g.scale(.51,.51);
+      drawCrate(g,['repair','fuel','ammo'][Math.floor(time/2.6)%3],phase<.72);
+      g.restore();
+      caption('EVERY',132,19,pale,11);
+      caption(r.supplies==='frequent'?'2':'3',132,37,gold,20);
+      caption(r.objective==='volley'?'VOLLEYS':'TURNS',132,52,pale,11);
+    } else caption('OFF',88,30);
+    return;
+  }
+  if(key==='difficulty') {
+    const spread={rookie:21,standard:11,veteran:4}[r.difficulty];
+    platform(0,58,160);
+    tank(22,58);tank(133,58,1);
+    for(let i=0;i<3;i++) {
+      const target=133+(i-1)*spread;
+      for(let j=0;j<=16*phase;j++) {
+        const u=j/16;
+        rect(i===1?gold:'#887094',37+(target-37)*u,35-95*u*(1-u)+13*u,3,3);
+      }
+    }
+    return;
+  }
+  if(key==='wrecks') {
+    platform(0,55,160);
+    tank(21,55);tank(138,55,1);
+    if(r.wrecks) {
+      rect('#211528',69,43,26,12);rect('#846061',71,46,22,5);
+      for(let i=0;i<5;i++) rect(i%2?gold:hot,72+4*i,34+5*Math.sin(9*time+i),4,10);
+    }
+    rect(pale,38+(r.wrecks?28:82)*phase,45,5,3);
+    return;
+  }
   if(['worldEffects','plumes','resonance'].includes(key)) {
     drawWorld(g.canvas,r.world,key==='worldEffects'?'landmark':'view');
     return;

@@ -4,11 +4,11 @@ After cloning or downloading the repository, open [index.html](index.html) in a 
 
 ![Animated Scorched Land title screen with two tanks trading shots at sunset](concepts/main-menu.png)
 
-Choose **Play casual** for a duel against Rust. The game shuffles all ten worlds. Win three rounds to take the match. Press **Esc** or tap **☰** in the bottom-right corner to switch **Opponent** to local two-player, choose a world or set up a Sandbox match for up to eight tanks. The status bar marks local players by seat (**P1** through **P8**) and computer-controlled tanks as **CPU**. Local players take turns on the same device. The [Node room host](#real-time-room-host) runs the same simulation for multiplayer development. Online play still needs a network service and client.
+Choose **Play casual** for a duel against Rust. The game shuffles all ten worlds. Win three rounds to take the match. Press **Esc** or tap **☰** in the bottom-right corner and choose **Match options** to switch **Opponent** to local two-player, change worlds or set up a Sandbox match for up to eight tanks. The status bar marks local players by seat (**P1** through **P8**) and computer-controlled tanks as **CPU**. Local players take turns on the same device. The [Node room host](#real-time-room-host) runs the same simulation for multiplayer development. Online play still needs a network service and client.
 
-[Modes](#game-modes) · [Controls](#controls) · [Map size](#map-size) · [Weather](#weather-and-chain-reactions) · [Map editor](#map-editor) · [Worlds](#choose-a-world) · [Sandbox](#sandbox-settings) · [Teams and bots](#teams-and-bots) · [Garage](#garage) · [Weapons](#weapons) · [Sharing](#share-and-replay) · [Development](#development)
+[Modes](#game-modes) · [Firing range](#firing-range) · [Controls](#controls) · [Match stats](#match-statistics) · [Map size](#map-size) · [Worlds](#choose-a-world) · [Supplies](#supply-drops) · [Weather](#weather-and-chain-reactions) · [Map editor](#map-editor) · [Sandbox](#sandbox-settings) · [Teams and bots](#teams-and-bots) · [Garage](#garage) · [Weapons](#weapons) · [Sharing](#share-and-replay) · [Development](#development)
 
-For a quick team match, choose **Esc → Match setup → Sandbox → Presets → Crossfire → Start match**. Try knocking Nova into the central valley. Jade can follow up on your next team turn.
+For a quick team match, choose **Sandbox → Presets → Crossfire → Start match** from the main menu. Try knocking Nova into the central valley. Jade can follow up on your next team turn.
 
 ![Crossfire on Monsoon Steps, with Mica and Jade facing Nova and Rust across a flooded valley](concepts/crossfire.png)
 
@@ -27,6 +27,16 @@ In Survival and Co-op boss, the enemy takes seat 1 and always runs on the CPU. T
 
 ![Mica and Jade face the Kiln on Red Dunes, with an eruption forecast and a mortar warning over Mica](concepts/kiln.png)
 
+## Firing range
+
+Choose **Firing range** from the main menu to practice against three stationary targets. Each marker shows the horizontal distance in pixels and the target's remaining health. Open the Arsenal with **Q** or tap the shell to try any weapon with unlimited ammunition. The targets never fire back.
+
+Try a shot in calm air. Set **Wind** between −24 and +24 m/s and **Gravity** between 60% and 140%, then repeat the same angle and power. The counter tracks direct hits, shots and damage.
+
+- **Esc → Restore after each shot** reloads the targets and terrain between shots. Leave it off to test combinations on a changing battlefield.
+- **R** or **Reset** restores the range and clears the counters. Your weapon, aim, wind and gravity stay in place.
+- **Exit** returns to the main menu. If you entered from a paused fight, choose **Resume match** to pick up where you left off.
+
 ## Controls
 
 | Action | Keyboard | Mouse or touch |
@@ -41,14 +51,24 @@ In Survival and Co-op boss, the enemy takes seat 1 and always runs on the CPU. T
 | Charge and fire | Hold Space and release | Hold Fire and release |
 | Use an ability | E | Tap the ability at bottom right |
 | Pause | Esc opens the menu. If charging or using a control, press Esc once to cancel and again for the menu | Tap ☰ |
-| Toggle sound | M | Choose **Sound** in the menu |
-| Replay the last shot | Esc or Space skips playback | Choose **Replay shot** in the menu, then skip or watch to the end |
+| Toggle sound | M | Choose **Settings & controls → Master sound** |
+| Replay the last shot | Esc or Space skips playback | Choose **Replay last shot** from the pause menu after a shot settles |
 
 Each tank remembers its angle and last shot power during the round. Aim from 2° to 88° in either direction. Turning costs no fuel. When a tank runs out of fuel or tries to drive on empty, the fuel indicator flashes twice. Reduced motion uses a steady highlight.
 
-Open **Options** from the title or **Esc → Audio & camera** in play. Music and world ambience have independent switches. Sound starts after the first interaction. Each world has its own score and ambient sounds. The score reacts to danger, weather and combat. The cinematic camera tracks shots and pulls back for volleys, then returns to your aiming zoom on the next tank. Reduced motion starts with the cinematic camera off and freezes the title animation. Manual zoom and pan still work. Preferences persist when the browser allows storage.
+Open **Options** from the title or **Esc → Settings & controls** in play. Music and world ambience have independent switches. Sound starts after the first interaction. Each world has its own score and ambient sounds. The score reacts to danger, weather and combat. The cinematic camera tracks shots and pulls back for volleys, then returns to your aiming zoom on the next tank. Reduced motion starts with the cinematic camera off and freezes the title animation. Manual zoom and pan still work. Preferences persist when the browser allows storage.
+
+On the first turn, **Garage & shop** lets you change equipment. Once you have a shot to review, **Replay last shot** takes that spot. Open **Match options** to change worlds, set up a match or restart. **Restart match**, **New terrain** and **Classic ridge** ask for confirmation during play. Press **Esc** to go back one level, then again to resume.
 
 **Esc → Main menu** pauses the current fight. Choose **Resume match** to return. Starting another match or reloading the page replaces it.
+
+### Match statistics
+
+Choose **Stats** beside the score in the pause menu, between rounds or at the end of the match. Each tank's totals carry across rounds. Watching a replay leaves them unchanged.
+
+- **Accuracy** counts shots that hit an enemy directly. A Salvo or Cluster counts as one shot and can earn one hit, even if several shells connect. The longest direct hit uses horizontal distance in map pixels.
+- **Damage and KOs** track enemy hull damage and eliminations. You can earn a hazard KO by knocking a tank off a cliff, setting a tree on fire, igniting gas or bringing down a tower. Natural collapses and lightning stay neutral.
+- **Tactical contributions** include supply pickups, combos, mines cleared and damage absorbed by shields.
 
 ### Read the wind
 
@@ -58,7 +78,7 @@ In Casual, power climbs from 5% to 100% in two seconds and stays full until rele
 
 ## Map size
 
-Choose **Sandbox → Terrain → Map size** or change **Width** in the map editor. All ten worlds support every size. Casual and Daily duels use Standard.
+Choose **Sandbox → Battlefield → Map size** or change **Width** in the map editor. All ten worlds support every size. Casual and Daily duels use Standard.
 
 | Size | Width in map pixels | Distance between starting tanks in a duel |
 | --- | ---: | ---: |
@@ -75,7 +95,7 @@ Each round opens with the whole width visible. The minimap shows the ridge, tank
 
 ## Choose a world
 
-Casual draws each round from a shuffled set of ten worlds. The match seed fixes their order. A seed from the earlier five-world rotation can now open on a different world. Each world uses its own gravity, wind and hazards. **Match setup → Casual** shows the opening world. The setup pictures illustrate each landscape and its landmarks. Your seed and rules determine the exact ridge and starting conditions. To keep one landscape throughout a match, open **☰ → Worlds**, choose it and press **Start match**.
+Casual draws each round from a shuffled set of ten worlds. The match seed fixes their order. A seed from the earlier five-world rotation can now open on a different world. Each world uses its own gravity, wind and hazards. **Match setup → Casual** shows the opening world. The setup pictures illustrate each landscape and its landmarks. Your seed and rules determine the exact ridge and starting conditions. To keep one landscape throughout a match, open **☰ → Match options → Change world**, choose it and press **Start match**.
 
 ![Four live matches showing the jungle, Moon, ocean and bell city](concepts/playable-worlds.png)
 
@@ -101,10 +121,19 @@ The bright seam under the tracks marks the playable surface. Each world suggests
 - **Amber gas pockets** explode when breached. Aim a Drill at a buried pocket to trigger a second blast.
 - **Water and lava** run downhill, settle in pools and spill over a ridge only when the basin fills. They quench each other in equal amounts. Craters can release finite underground springs. On the classic desert map the springs start buried.
 - **Lava** deals 10 damage at the end of every turn to each tank touching it, subject to defenses. Animated fire along crater rims is cosmetic.
+- **Wreck cover** lets a destroyed tank block one low shot. Lob a shell over the wreck or drive through to crush it. The flying tracks, flames and ammunition bursts add no extra damage. Turn off **Sandbox → Battlefield → Terrain & hazards → Wreck cover** to keep the route clear.
+
+### Supply drops
+
+Choose **Sandbox → Battlefield → Supply drops**. **Standard** drops a crate at the start of each round and every three resolved turns after that. **Frequent** shortens the interval to two turns. In Simultaneous volleys, a full volley counts once. Choose **Off** to disable drops.
+
+Hollow squares on the minimap mark **fuel** (gold), **repairs** (green) and **ammunition** (purple). Drive within 64 map pixels of a landed crate on the same level to collect up to **120 fuel**, up to **25 HP** or **one round** of the marked special weapon. Ammunition crates use enabled weapons with limited stock. If your tank cannot use the contents, the crate stays available.
+
+**Harpoon** pulls a crate to your tank. **Shockwave** pushes it away from the impact, so you can send it toward an ally. A conventional blast destroys it.
 
 ### Weather and chain reactions
 
-Casual uses the original wind and terrain rules. **Sandbox → Weather** lets you add a specific hazard or rotate through all three with **Dynamic cycle**. The forecast shows when the next event will resolve. A turn ending in a pass still counts.
+Casual uses the original wind and terrain rules. **Sandbox → Battlefield → Weather** lets you add a specific hazard or rotate through all three with **Dynamic cycle**. The forecast shows when the next event will resolve. A turn ending in a pass still counts.
 
 - **Thunderstorms** add an upper gust and a marked lightning strike. A hit can deal 22 damage and travel through connected water. Drive clear or freeze the pool.
 - **Shifting current** reverses direction on the forecast interval. It adds 14–21 m/s of crosswind high above the ridge. Fly low to avoid it or use Anchor to ignore both wind and currents.
@@ -113,7 +142,7 @@ Casual uses the original wind and terrain rules. **Sandbox → Weather** lets yo
 
 ## Map editor
 
-Choose **Map editor** from the title or the pause menu. Pick a world, draw the ridge, carve channels and smooth slopes. Use a mouse, touch, or the arrow keys and Space on the focused canvas. Switch to a hazard brush to place water, lava, gas, groves and towers. Erase removes a stamp or restores the original ridge. Tank pads stay clear. Red markers show stamps blocked by the current roster.
+Choose **Map editor** from the main menu. During play, go to **Esc → Main menu → Map editor**. Pick a world, draw the ridge, carve channels and smooth slopes. Use a mouse, touch, or the arrow keys and Space on the focused canvas. Switch to a hazard brush to place water, lava, gas, groves and towers. Erase removes a stamp or restores the original ridge. Tank pads stay clear. Red markers show stamps blocked by the current roster.
 
 Changing **Width** resizes your ridge and moves stamps to the nearest available positions. If they cannot all fit, the editor keeps the original width. **Undo** restores the previous size and terrain. On Wide and Massive maps, use **Zoom** and the **Pan** slider to edit individual columns, then **Fit** to see the whole map.
 
@@ -125,26 +154,22 @@ The editor replaces generated springs and gas with your stamps. Placed groves an
 
 ## Sandbox settings
 
-Choose **☰ → Match setup → Sandbox**. Setup pauses the game and opens on **Wind & flight**. **Back** discards your edits. **Start match** keeps tank build choices for returning seats and resets the score, credits and inventory. Switch back to **Casual** for the standard duel rules.
+Choose **Sandbox** from the main menu, or **☰ → Match options → Match setup → Sandbox** during a match. **Back** discards your draft. **Start match** keeps tank builds for returning seats and resets the score, credits and inventory. Switch to **Casual** for the standard duel rules.
 
-Hover over a setting, focus it with Tab or tap its **?** button to inspect it without changing the draft. The illustration follows the current value. Try lowering **Gravity** and compare the bright arc with the faint reference shot. Disabled controls explain what unlocks them. The diagrams respect your device’s reduced motion preference.
+Select the landscape preview to browse all ten worlds. The preview updates as you change the seed, width, terrain and tank count. Select the human and CPU counts in the footer to edit the roster. Open **Presets** in the header for four ready-to-play setups, three local save slots and the sharing controls.
+
+A gold square marks a section with changes. Use the curved arrow to reset one setting or **Reset section** to reset the whole group. Hover over a setting or focus it with Tab to see how it works. On a touchscreen, press and hold a setting label, weapon or preset to inspect it without changing your setup. The diagrams follow the current values and respect reduced motion.
 
 ![Sandbox showing a low-gravity shot on Folded Sky](concepts/sandbox-guide.png)
 
-| Tab | Options |
+| Section | Options |
 | --- | --- |
-| Game modes | Choose the objective, set 1–6 hill points or 2–6 survival waves, and toggle chassis powers. |
-| Weather | Choose Off, Dynamic cycle, Thunderstorms, Shifting current or Volcanic eruptions. Set 1–6 turns per event and toggle field reactions. |
-| Players | Choose 2–8 tanks, free for all or two teams, friendly fire, CPU style and who controls each seat. |
-| Match | Win 1–5 rounds. Rotate the first turn through the seats or always start with Mica or Rust. Choose a seed from 1 to 999999. Set a turn timer of 1–300 whole seconds or 0 for no limit. |
-| Worlds | Preview all ten landscapes, suggested conditions and how to use their landmarks. |
-| Terrain | Choose a [map size](#map-size) and the world profile, Classic ridge, Split Canyon, High Mesa, Twin Peaks or Red Dunes. Set hill height to 50–150% on generated ridges. Toggle gas pockets, landslides, water and lava. Toggle thermal plumes on Whalefall, bell resonance on The Last Bell or the named feature on each of the five new worlds. |
-| Wind & flight | Turn wind off, hold it steady from −24 to +24 m/s, or change it every round, every two turns or every shot. Set the random cap to 1–24 m/s, gravity to 60–140% and time to full power to 0.75–4 seconds. |
-| Physics | Choose open, solid, bouncing or wraparound side walls. Choose an open, solid or bouncing ceiling. Set air drag to 0–100% and knockback to 0–200%. Turn off **Rock & sand** for uniform natural ground. |
-| Tanks | Scale hull health to 50–200% and fuel to 0–200% of each chassis rating. Zero fuel disables driving and Boost. Gear, abilities and fall damage have separate switches. |
-| Arsenal | Hover, focus or press and hold a weapon to read its description. Click or tap to toggle it. Choose **HE only** or **All** to change the whole set. Start with 0–9 of each enabled special weapon or choose unlimited ammunition. HE is always available. |
-| Economy | Set starting credits from 0 to 500 and income between rounds from 0 to 300. Disabling the shop removes purchases and income. Unlimited ammo or HE only also closes the shop. |
-| Presets | Try a preset below, save to one of three local slots or share rules and a seed. |
+| Match | Choose the objective, set 1–6 hill points or 2–6 survival waves, and play to 1–5 round wins. Rotate the first turn or always start with Mica or Rust. Allow 1–300 seconds per turn or 0 for no limit. |
+| Players | Choose 2–8 tanks, free for all or two teams, friendly fire, CPU style, [CPU skill](#teams-and-bots) and who controls each seat. |
+| Battlefield | Choose a [map size](#map-size), seed from 1 to 999999 and [supply drop](#supply-drops) frequency. Open **Terrain & hazards** for ridge shape, hill height (50–150%), gas, landslides, water, lava, wreck cover, field reactions and world features. Open **Weather** to choose a forecast and set 1–6 turns per event. |
+| Physics | Turn wind off, hold it steady from −24 to +24 m/s, or change it every round, every two turns or every shot. Set the random cap to 1–24 m/s, gravity to 60–140% and time to full power to 0.75–4 seconds. **Advanced physics** covers walls, ceiling, air drag (0–100%), knockback (0–200%) and **Rock & sand**. |
+| Tanks | Scale hull health to 50–200% and fuel to 0–200% of each chassis rating. Zero fuel disables driving and Boost. Chassis powers, gear, abilities and fall damage have separate switches. |
+| Arsenal | Choose weapons and limited or unlimited ammo. **HE only** and **All** change the whole set. Start with 0–9 of each special weapon. **Economy** sets starting credits (0–500), income (0–300) and shop access. Unlimited ammo or HE only closes the shop. |
 
 When the timer expires, a held shot fires or locks at its current power. An idle player passes. Each planner in Simultaneous volleys gets a separate clock. Other modes wait for shots and landings to resolve before starting the next clock. A timer shorter than the full charge can put distant targets out of reach.
 
@@ -161,7 +186,7 @@ Side walls affect projectiles. An open side lets a shot leave the map, while an 
 
 ## Teams and bots
 
-Under **Players**, choose **CPU** in the footer to automate every seat except Mica, or **Local** to let humans control them all. Tap individual tanks to switch between human and CPU control. A mix is labeled **Custom**. Mica always stays human. Survival and Co-op boss reserve the enemy for the CPU regardless of this setting.
+Under **Players**, set **Opponents** to **CPU** to automate every seat except Mica, or **Local** to let humans control them all. Tap individual tanks to switch between human and CPU control. A mix is labeled **Mixed**. Mica always stays human. Survival and Co-op boss reserve the enemy for the CPU regardless of this setting.
 
 | Seat | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -172,6 +197,14 @@ Under **Players**, choose **CPU** in the footer to automate every seat except Mi
 
 Winning the objective or eliminating the other side earns a round point. A draw awards no points. The menu shows the score. In Casual, the squares beside the health bars track wins. Each new round restores health, fuel and equipment. By default the first turn rotates and the seed generates another battlefield.
 
+**Sandbox → Players → CPU skill** sets the difficulty for every bot. Combine it with any **CPU style**. For example, a Rookie Hunter still tries to close the gap, while a Veteran Hunter checks more angles before firing.
+
+| CPU skill | How it plays |
+| --- | --- |
+| Rookie | Estimates range less precisely and tries fewer firing angles. |
+| Standard | Uses the original aiming and weapon choices. This is the default. |
+| Veteran | Checks more trajectories, budgets charge time against the turn timer and saves special ammunition when an HE hit should finish the target. |
+
 | CPU style | Behavior |
 | --- | --- |
 | Mixed | In a duel, Rust varies shots after the opening turns. In larger matches the styles below repeat in seat order starting with Rust, even if a human takes one of those seats. |
@@ -180,11 +213,11 @@ Winning the objective or eliminating the other side earns a round point. A draw 
 | Hunter | Closes on nearby enemies and favors Salvo, Harpoon, Roller and Cluster. |
 | Gambler | Picks a random enemy, tries high arcs and varies both weapon and aim. |
 
-Bots use the same fuel, stock and costs as humans. They can drive, activate an ability and restock between rounds. Their decisions use seeded random streams. The [balance report](BALANCE.md) covers the paired bot benchmark, targeting changes and six price adjustments.
+Bots use the same fuel, stock, costs and charge rate as humans. They can drive, collect nearby supplies, activate an ability and restock between rounds. Their decisions use seeded random streams. The [balance report](BALANCE.md) covers the paired bot benchmark, targeting changes and six price adjustments.
 
 ## Garage
 
-Open **Garage & shop** before your first shot. Confirming **New match · Garage** during play starts over. Between rounds, **Shop & next round** lets you change equipment and spend credits while keeping your score. Switch between human tank names to edit each build. With the shop closed, **Next round** goes straight to the battlefield.
+Open **Garage & shop** before your first shot. After the opening turn, **Match options → Garage** lets you start over with new equipment. Between rounds, **Shop & next round** lets you change equipment and spend credits while keeping your score. Switch between human tank names to edit each build. With the shop closed, **Next round** goes straight to the battlefield.
 
 Changing a build is free. Choose one chassis, one passive gear item, one ability and one of eight paints. Tables use the same zero-based indices as the [room API](#real-time-room-host).
 
@@ -217,6 +250,8 @@ In the Garage, browse three pages of six weapons. Select a name to inspect it. U
 
 **Playing around water** takes a little planning. Deluge can connect several tanks in one pool. Arc hits every exposed tank with tracks in the connected water, including the shooter. The other side has a turn to drive clear, raise a Berm to divide the pool or freeze it with Frost. Ice blocks conduction and makes a shove carry farther. Magma melts the ice, releasing trapped water that quenches some or all of the lava.
 
+**Mines and ice** interact even with **Field reactions** off. Frost stops a mine from triggering as you drive over it. Once the ice thaws, the mine is dangerous again. Shockwave shatters a frozen pool and releases the stored water without digging a crater. Thin ice on a dry slope stays slick. Fire Arc into connected water to detonate submerged mines in that pool.
+
 **Knockback** defaults to zero for ordinary blasts. Harpoon and Shockwave still move tanks at their standard strength. Crossfire sets knockback to 100%, so explosions can also throw tanks off a ledge.
 
 | Index | Key | Weapon | Family | Credits | Tactic |
@@ -244,8 +279,8 @@ In the Garage, browse three pages of six weapons. Select a name to inspect it. U
 
 - **Share a setup.** In **Sandbox → Presets**, choose **Copy preset**. Paste into **Rules & seed** on the other device, choose **Load text**, then **Start match**. If the browser denies clipboard access, copy the selected text manually. The three save slots depend on browser storage, which may be unavailable for local files.
 - **Reproduce a landscape.** A URL with a seed, world or map size skips the title. Append `?seed=54520` to the file URL to repeat a Casual rotation. Use `?seed=0` to start on the illustrated classic desert. Pin a world and width with `?world=moon&size=massive&seed=123`. **New terrain** changes the opening world in Casual and keeps the selected world and size in Sandbox.
-- **Replay a volley.** Once a shot settles, choose **Replay shot** to watch it in a copy of the pre-shot state. Returning to the live game preserves the score and ammo. The latest shot stays in memory until a new round or reload.
-- **Repeat a match.** **Restart match** and **Rematch** restore the starting seed, rules and loadouts. **Daily duel** uses the UTC calendar date, Casual rules, standard builds and the CPU. Different inputs can change terrain, CPU decisions and the outcome.
+- **Replay a volley.** Once a shot settles, choose **Replay last shot** to watch it in a copy of the pre-shot state. Returning to the live game preserves the score and ammo. The latest shot stays in memory until a new round or reload.
+- **Repeat a match.** **Restart match** and **Rematch** restore the starting seed, rules and loadouts. **Daily duel** on the main menu uses the UTC calendar date, Casual rules, standard builds and the CPU. Different inputs can change terrain, CPU decisions and the outcome.
 
 A preset is JSON containing `seed` and `rules`, including `rules.version` (currently 1), Sandbox settings and the resolved human/CPU roster. Tank builds, purchases and live progress stay local. Older version 1 presets without `bots` preserve the browser's opponent setting.
 
@@ -256,7 +291,7 @@ The custom JavaScript engine uses Canvas 2D for rendering and Web Audio for soun
 | Directory | Contents |
 | --- | --- |
 | [src/simulation](src/simulation) | Fixed-step rules, physics, world generation, weapons and bots shared by the browser and host |
-| [src/client](src/client) | Title, controls, sound, setup, garage, map editor and styles |
+| [src/client](src/client) | Title, controls, sound, setup, firing range, garage, map editor and styles |
 | [src/rendering](src/rendering) | Canvas drawing, terrain, weather and effects |
 | [src/server](src/server) | Node room host |
 | [assets](assets) | Game artwork, browser and home-screen icons, fonts and font license |
@@ -266,6 +301,7 @@ The custom JavaScript engine uses Canvas 2D for rendering and Web Audio for soun
 When adding a simulation script, include it in [index.html](index.html) and [source.cjs](src/simulation/source.cjs) in the same order. The build checks that the browser and room host load identical simulation code.
 
 - [rules.js](src/simulation/rules.js) defines the shared settings schema. [duel.js](src/simulation/duel.js) owns turns, teams, charge timing, inventory, wind and shot snapshots. [cpu.js](src/simulation/cpu.js) plans bot turns and purchases.
+- [supplies.js](src/simulation/supplies.js) handles drops, pickups and crate movement. [wrecks.js](src/simulation/wrecks.js) handles debris and cover. [statistics.js](src/simulation/statistics.js) records per-seat match totals.
 - [modes.js](src/simulation/modes.js) handles objectives, reinforcements, boss attacks and volley locks. [classes.js](src/simulation/classes.js) handles chassis powers. [environment.js](src/simulation/environment.js) resolves forecasts and chain reactions. [battlefields.js](src/simulation/battlefields.js) validates and applies shared maps.
 - [physics.js](src/simulation/physics.js) integrates motion and handles collisions. [weapons.js](src/simulation/weapons.js) defines the arsenal and tactical effects. [terrain.js](src/simulation/terrain.js) and [hazards.js](src/simulation/hazards.js) generate and update the terrain, materials and liquids. [worlds.js](src/simulation/worlds.js) handles the five new landmarks. The height field supports craters but no persistent tunnels or overhangs.
 - [controls.js](src/client/controls.js) translates input, schedules frames and routes events. [navigation.js](src/client/navigation.js) handles the minimap and camera gestures. [camera.js](src/rendering/camera.js) maps between the viewport and battlefield coordinates. [setup.js](src/client/setup.js) and [garage.js](src/client/garage.js) edit draft rules and loadouts. [setup-guide.js](src/client/setup-guide.js) illustrates each setting using the draft.
@@ -297,6 +333,7 @@ console.log(room.snapshot().state.tanks[0].lastPower) // 52
 - `worldEffects` defaults to true. Set it to false to remove the folding crease, honey cells, hammer, bumpers or ice faults on the selected world. Weather, lava, plumes and resonance have their own settings.
 - `mapSize` accepts `compact`, `standard`, `wide` or `massive`. Older presets without the setting use Standard. A nonempty `battlefield` must be a valid editor code matching the selected world and width.
 - `weather` accepts `off`, `dynamic`, `storm`, `current` or `eruption`. Use `forecastInterval` for spacing. `reactions` and `classPowers` are independent booleans.
+- `supplies` accepts `off`, `standard` (default) or `frequent`. The boolean `wrecks` defaults to true. Set `difficulty` to `rookie`, `standard` (default) or `veteran` independently of `personality`.
 - `seats` defaults to 2. `teams` accepts `'ffa'` or `'sides'`. `personality` accepts `'mixed'`, `'sniper'`, `'engineer'`, `'hunter'` or `'gambler'`.
 - `bots` is a bit mask with bit `1 << seat` set for each CPU. Zero requests all human seats except for the reserved cooperative enemy. Seat 0 must be human and bits above the last seat are invalid. In the example, 10 assigns Rust and Nova to the CPU, leaving Mica and Jade human. Crossfire uses 14 for all three other seats.
 - `weapons` uses `1 << index` from the weapons table. HE at bit 0 is mandatory. Use 1 for HE alone or 262143 for all 18.
@@ -347,6 +384,9 @@ node tests/classes.cjs
 node tests/weather.cjs
 node tests/dimensions-terrain.cjs
 node tests/dimensions-cpu.cjs
+node tests/difficulty.cjs
+node tests/wrecks.cjs
+node tests/field-play.cjs
 ```
 
 The browser checks require Playwright and Chrome. Set `CHROME_CHANNEL` to select another installed Playwright Chromium channel. Build first. Browser checks cover both the source and the portable file. They cover keyboard, mouse, touch, small screens and browser/room agreement. The arsenal check compares a Crossfire volley and subsequent CPU turns against a room created from the shared preset.
@@ -354,7 +394,10 @@ The browser checks require Playwright and Chrome. Set `CHROME_CHANNEL` to select
 ```sh
 node build.mjs
 node tests/charge.cjs
+node tests/facing.cjs
 node tests/match.cjs
+node tests/range.cjs
+node tests/statistics.cjs
 node tests/setup.cjs
 node tests/setup-guide.cjs
 node tests/fuel.cjs

@@ -44,8 +44,11 @@ async function run() {
         assert(live>100 && broken>100 && clear===0,JSON.stringify({live,broken,clear}));
       }
       await page.click('#maps');
+      await page.click('#p-match');
       await page.click('#matchSetup');
+      await page.click('[data-page=physics]');
       await page.selectOption('#setup [name=wind]','off');
+      await page.click('[data-roster]');
       await page.selectOption('#setup [name=opponent]','local');
       await page.click('[data-start]');
       const host=createRoom(123,{world,wind:'off'});

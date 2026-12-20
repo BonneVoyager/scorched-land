@@ -25,7 +25,9 @@ async function run() {
     );
     const restart = async () => {
       if (!await page.locator('#menu').isVisible()) await keyboard.press('Escape');
+      await page.locator('#p-match').click();
       await page.locator('#reset').click();
+      await page.locator('#p-ok').click();
       await clock.runFor(32);
       await expectState('aim', 0);
     };

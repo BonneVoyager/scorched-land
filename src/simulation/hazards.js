@@ -231,9 +231,9 @@ function hazardTurnEnd() {
   }
 }
 
-function onCrater(x,y,r) {
+function onCrater(x,y,r,owner=game.active) {
   const h=game.hazards;
-  heatSource(x,y,r);
+  heatSource(x,y,r,owner);
   for(const mine of h.mines.slice()) {
     if(!mine.spent && Math.hypot(mine.x-x,mine.y-y)<r+14) detonateMine(mine);
   }
@@ -256,7 +256,7 @@ function onCrater(x,y,r) {
     if(gas.spent || Math.abs(gas.x-x)>r+32) continue;
     if(Math.hypot(gas.x-x,gas.y-y)>r+32 && ground(gas.x)<gas.y-16) continue;
     gas.spent=true; // mark before the secondary explosion can trigger another
-    explode(gas.x,gas.y,151,35,null,'gas');
+    explode(gas.x,gas.y,151,35,null,'gas',owner);
   }
 }
 

@@ -65,6 +65,7 @@ async function run(){
     const key=k=>page.keyboard.press(k);
     const setup=async()=>{
       await tap('#maps');
+      await tap('#p-match');
       await tap('#matchSetup');
     };
     for(const [size,width] of Object.entries(sizes)) {
@@ -83,7 +84,9 @@ async function run(){
     delete legacy.rules.mapSize;
     await code.fill(JSON.stringify(legacy));
     await tap('[data-import]');
+    await tap('[data-page=physics]');
     await page.selectOption('#setup [name=wind]','off');
+    await tap('[data-roster]');
     await page.selectOption('#setup [name=opponent]','local');
     await tap('[data-page=land]');
     const select=page.locator('#setup [name=mapSize]');
@@ -96,11 +99,22 @@ async function run(){
     await tap('[data-start]');
     await frame();
     const check=async()=>{
-      const actual=await get('({clock:game.clock,phase:game.phase,turn:game.turn,land:game.land,hazards:game.hazards,tanks:game.tanks})');
+      const actual=await get('({clock:game.clock,phase:game.phase,turn:game.turn,land:game.land,hazards:game.hazards,tanks:game.tanks,supplies:game.supplies})');
       host.advance(actual.clock-host.snapshot().tick);
       const expected=host.snapshot().state;
       for(const field of Object.keys(actual)) assert.deepEqual(actual[field],expected[field],field);
     };
+
+    // On Massive the drop can be far outside the gunner's normal view.
+    // Its marker stays on the landing spot while the crate is descending.
+    assert(await page.locator('#minimap').evaluate(canvas=>{
+      const c=game.supplies[0];
+      if(!c?.airborne) return false;
+      const x=Math.round(c.x*canvas.width/fieldWidth());
+      const y=Math.max(11,Math.round((support(c.x)-150)*canvas.height/690));
+      const rgb=canvas.getContext('2d').getImageData(x-2,y-7,1,1).data;
+      return rgb[0]*65536+rgb[1]*256+rgb[2]===parseInt(cargoColors[c.kind].slice(1),16);
+    }));
 
     // No camera gesture can consume fuel, change aim or send a room command.
     await tap('#zoomIn');

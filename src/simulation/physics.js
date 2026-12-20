@@ -3,15 +3,17 @@
 const W = mapSizes.standard, H = 941, CELL = 4, GRAVITY = 500, RAD = Math.PI / 180;
 const fieldWidth=()=>game.map?.width??W;
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
-// Rotate each illustrated barrel about its own mounting pin.
+// Measure the mount and muzzle once in right-facing tank coordinates.
+// The renderer reflects the same local rotation that launch() uses here.
+const gunMount={x:12,y:-44,angle:56,dx:49,dy:-56};
 function barrel(t, angle = t.angle) {
-  const left = t.dir === 1;
-  const pinX = t.x + (left ? 12 : -13), pinY = t.y - (left ? 44 : 43);
-  const rotation = (left ? 56-angle : angle-33)*RAD;
-  const dx = left ? 49 : -47, dy = left ? -56 : -31;
+  const {dx,dy}=gunMount;
+  const pinX=t.x+t.dir*gunMount.x, pinY=t.y+gunMount.y;
+  const rotation=(gunMount.angle-angle)*RAD;
+  const cos=Math.cos(rotation), sin=Math.sin(rotation);
   return {pinX, pinY, rotation,
-    x:pinX + dx*Math.cos(rotation) - dy*Math.sin(rotation),
-    y:pinY + dx*Math.sin(rotation) + dy*Math.cos(rotation)};
+    x:pinX+t.dir*(dx*cos-dy*sin),
+    y:pinY+dx*sin+dy*cos};
 }
 
 function launch(t, angle=t.angle, power=t.power) {
@@ -23,6 +25,7 @@ function launch(t, angle=t.angle, power=t.power) {
 }
 
 function impact(p, direct) {
+  if(direct) recordDirectHit(p,direct);
   if(p.mortar) return explode(p.x,p.y,62,24,direct,'mortar',p.owner);
   const w = weapons[p.weapon];
   if(p.weapon>=6 && ![8,9,15].includes(p.weapon) && tacticalImpact(p,direct)) return;
@@ -37,14 +40,23 @@ function canHit(t,owner=game.active) {
   return !gunner || t===gunner || game.rules.friendlyFire || t.team!==gunner.team;
 }
 
+// A later shell in a volley can hit a falling tank without changing its
+// landing. Only a push or an actual change in footing transfers credit.
+function creditDrops(floors,owner) {
+  for(const t of game.tanks) {
+    if(t.health && support(t.x)>floors[t.seat]) t.displacedBy=owner;
+  }
+}
+
 function explode(x,y,r,damage,direct=null,cause='',owner=game.active) {
   const shock=cause==='shockwave', gunner=game.tanks[owner];
   game.shake = Math.max(game.shake, r*.096);
   emit('blast',x,y,shock?r*.25:r);
   emit('sound',shock?'shockwave':'impact');
   const force=game.rules.knockback/100;
+  const floors=game.tanks.map(t=>support(t.x));
   for (const t of game.tanks) {
-    if (!t.health || (cause!=='gas' && !canHit(t,owner))) continue;
+    if (!t.health || (cause!=='gas' && cause!=='collapse' && !canHit(t,owner))) continue;
     const d = Math.hypot(x-t.x, y-(t.y-24));
     const strength=t===direct?1:clamp(1-(d-24)/(1.12*r),0,1);
     const amount=Math.round(damage*strength);
@@ -58,9 +70,15 @@ function explode(x,y,r,damage,direct=null,cause='',owner=game.active) {
       t.pullFrom=gunner.x;
       impulse=Math.sign(gunner.x-t.x)*480*(force||1);
     }
-    if(impulse && !classBrace(t)) t.slide=clamp((t.slide||0)+impulse,-780,780);
+    if(impulse && !classBrace(t)) {
+      t.displacedBy=owner;
+      t.slide=clamp((t.slide||0)+impulse,-780,780);
+    }
   }
+  interactWithSupplies(x,y,r,cause,owner);
   if(shock) {
+    shatterPool(x,y,r,owner);
+    creditDrops(floors,owner);
     game.wave={x,y,r,at:game.time};
     return;
   }
@@ -75,7 +93,8 @@ function explode(x,y,r,damage,direct=null,cause='',owner=game.active) {
     game.scars[i] = game.time;
   }
   game.revision++;
-  onCrater(x,y,r);
+  creditDrops(floors,owner);
+  onCrater(x,y,r,owner);
 }
 
 function ricochet(p,prevX,prevY) {
@@ -155,7 +174,8 @@ function stepBallistic(p,dt=STEP,live=false) {
   p.y += (p.vy + ay*dt/2)*dt;
   p.vx += ax*dt;
   p.vy += ay*dt;
-  return shotBoundary(p) || (game.hazards.feature ? featureContact(p,live) : undefined);
+  return shotBoundary(p) || (game.hazards.feature ? featureContact(p,live) : undefined) ||
+    (game.wrecks.length ? wreckContact(p,live) : undefined);
 }
 
 function hitTank(p) {
@@ -206,6 +226,7 @@ function roll(p,dt) {
   // Strike a cliff at the incoming height instead of jumping to its top.
   if(event || strikeLandmark(p) || y<p.y-4) return impact(p);
   p.y=y;
+  if(wreckContact(p,true)) return impact(p);
   if(hitTank(p)) return;
   if(p.age>=p.rollUntil || Math.abs(p.vx)<8 || stickyGround(p.x)) return impact(p);
   if(Math.floor(p.age*30)!==Math.floor((p.age-dt)*30)) emit('trail',p.x,p.y);

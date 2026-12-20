@@ -1,6 +1,6 @@
 // Transient pixel effects use unscaled battlefield coordinates.
 window.fx = (() => {
-  const clouds = [], flashes = [], fragments = [];
+  const clouds = [], flashes = [], fragments = [], scrap = [];
   const random = (lo, hi) => lo + Math.random() * (hi - lo);
   const snap = n => Math.round(n / 4) * 4;
   // Match debris to the exposed strata. The desert retains its atlas colors.
@@ -61,10 +61,24 @@ window.fx = (() => {
     }
   }
 
+  function wreck(t) {
+    if(!reduceMotion.matches) scrap.push(...tankFragments(t));
+  }
+
   function update(dt) {
     for (const list of [clouds, flashes, fragments]) {
       for (let i = list.length - 1; i >= 0; i--) {
         if ((list[i].age += dt) >= list[i].life) list.splice(i, 1);
+      }
+    }
+    for(let i=scrap.length-1;i>=0;i--) {
+      const p=scrap[i];
+      stepFragment(p,dt);
+      if(p.age<p.life) continue;
+      scrap.splice(i,1);
+      if(p.kind==='ammo') {
+        blast(p.x,p.y,34);
+        emit('sound','hit');
       }
     }
   }
@@ -124,12 +138,13 @@ window.fx = (() => {
       ctx.fillRect(x, y, size, 4);
     }
     for (const flash of flashes) fireball(ctx, flash);
+    for (const p of scrap) drawFragment(ctx,p);
     ctx.restore();
   }
 
   function clear() {
-    clouds.length = flashes.length = fragments.length = 0;
+    clouds.length = flashes.length = fragments.length = scrap.length = 0;
   }
 
-  return { clear, update, draw, blast, muzzle, trail, landing };
+  return { clear, update, draw, blast, muzzle, trail, landing, wreck };
 })();

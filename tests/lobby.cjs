@@ -33,6 +33,7 @@ async function run() {
     await page.goto(pathToFileURL(path.resolve(__dirname,'../index.html')).href+'?seed=54521');
     await page.waitForFunction(()=>game.time>0);
     await tap('#maps');
+    await tap('#p-match');
     await tap('#matchSetup');
     await tap('header [data-mode=sandbox]');
     await tab('presets');
@@ -48,12 +49,16 @@ async function run() {
     assert.deepEqual(await get('[game.cpu,game.rules.bots,isBot(1)]'),[true,0,true]);
     assert.deepEqual(await badges(),['P1','CPU']);
     await tap('#maps');
+    await tap('#p-match');
     await tap('#mode');
     assert(!await get('isBot(1)'));
     assert.deepEqual(await badges(),['P1','P2']);
     await tap('#matchSetup');
     await tab('presets');
     await tap('[data-recipe="3"]');
+    const roster=()=>page.innerText('#setup [data-roster]');
+    assert.match(await roster(),/1 human.*3 cpu/is);
+    await tap('[data-roster]');
     assert.equal(await field('seats').inputValue(),'4');
     assert.equal(await field('opponent').inputValue(),'cpu');
     assert.equal(await page.locator('[data-bot][aria-pressed=true]:visible').count(),3);
@@ -62,11 +67,17 @@ async function run() {
     assert.deepEqual([r.bots,r.world,r.gas,r.water,r.lava,r.teams,r.friendlyFire,r.knockback,r.walls],
       [14,'jungle',false,true,false,'sides',false,100,'bounce']);
     await tap('[data-save="1"]');
+    await tap('[data-roster]');
     await field('opponent').selectOption('local');
+    assert.match(await roster(),/4 humans.*0 cpu/is);
+    await tab('presets');
     const humans=await preset();
     assert.equal(humans.rules.bots,0);
+    await tap('[data-roster]');
     await field('opponent').selectOption('cpu');
+    await tab('presets');
     assert.deepEqual(await preset(),crossfire);
+    await tap('[data-roster]');
     await field('opponent').selectOption('local');
     // Seat 1 acts in the local room but cannot issue input in the bot room.
     for(const save of [crossfire,humans]) {
@@ -74,26 +85,33 @@ async function run() {
       const accepted=room.input(1,{round:1,turn:0,seq:1,action:{type:'press'}});
       assert.equal(!!accepted,save===humans);
     }
+    await tab('presets');
     await tap('[data-load="1"]');
+    assert.match(await roster(),/1 human.*3 cpu/is);
+    await tap('[data-roster]');
     assert.equal(await field('opponent').inputValue(),'cpu');
     await tap('[data-start]');
     assert.deepEqual(await get('game.rules'),crossfire.rules);
     assert.deepEqual(await get('game.players.map((_,i)=>isBot(i))'),[false,true,true,true]);
     await tap('#maps');
+    await tap('#p-match');
     await tap('#mode');
     await tab('presets');
     await field('code').fill(JSON.stringify(humans));
     await tap('[data-import]');
+    await tap('[data-roster]');
     assert.equal(await field('opponent').inputValue(),'local');
     await tap('[data-start]');
     assert.deepEqual(await get('game.rules'),humans.rules);
     assert(!await get('game.players.some((_,i)=>isBot(i))'));
 
     await tap('#maps');
+    await tap('#p-match');
     await tap('#mode');
     await field('opponent').selectOption('cpu');
-    await tab('players');
     await tap('[data-default]');
+    assert.equal(await field('opponent').inputValue(),'local');
+    await field('opponent').selectOption('cpu');
     await field('seats').fill('8');
     await tab('presets');
     assert.equal((await preset()).rules.bots,254);
@@ -104,12 +122,14 @@ async function run() {
     assert(await page.locator('[data-bot="0"]').isDisabled());
     await tap('[data-bot="2"]');
     assert.equal(await field('opponent').inputValue(),'mixed');
+    assert.match(await roster(),/2 humans.*6 cpu/is);
     await field('seats').fill('4');
     await tab('presets');
     assert.equal(JSON.parse(await field('code').inputValue()).rules.bots,10);
     await tab('players');
     await field('seats').fill('8');
     await tab('physics');
+    await tap('[data-group=advanced]');
     await field('walls').selectOption('wrap');
     await field('ceiling').selectOption('bounce');
     await field('drag').fill('35');
@@ -148,7 +168,9 @@ async function run() {
     // A custom roster in a preset overrides the local choice of all CPU opponents.
     await tab('presets');
     await tap('[data-save="2"]');
+    await tap('[data-roster]');
     await field('opponent').selectOption('cpu');
+    await tab('presets');
     await tap('[data-load="2"]');
     await tap('[data-start]');
     assert.deepEqual(await get('[game.cpu,game.rules.seats,game.rules.bots,game.rules.teams,game.rules.friendlyFire,game.rules.personality]'),
@@ -177,6 +199,7 @@ async function run() {
 
     // All eight local players need access to the shop between rounds.
     await tap('#maps');
+    await tap('#p-match');
     await tap('#mode');
     await field('opponent').selectOption('local');
     await tap('[data-start]');

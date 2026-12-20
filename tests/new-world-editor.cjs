@@ -21,13 +21,14 @@ async function run() {
       const draw=drawWorldAtmosphere;
       drawWorldAtmosphere=g=>{
         draw(g);
-        if(document.querySelector('#editor[open]')) window.preview=structuredClone({
+        if(document.querySelector('#editor[open]') && game.rules.battlefield) window.preview=structuredClone({
           rules:game.rules,land:game.land,feature:game.hazards.feature,wind:game.wind
         });
       };
     });
     await page.click('#maps');
-    await page.click('#editMap');
+    await page.click('#home');
+    await page.click('#titleEditor');
     const el=name=>page.locator('#editor [data-'+name+']');
     const before=await page.evaluate(()=>JSON.stringify(game));
     const worlds=['paper','hive','forge','pinball','glacier'];
@@ -74,7 +75,7 @@ async function run() {
     await el('close').click();
     await el('back').click();
     assert.equal(await page.evaluate(()=>JSON.stringify(game)),before);
-    await page.click('#editMap');
+    await page.click('#titleEditor');
     await el('share').click();
     await el('code').fill(code);
     await el('import').click();

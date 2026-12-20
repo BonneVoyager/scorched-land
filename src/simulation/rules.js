@@ -32,6 +32,8 @@ const ruleFields=Object.freeze({
   forecastInterval:{value:3,min:1,max:6},
   reactions:  {value:false},
   classPowers:{value:true},
+  wrecks:     {value:true},
+  supplies:   {value:'standard',choices:['off','standard','frequent']},
   mapSize:    {value:'standard',choices:Object.keys(mapSizes)},
   battlefield:{value:''},
   seats:      {value:2,min:2,max:8},
@@ -39,6 +41,7 @@ const ruleFields=Object.freeze({
   friendlyFire:{value:true},
   bots:       {value:0,min:0,max:254,step:2},
   personality:{value:'mixed',choices:['mixed','sniper','engineer','hunter','gambler']},
+  difficulty: {value:'standard',choices:['rookie','standard','veteran']},
   wins:       {value:3,min:1,max:5},
   starter:    {value:'alternate',choices:['alternate','first','second']},
   turnSeconds:{value:0,min:0,max:300}, // Zero disables the turn timer.

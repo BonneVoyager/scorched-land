@@ -14,27 +14,62 @@ async function run(){
     const hint=setup.locator('.s-hint');
     const field=k=>setup.locator('[name='+k+']');
     const tab=k=>setup.locator('[data-page='+k+']').tap();
-    const help=k=>setup.locator('[data-help='+k+']').tap();
+    const topic=k=>setup.locator('[data-topic='+k+']');
     const key=()=>hint.getAttribute('data-key');
+    const neutral=async()=>{
+      assert.equal(await key(),null);
+      assert(await hint.isHidden());
+      assert.equal(await setup.locator('[data-active], [data-help]').count(),0);
+    };
     const picture=()=>hint.locator('canvas').evaluate(canvas=>canvas.toDataURL());
     const gameState=()=>page.evaluate(()=>JSON.stringify(game));
     await page.goto(pathToFileURL(path.resolve(__dirname,'../dist/Scorched-Land.html')).href+'?world=desert&seed=123');
     await page.tap('#maps');
     const paused=await gameState();
+    await page.tap('#p-match');
     await page.tap('#matchSetup');
+    await neutral();
+    // The preview follows the draft. An individual reset must reproduce the
+    // opening landscape without changing any part of the paused match.
+    await tab('land');
+    const preview=()=>setup.locator('aside canvas').evaluate(async canvas=>{
+      await new Promise(requestAnimationFrame);
+      return canvas.toDataURL();
+    });
+    const opening=await preview();
+    await field('seed').fill('124');
+    assert((await preview())!==opening);
+    await setup.locator('[data-undo=seed]').tap();
+    assert((await preview())===opening);
+    assert.equal(await gameState(),paused);
+    await tab('physics');
+    await neutral();
     await field('gravity').hover();
     assert.equal(await key(),'gravity');
+    await setup.locator('h3').hover();
+    await neutral();
+    await field('gravity').hover();
     const original=await picture();
     await field('gravity').fill('60');
     assert.match(await hint.textContent(),/lighter/i);
     assert.notEqual(await picture(),original);
+    const changed=setup.locator('nav [data-page=physics][data-modified]');
+    assert.equal(await changed.count(),1);
+    await setup.locator('[data-undo=gravity]').tap();
+    assert.equal(await field('gravity').inputValue(),'100');
+    assert.equal(await changed.count(),0);
     await field('chargeMs').focus();
     assert.equal(await key(),'chargeMs');
     assert.match(await field('chargeMs').getAttribute('aria-description'),/Space/);
     await setup.locator('[data-default]').tap();
     await tab('players');
     assert(await field('friendlyFire').isDisabled());
-    await help('friendlyFire');
+    await topic('friendlyFire').focus();
+    assert.equal(await key(),'friendlyFire');
+    assert.match(await topic('friendlyFire').getAttribute('aria-description'),/Two teams/);
+    await field('teams').focus();
+    await topic('friendlyFire').hover();
+    assert.equal(await key(),'friendlyFire');
     assert.match(await hint.textContent(),/Two teams/);
     await setup.locator('[data-bot="1"]').focus();
     assert.equal(await key(),'bots');
@@ -43,7 +78,7 @@ async function run(){
     await setup.locator('[data-recipe="1"]').focus();
     assert.equal(await key(),'recipe-1');
     await tab('arsenal');
-    assert.equal(await setup.locator('.s-panel [data-help]').count(),0);
+    await neutral();
     await setup.locator('[data-topic=arm-3]').hover();
     assert.equal(await key(),'arm-3');
     assert.match(await hint.textContent(),/Salvo/);
@@ -52,18 +87,39 @@ async function run(){
     await setup.locator('[data-topic=arm-0]').focus();
     assert.equal(await key(),'arm-0');
     const touch=await page.context().newCDPSession(page);
-    const tile=await setup.locator('[data-topic=arm-1]').boundingBox();
-    await touch.send('Input.dispatchTouchEvent',{type:'touchStart',
-      touchPoints:[{x:tile.x+tile.width/2,y:tile.y+tile.height/2}]});
-    await page.waitForTimeout(500);
-    await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    async function hold(control) {
+      const tile=await control.boundingBox();
+      await touch.send('Input.dispatchTouchEvent',{type:'touchStart',
+        touchPoints:[{x:tile.x+tile.width/2,y:tile.y+tile.height/2}]});
+      await page.waitForTimeout(500);
+      await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    }
+    await hold(topic('arm-1'));
     assert.equal(await key(),'arm-1');
     assert(await setup.locator('[data-arm="1"]').isChecked());
     await field('ammunition').focus();
     assert.equal(await key(),'ammunition');
     await field('stock').hover();
     assert.equal(await key(),'stock');
-    await help('opponent');
+    const economy=setup.locator('[data-group=economy]');
+    await economy.click();
+    await page.evaluate(()=>new Promise(requestAnimationFrame));
+    await neutral();
+    await field('shop').focus();
+    assert.equal(await key(),'shop');
+    await economy.tap();
+    await neutral();
+    assert(await field('credits').isHidden());
+    await tab('tanks');
+    await hold(topic('fallDamage').locator('.s-row > span'));
+    assert.equal(await key(),'fallDamage');
+    assert(await field('fallDamage').isChecked());
+    await tab('presets');
+    await hold(topic('recipe-1'));
+    assert.equal(await key(),'recipe-1');
+    assert.equal(await field('code').inputValue(),draft);
+    await tab('players');
+    await field('opponent').focus();
     assert.equal(await key(),'opponent');
     await tab('worlds');
     await setup.locator('[data-world=paper]').hover();
@@ -82,31 +138,50 @@ async function run(){
         field.value=value;
         field.dispatchEvent(new Event('input',{bubbles:true}));
       };
+      function neutral(section) {
+        if(dialog.querySelector('[data-help], [data-active], .s-hint[data-key]'))
+          throw Error('Unexpected hint on entering '+section);
+      }
       function check(){
-        const targets=dialog.querySelectorAll('[data-help], [data-section=arsenal] .s-fields [data-topic]');
+        const targets=dialog.querySelectorAll('.s-fields [data-topic]');
         for(const target of targets) {
           if(!target.getClientRects().length)continue;
-          if(target.dataset.help) target.click();
-          else target.dispatchEvent(new PointerEvent('pointerover',{bubbles:true,pointerType:'mouse'}));
-          const name=target.dataset.help || target.dataset.topic;
-          const control=target.querySelector('input,select') || target;
+          target.dispatchEvent(new PointerEvent('pointermove',{bubbles:true,pointerType:'mouse'}));
+          const name=target.dataset.topic;
+          const control=target.querySelector('input,select,button') || target;
           if(panel.dataset.key!==name || !panel.querySelector('strong').textContent ||
               panel.querySelector('span').textContent.length<10 || panel.querySelector('canvas').hidden ||
               !control.getAttribute('aria-description')) throw Error('Incomplete hint for '+name);
           seen.add(name);
         }
       }
-      for(const b of dialog.querySelectorAll('[data-page]')) {b.click();check();}
+      function expand(id) {
+        const button=dialog.querySelector('[data-group='+id+']');
+        if(button.getAttribute('aria-expanded')==='false') button.click();
+      }
+      for(const b of dialog.querySelectorAll('[data-page]')) {
+        b.click();
+        if(b.dataset.page==='worlds') continue; // This page previews the chosen world.
+        neutral(b.dataset.page);
+        check();
+        for(const group of dialog.querySelectorAll('[data-group]')) {
+          expand(group.dataset.group);
+          neutral(group.dataset.group);
+          check();
+          group.click();
+          neutral('closing '+group.dataset.group);
+        }
+      }
       tab('presets');
       const original=dialog.querySelector('[name=code]').value;
-      tab('flight');set('wind','steady');check();
-      tab('modes');set('objective','hill');check();set('objective','survival');check();
-      tab('weather');set('weather','storm');check();
+      tab('physics');set('wind','steady');check();
+      tab('match');set('objective','hill');check();set('objective','survival');check();
+      tab('land');expand('weather');set('weather','storm');check();
       for(const id of ['ocean','bell',...Object.keys(featureWorlds)]) {
         tab('worlds');dialog.querySelector('[data-world='+id+']').click();
-        tab('land');check();
+        tab('land');expand('terrain');check();
         if(featureWorlds[id]) {
-          dialog.querySelector('[data-help=worldEffects]').click();
+          dialog.querySelector('[name=worldEffects]').focus();
           if(panel.querySelector('strong').textContent!==featureLabels[id])
             throw Error('Missing world feature for '+id);
         }
@@ -117,16 +192,58 @@ async function run(){
     });
     assert.equal(missing.original,draft);
     assert.deepEqual(missing.keys,[]);
-    await help('worldEffects');
+    await topic('worldEffects').hover();
     assert(await field('worldEffects').isChecked());
     await setup.locator('label:has([name=worldEffects])').tap();
+    await setup.locator('label:has([name=reactions])').tap();
+    await page.setViewportSize({width:320,height:568});
+    for(const id of ['worldEffects','reactions']) {
+      const reset=setup.locator('[data-undo='+id+']');
+      assert(await reset.isVisible());
+      assert(await reset.evaluate(button=>{
+        const label=button.previousElementSibling;
+        return label.scrollWidth<=label.clientWidth && label.querySelector('b').getBoundingClientRect().right<=button.getBoundingClientRect().left;
+      }),id+' overlaps reset on a phone');
+    }
+    await setup.locator('[data-undo=reactions]').tap();
+    assert(!await field('reactions').isChecked());
+    await page.setViewportSize({width:1254,height:706});
     await tab('worlds');
     assert.match(await hint.textContent(),/Ice faults disabled/);
     await setup.locator('[data-default]').tap();
     assert.match(await hint.textContent(),/glowing crack/);
+
+    // Browsing another world should show the same roster as Players, even
+    // before committing the choice. Switching tabs must not replace the field.
+    await setup.locator('[data-world=jungle]').tap();
+    await tab('players');
+    await field('seats').fill('6');
+    await field('opponent').selectOption('cpu');
+    await setup.locator('[data-bot="2"]').tap();
+    const jungle=await preview();
+    await tab('worlds');
+    assert((await preview())===jungle,'World picker replaced the six-tank Jungle preview');
+    const ice=setup.locator('[data-world=glacier]');
+    await ice.hover();
+    const six=await preview();
+    assert(six!==jungle);
+    assert.equal(await setup.locator('[data-world=jungle]').getAttribute('aria-pressed'),'true');
+    await setup.locator('h3').hover();
+    assert((await preview())===jungle,'Leaving the list must restore the selected world');
+    await ice.tap();
+    assert((await preview())===six,'Selecting a world must match its hover preview');
+    await tab('players');
+    assert.equal(await field('seats').inputValue(),'6');
+    assert((await preview())===six,'World selection and Players must show the same six tanks');
+    await field('seats').fill('5');
+    const five=await preview();
+    assert(five!==six);
+    await tab('worlds');
+    assert((await preview())===five,'World picker must reflect the updated five-tank roster');
     assert.equal(await gameState(),paused);
     await setup.locator('[data-start]').tap();
     assert.deepEqual(await page.evaluate(()=>[game.rules.world,game.hazards.feature.kind]),['glacier','glacier']);
+    assert.deepEqual(await page.evaluate(()=>[game.tanks.length,game.rules.bots]),[5,26]);
     assert.deepEqual(errors,[]);
     console.log('Sandbox hints cover every setting, all weapon tiles and world features without changing the paused match.');
   } finally { await browser.close(); }

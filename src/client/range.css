@@ -1,0 +1,62 @@
+/* Replace the score strip with live practice controls, above the same
+   playable height as a normal round. */
+#rangeBar {
+  position:absolute;inset:0 0 auto;height:5.72cqw;
+  display:grid;grid-template-columns:1.04fr 1.1fr 1.1fr .85fr auto auto;
+  align-items:center;gap:1cqw;padding:0 1.35cqw;
+  font:700 1.35cqw/1.12 Pixelify,monospace;
+  color:#fff1bd;background:#21192c;border-bottom:.15cqw solid #805169;
+}
+#rangeBar .range-title,#rangeBar .range-score {display:grid;align-items:center;gap:.27em .58em}
+#rangeBar canvas {grid-row:span 2;width:2.55em;height:2.55em;image-rendering:pixelated;cursor:default}
+#rangeBar .range-title {grid-template-columns:auto 1fr}
+#rangeBar strong {font-size:1.18em;color:#ffce26}
+#rangeBar small {color:#ebc0b9;font-size:.86em}
+#rangeBar .range-score {text-align:center}
+#rangeBar label {display:grid;grid-template-columns:1fr auto;align-items:center;padding-inline:.75cqw;cursor:pointer}
+#rangeBar output {color:#ffda5c}
+#rangeBar input {
+  appearance:none;grid-column:span 2;margin:0;height:1.28em;font:inherit;
+  background:linear-gradient(#805669,#805669) center / 100% .26em no-repeat;
+}
+#rangeBar input::-webkit-slider-thumb {
+  appearance:none;width:.8em;height:1em;background:#ffce26;
+  border-top:.17em solid #fff3be;border-bottom:.17em solid #ce691d;
+}
+#rangeBar input::-moz-range-thumb {width:.8em;height:1em;border:none;background:#ffce26;border-radius:0}
+#rangeBar input:disabled {opacity:.55;cursor:default}
+#rangeBar input:focus-visible {outline:.11em solid #fff1bd}
+#rangeBar button {
+  background:#39283f;border:.1em solid #84617a;min-height:2.3em;padding:.35em 1em;
+  color:#ffdc80;touch-action:manipulation;
+}
+#rangeBar button:is(:hover,:focus-visible) {color:#221a2d;background:#ffce26;border-color:#ffe780}
+#rangePause {width:23em}
+#rangePause header button {line-height:1.15}
+#rangePause #freshTargets {width:100%;margin:1em 0;justify-content:space-between}
+#freshTargets b {color:#efbca9}
+#freshTargets[aria-pressed=true] b {color:#85f3bd}
+#rangePause .sun {width:100%}
+#rangePause footer button {flex:1}
+@media (max-height:320px) {
+  #rangePause {padding:.8em}
+  #rangePause #freshTargets {margin-block:.65em}
+  #rangePause footer {margin-top:.55em;padding-top:.45em}
+}
+@media (orientation:landscape) and (max-width:760px) {
+  #rangeBar {font-size:1.65cqw;gap:.7cqw;padding-inline:.7cqw}
+  #rangeBar strong {font-size:1em}
+  #rangeBar button {min-height:2.7em;padding-inline:.65em}
+}
+@media (orientation:portrait) {
+  #rangeBar {
+    top:auto;bottom:calc(100% - 5.72cqw);height:27cqw;
+    font-size:2.78cqw;grid-template-columns:1fr 1fr;gap:.8cqw 3cqw;
+    padding:1.5cqw 3cqw;
+  }
+  #rangeBar .range-score {grid-row:1;grid-column:2}
+  #rangeBar label {padding:0}
+}
+@media (max-aspect-ratio:3/4) {
+  #rangeBar {font-size:3.4cqw;height:34cqw;padding-block:2.4cqw}
+}

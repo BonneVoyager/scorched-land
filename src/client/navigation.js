@@ -100,6 +100,13 @@ function drawNavigator() {
     const {x,radius}=game.objective;
     g.fillStyle='#ffcb4644';g.fillRect(sx(x-radius),0,sx(2*radius),h);
   }
+  // Mark the landing spot even while the parachute is above the minimap.
+  for(const c of game.supplies) {
+    const x=sx(c.x), y=Math.max(11,sy(support(c.x)));
+    g.fillStyle='#130b22';g.fillRect(x-5,y-10,10,10);
+    g.fillStyle=cargoColors[c.kind];g.fillRect(x-3,y-8,6,6);
+    g.fillStyle='#130b22';g.fillRect(x-1,y-6,2,2);
+  }
   for(const t of game.tanks) if(t.health) {
     const x=sx(t.x),y=sy(t.y);
     if(t===current()) {

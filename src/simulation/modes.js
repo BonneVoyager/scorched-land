@@ -115,6 +115,7 @@ function objectiveResult() {
       if(t.fuel<full) t.fuel=Math.min(t.fuel+80,full);
     }
     setupEnemy();
+    clearWrecksAt(game.tanks[1].x);
     o.spawnAt=game.time;
     o.reinforced=true;
     emit('sound','turn');
@@ -157,6 +158,7 @@ function takeTurn(seat,newCycle) {
   if(newCycle) {
     updateWind();
     environmentTurn();
+    supplyTurn();
   }
   if(game.rules.objective==='hill') {
     const capacity=tankStats(t,game.rules).fuel;

@@ -59,7 +59,7 @@ function refresh() {
   updateFuel();
   clearFuelWarning();
   $('ability').disabled=!canAim()||current().used||!game.rules.abilities;
-  document.title='Scorched Land · '+WORLD_NAMES[game.rules.world];
+  document.title='Scorched Land · '+(game.practice?'Firing range':WORLD_NAMES[game.rules.world]);
   const ability=abilities[current().ability];
   $('ability').textContent=!game.rules.abilities?'Off':current().disabled?'Jammed':current().used?(current().anchored?'Anchored':'Used'):ability.name;
   $('ability').dataset.hint=ability.hint+' [E]';
@@ -135,40 +135,6 @@ document.addEventListener('visibilitychange',()=>{
   if(document.hidden) {game.drive=0;cancelHold();}
 });
 
-function menuLabels() {
-  const size=fieldWidth()===W?'':' · '+game.rules.mapSize+' · '+fieldWidth()+' px';
-  $('mapName').textContent=game.map.name+size+(game.map.seed?' · #'+game.map.seed:'')+(game.daily?' · '+game.daily:'');
-  $('score').textContent=game.score.map((n,i)=>teamName(i)+' '+n).join('  ·  ')+'  ·  First to '+game.rules.wins;
-  $('matchSetup').querySelector('span').textContent=(game.daily?'Daily':game.rules.mode)+'  ›';
-  $('classic').hidden=!game.map.seed || game.rules.terrain==='classic';
-  $('classic').textContent=game.rules.world==='desert'?'Classic map':'Classic ridge';
-  $('sound').textContent='Sound · '+(sfx.muted?'Off':'On');
-  $('mode').textContent=game.rules.seats>2 || game.rules.bots ? 'Players · '+game.rules.seats+' ›' :
-    game.cpu?'Opponent · CPU':'Local · 2P';
-  $('mode').disabled=!!game.daily;
-  $('replay').disabled=!lastShot || !['aim','round','over'].includes(game.phase);
-}
-
-const roundDone=()=>game.phase==='over'||game.phase==='round';
-function showMenu() {
-  cancelHold();
-  game.drive=0;
-  $('toast').hidden=true;
-  closeTools();
-  game.paused=true;
-  menu.querySelector('h1').textContent=roundDone()?game.result:'Scorched Land';
-  $('guide').hidden=roundDone();
-  $('guide').querySelector('p').textContent=game.objective.kind==='classic'?
-    'Hold Space or Fire to charge. Release to shoot. High arcs drift farther in the wind.':objectiveHints[game.objective.kind];
-  $('garageOpen').hidden=game.phase==='round';
-  $('garageOpen').textContent=game.round===1 && !game.turn && game.phase==='aim'?
-    (shopOpen(game.rules)?'Garage & shop':'Garage'):'New match · Garage';
-  $('resume').textContent=game.phase==='round'?(shopOpen(game.rules)?'Shop & next round':'Next round'):game.phase==='over'?'Rematch':'Resume';
-  menuLabels();
-  if(!menu.open) menu.showModal();
-  $('resume').focus({preventScroll:true});
-}
-
 function resume() {
   leaveTitle();
   game.paused=false;
@@ -193,67 +159,19 @@ function workshop(between) {
   },showMenu);
 }
 
-$('mode').onclick=()=>{
-  if(game.rules.seats>2 || game.rules.bots) return editMatch('sandbox','players');
-  game.cpu=!game.cpu;
-  if(auto() && game.phase==='aim') prepareCPU();
-  menuLabels();
-  sfx.play('select');
-};
 function mute() {
   sfx.toggle();
-  menuLabels();
   if (!menu.open) notify(sfx.muted?'Sound off':'Sound on');
   sfx.play('select');
 }
-$('sound').onclick=mute;
-$('reset').onclick=restartMatch;
 function newMatch(seed,rules) {
   resetGame(seed,freshRoster(game.players,rules),'',rules);
   resume();
 }
-$('newMap').onclick=()=>game.rules.mode==='casual'?newMatch(newCasualSeed(),CASUAL):
-  newMatch(newSeed(),normalizeRules({...game.rules,battlefield:'',
-    terrain:game.rules.terrain==='classic'?'random':game.rules.terrain}));
-$('classic').onclick=()=>{
-  const desert=game.rules.world==='desert';
-  newMatch(desert?0:game.seed,desert && game.rules.mode==='casual'?CASUAL:
-    normalizeRules({...game.rules,mode:'sandbox',terrain:'classic',battlefield:''}));
-};
 function startEditedMap(seed,rules,cpu) {
   game.cpu=cpu;
   newMatch(seed,rules);
 }
-$('editMap').onclick=()=>{
-  menu.close();
-  openEditor(startEditedMap,showMenu);
-};
-function editMatch(mode,page) {
-  menu.close();
-  openSetup((seed,rules,cpu)=>{
-    game.cpu=cpu;
-    newMatch(seed,rules);
-  },showMenu,mode,page);
-}
-$('worlds').onclick=()=>editMatch('sandbox','worlds');
-$('matchSetup').onclick=()=>editMatch(game.rules.mode,'flight');
-$('daily').onclick=()=>{
-  const date=new Date().toISOString().slice(0,10);
-  const seed=Math.floor(Date.parse(date)/86400000);
-  game.cpu=true;
-  resetGame(seed,freshRoster(),date);
-  resume();
-};
-$('garageOpen').onclick=()=>workshop(false);
-$('resume').onclick=()=>{
-  if(game.phase==='round' && !shopOpen(game.rules)) {nextRound(game.players);resume();}
-  else if(game.phase==='round') workshop(true);
-  else if(game.phase==='over') restartMatch();
-  else resume();
-};
-$('replay').onclick=()=>{
-  if(beginReplay()) resume();
-};
 function finishReplay() {
   restoreMatch();
   refresh();
@@ -264,15 +182,6 @@ $('replayStop').onclick=finishReplay;
 $('maps').onclick=()=>{
   if(game.replaying) finishReplay();
   else showMenu();
-};
-menu.oncancel=e=>{
-  e.preventDefault();
-  if(!roundDone()) resume();
-};
-menu.onclick=e=>{
-  if(e.target!==menu || roundDone()) return;
-  const b=menu.getBoundingClientRect();
-  if(e.clientX<b.left || e.clientX>b.right || e.clientY<b.top || e.clientY>b.bottom) resume();
 };
 
 function activate() {
@@ -452,6 +361,7 @@ function frame(now) {
   if(titleOpen && !reduceMotion.matches) drawTitle(now);
   if(!game.paused) {
     pump(now);
+    if(game.practice) firingRange.update();
     if(game.phase==='replayEnd') {finishReplay(); requestAnimationFrame(frame);return;}
     updateFuel();
     if(!current().fuel && !$('left').disabled) {
@@ -478,6 +388,7 @@ function frame(now) {
 function start() {
   prepareArt();
   initTitle();
+  initPauseMenu();
   const params=new URLSearchParams(location.search);
   const seed=params.get('seed'), world=params.get('world'), size=params.get('size');
   const settings={};
@@ -487,7 +398,6 @@ function start() {
     Object.keys(settings).length?settings:CASUAL);
   lastPhase=game.phase;
   lastTurn=game.turn;
-  menuLabels();
   refresh();
   if(!params.has('seed') && !params.has('world') && !settings.mapSize) titleMenu();
   requestAnimationFrame(frame);

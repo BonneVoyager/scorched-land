@@ -147,15 +147,17 @@ async function run() {
         expect(sky>width*height*.05 && sky<width*height*.95,'sky or foreground missing in '+name);
       }
       for(const id of worlds) {
-        find('[data-page=worlds]').click();
         const button='[data-world='+id+']';
+        if(!find(button)) find('[data-page=worlds]').click();
         checkPreview(button+' canvas',id+' thumbnail');
         find(button).focus();
         checkPreview('aside canvas',id+' hover');
         find(button).click();
         find('[data-page=land]').click();
         checkPreview('aside canvas',id+' sidebar');
-        find('[data-help=worldEffects]').click();
+        const terrain=find('[data-group=terrain]');
+        if(terrain.getAttribute('aria-expanded')==='false') terrain.click();
+        find('[name=worldEffects]').focus();
         checkPreview('.s-hint canvas',id+' hint');
       }
       find('[data-mode=casual]').click();

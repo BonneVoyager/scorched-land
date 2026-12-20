@@ -71,7 +71,11 @@ async function run() {
     await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{
       value:{writeText:code=>window.copiedField=code}
     }));
-    const open=async()=>{await page.click('#maps');await page.click('#editMap');};
+    const open=async()=>{
+      await page.click('#maps');
+      await page.click('#home');
+      await page.click('#titleEditor');
+    };
     const el=name=>page.locator('#editor [data-'+name+']');
     const click=name=>el(name).click();
     const read=async()=>{
@@ -141,7 +145,7 @@ async function run() {
     await click('back');
     assert.equal(await page.evaluate(()=>JSON.stringify(game)),paused,'preview did not change the live match');
 
-    await page.click('#editMap');
+    await page.click('#titleEditor');
     await click('load');
     await click('play');
     const {seed,rules,land,hazards,environment}=await page.evaluate(()=>game);
@@ -160,7 +164,9 @@ async function run() {
     await open();
     assert.equal(await read(),code);
     await page.keyboard.press('Escape');
-    assert(await page.locator('#menu').isVisible());
+    assert(await page.locator('#titleResume').isVisible());
+    await page.click('#titleResume');
+    assert.equal(await page.evaluate(()=>!game.paused && game.rules.battlefield),code);
 
     await page.goto(url);
     await page.clock.runFor(64);

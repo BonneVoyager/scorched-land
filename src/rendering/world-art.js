@@ -107,14 +107,10 @@ function fieldPreview(width) {
     else drawAtmosphere(picture);
     drawEnvironment(picture);
     for(const tank of tanks) {
-      const index=tank.seat%2, sprite=sprites[index], sheet=tankSheet(tank,index);
       if(tank.boss) drawKiln(picture,tank,false);
       picture.save();
-      picture.translate(tank.x-sprite.x,tank.y-sprite.y);
-      for(const part of ['body','gun']) {
-        const patch=sprite[part+'Patch'];
-        cut(picture,sprite[part],()=>picture.drawImage(sheet,...patch,...patch));
-      }
+      picture.translate(tank.x,tank.y);
+      drawTankModel(picture,tank);
       picture.restore();
       if(tank.boss) drawKiln(picture,tank,true);
     }

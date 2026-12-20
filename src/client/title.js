@@ -186,7 +186,17 @@ function leaveTitle() {
   shotCamera.reset();
   render();
 }
+function preferencePage(controls) {
+  $('p-toggles').inert=controls;
+  $('guide').inert=!controls;
+  $('p-audio').setAttribute('aria-pressed',!controls);
+  $('p-keys').setAttribute('aria-pressed',controls);
+}
 function showPreferences() {
+  const kind=titleOpen?'classic':game.objective.kind;
+  $('guide').querySelector('p').textContent=kind==='classic'?
+    'Hold Space or Fire to charge. Release to shoot. High arcs drift farther in the wind.':objectiveHints[kind];
+  preferencePage(false);
   syncPreferences();
   $('preferences').showModal();
 }
@@ -200,6 +210,7 @@ function syncPreferences() {
 }
 function initTitle() {
   titleScene=previewScene(0);
+  firingRange.init();
   const book=$('modeBook');
   for(const [key,icon] of Object.entries({hill:6,survival:4,volley:3,boss:11})) {
     const b=document.createElement('button');
@@ -218,8 +229,7 @@ function initTitle() {
   }
   for(const d of [book,$('preferences')]) {
     d.onkeydown=e=>e.stopPropagation();
-    for(const b of d.querySelectorAll('[data-close]')) b.onclick=()=>{d.close();menuLabels();};
-    d.addEventListener('close',()=>menuLabels());
+    for(const b of d.querySelectorAll('[data-close]')) b.onclick=()=>d.close();
   }
   $('modeStart').onclick=()=>{
     const {seed,rules,cpu}=bookSelection();
@@ -228,9 +238,8 @@ function initTitle() {
   };
   $('modeCustomize').onclick=()=>{
     book.close();
-    openSetup(startEditedMap,showBook,'sandbox','modes',bookSelection());
+    openSetup(startEditedMap,showBook,'sandbox','match',bookSelection());
   };
-  $('home').onclick=()=>titleMenu(!roundDone());
   $('titleResume').onclick=resume;
   $('quick').onclick=()=>{
     game.cpu=true;
@@ -239,10 +248,16 @@ function initTitle() {
   };
   $('titleModes').onclick=()=>{bookSeed=newSeed();showBook();};
   $('partners').onchange=()=>showPlaybook(chosenMode);
-  $('titleSandbox').onclick=()=>openSetup(startEditedMap,()=>{},'sandbox','modes');
+  $('titleSandbox').onclick=()=>openSetup(startEditedMap,()=>{},'sandbox','match');
   $('titleEditor').onclick=()=>openEditor(startEditedMap,()=>{});
-  $('titleDaily').onclick=()=>$('daily').click();
-  $('titleOptions').onclick=$('options').onclick=showPreferences;
+  $('titleDaily').onclick=()=>{
+    const date=new Date().toISOString().slice(0,10);
+    resetGame(Math.floor(Date.parse(date)/86400000),undefined,date);
+    resume();
+  };
+  $('titleOptions').onclick=showPreferences;
+  $('p-audio').onclick=()=>preferencePage(false);
+  $('p-keys').onclick=()=>preferencePage(true);
   for(const b of $('preferences').querySelectorAll('[data-setting]')) b.onclick=()=>{
     if(b.dataset.setting==='camera') shotCamera.toggle();
     if(b.dataset.setting==='music') sfx.toggleMusic();

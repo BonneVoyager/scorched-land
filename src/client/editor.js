@@ -142,7 +142,8 @@ function openEditor(onPlay,onBack) {
       }
       game={map,rules:{...r,weather:'off'},land:map.ridge.slice(),time:0,turn:0,round:1,
         active:0,phase:'aim',scars:[],score:live.score.slice(),tanks:live.players.map((p,i)=>({
-          seat:i,color:paints[p.paint],health:1,x:spawnX(map,i),dir:i%2?-1:1
+          seat:i,color:paints[p.paint],health:1,x:spawnX(map,i),dir:i%2?-1:1,
+          chassis:p.chassis,angle:i%2?33:56
         }))};
       initHazards();
       applyBattlefield(field);

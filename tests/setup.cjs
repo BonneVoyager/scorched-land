@@ -15,6 +15,10 @@ async function run(){
     const find=selector=>page.locator(selector);
     const tap=selector=>find(selector).tap();
     const tab=name=>tap('[data-page='+name+']');
+    const group=async name=>{
+      const button=find('#setup [data-group='+name+']');
+      if(await button.getAttribute('aria-expanded')==='false') await button.tap();
+    };
     const field=name=>find('#setup [name='+name+']');
     const key=k=>page.keyboard.press(k);
     const time=new Date('2026-01-01T00:00:00Z');
@@ -54,8 +58,13 @@ async function run(){
     await tap('#maps');
     assert(await find('#menu').isVisible());
     const paused=await get('JSON.stringify(game)');
+    await tap('#p-match');
     await tap('#matchSetup');
     await tap('header [data-mode=sandbox]');
+    assert.equal(await find('#setup').getAttribute('data-section'),'match');
+    await tab('physics');
+    assert.deepEqual(await find('#setup nav [data-page]').evaluateAll(tabs=>tabs.map(b=>b.dataset.page)),
+      ['match','players','land','physics','tanks','arsenal']);
     await field('wind').selectOption('off');
     assert(await field('windLimit').isHidden());
     assert(await field('steadyWind').isHidden());
@@ -66,27 +75,31 @@ async function run(){
     // Escape opens the same menu. World defaults follow selection until edited.
     await key('Escape');
     assert(await find('#menu').isVisible());
+    await tap('#p-match');
     await tap('#worlds');
     const world=id=>tap('[data-world='+id+']');
     assert.equal(await find('[data-world] canvas').count(),10);
     await world('moon');
-    await tab('flight');
+    await tab('physics');
     assert.equal(await field('gravity').inputValue(),'60');
     assert.equal(await field('wind').inputValue(),'off');
     await field('gravity').fill('100');
     await field('wind').selectOption('shot');
     await tab('land');
+    await group('terrain');
     assert(!await field('water').isChecked());
     await field('terrain').selectOption('mesa');
     await tab('worlds');
     await world('jungle');
     await tab('land');
+    await group('terrain');
     assert(await field('water').isChecked());
     await tap('label:has([name=water])');
     await tab('worlds');
     for(const [id,feature,other] of [['ocean','plumes','resonance'],['bell','resonance','plumes']]) {
       await world(id);
       await tab('land');
+      await group('terrain');
       assert(await field(other).isHidden());
       assert(await field(feature).isChecked());
       await tap('label:has([name='+feature+'])');
@@ -94,6 +107,7 @@ async function run(){
     }
     await world('jungle');
     await tab('land');
+    await group('terrain');
     assert(!await field('water').isChecked());
     await tab('worlds');
     await world('moon');
@@ -107,6 +121,7 @@ async function run(){
     assert.deepEqual(await get('[game.map.name,game.wind,game.rules.gravity,game.rules.terrain]'),
       ['Earthrise Array',0,60,'random']);
     await tap('#maps');
+    await tap('#p-match');
     await tap('#worlds');
     assert(await find('[data-world=moon][aria-pressed=true]').isVisible());
     await world('bell');
@@ -119,22 +134,28 @@ async function run(){
 
     // Match setup opens in the current mode. Switch to Sandbox to edit wind.
     await key('Escape');
+    await tap('#p-match');
     await tap('#matchSetup');
     assert(await find('#setup [data-mode=casual][aria-pressed=true]').isVisible());
     await tap('[data-back]');
     await tap('#resume');
     await tap('#maps');
+    await tap('#p-match');
     await tap('#matchSetup');
     await tap('header [data-mode=sandbox]');
+    assert.equal(await find('#setup').getAttribute('data-section'),'match');
+    await tab('physics');
     assert(await field('wind').isVisible());
     // The following fixed High Mesa volley requires desert terrain.
     await tab('worlds');
     await world('desert');
-    await tab('flight');
+    await tab('physics');
     await field('wind').selectOption('steady');
     await field('steadyWind').fill('-12');
     await field('chargeMs').fill('1000');
     await field('gravity').fill('90');
+    await tap('[data-roster]');
+    assert.equal(await find('#setup').getAttribute('data-section'),'players');
     await field('opponent').selectOption('local');
     await tab('match');
     await field('wins').fill('5');
@@ -151,6 +172,7 @@ async function run(){
     assert.equal(await timer.inputValue(),'0');
     await tap('[data-timer]');
     assert.equal(await timer.inputValue(),'37');
+    await tab('land');
     await field('seed').fill('0');
     await tap('[data-start]');
     assert(await field('seed').isVisible());
@@ -164,9 +186,11 @@ async function run(){
     await tab('arsenal');
     await tap('[data-arm="1"]');
     await field('ammunition').selectOption('unlimited');
-    await tab('economy');
+    await group('economy');
+    assert.match(await find('.s-shop-note').innerText(),/limited ammunition/i);
     assert(await field('credits').isDisabled());
     await tab('land');
+    await group('terrain');
     await field('terrain').selectOption('mesa');
     await field('relief').fill('75');
     for(const k of ['water','gas','slides','lava']) await tap('label:has([name='+k+'])');
@@ -181,6 +205,8 @@ async function run(){
     assert.equal(await field('gravity').inputValue(),'60');
     await tab('presets');
     await tap('[data-load="1"]');
+    assert.equal(await find('#setup').getAttribute('data-section'),'match');
+    await tab('physics');
     assert.equal(await field('gravity').inputValue(),'90');
     await tab('match');
     assert.equal(await timer.inputValue(),'37');
@@ -226,7 +252,9 @@ async function run(){
     await advance(32);
     await key('Escape');
     assert.match(await find('#score').innerText(),/first to 5/i);
+    await tap('#p-match');
     await tap('#reset');
+    await tap('#p-ok');
     assert.deepEqual(await get('game.rules'),save.rules);
     await tap('#maps');
     await tap('#garageOpen');
@@ -239,12 +267,24 @@ async function run(){
     assert.equal(await get('game.round'),2);
     assert.deepEqual(await get('game.rules'),save.rules);
 
-    for(const viewport of [{width:844,height:390},{width:390,height:844}]) {
+    // Changing the number of fields must not move the next tap target.
+    const setupFrame=()=>find('#setup').evaluate(dialog=>{
+      const anchors=dialog.querySelectorAll('header,aside canvas,[data-page],.s-title,.s-hint,footer,[data-start]');
+      return [dialog,...anchors].map(el=>{
+        const {x,y,width,height}=el.getBoundingClientRect();
+        return [x,y,width,height];
+      });
+    });
+    for(const viewport of [{width:1609,height:905},{width:844,height:390},{width:390,height:844}]) {
       await page.setViewportSize(viewport);
       await tap('#maps');
+      await tap('#p-match');
       await tap('#matchSetup');
-      for(const name of ['match','tanks','arsenal','economy','worlds','land','presets','flight']) {
+      const frame=await setupFrame();
+      const pages=await find('#setup [data-page]').evaluateAll(tabs=>tabs.map(b=>b.dataset.page));
+      for(const name of pages) {
         await tab(name);
+        assert.deepEqual(await setupFrame(),frame,name+' moved setup at width '+viewport.width);
         if(name==='match') {
           await timer.fill('300');
           await tap('[data-timer]');
@@ -254,11 +294,14 @@ async function run(){
         }
         assert(await find('#setup').evaluate(d=>d.scrollWidth===d.clientWidth && d.scrollHeight===d.clientHeight),name+' layout');
       }
+      await tap('header [data-mode=casual]');
+      assert.deepEqual(await setupFrame(),frame,'Casual moved setup at width '+viewport.width);
       await tap('[data-back]');
       await tap('#resume');
     }
     await tap('#maps');
-    await tap('#daily');
+    await tap('#home');
+    await tap('#titleDaily');
     assert(await get('game.cpu && game.daily && game.rules.mode==="casual" && game.rules.wins===3'));
     assert.deepEqual(errors,[]);
     console.log('Sandbox editing, presets, offline play, mobile layout and browser/room parity passed.');

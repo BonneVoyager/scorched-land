@@ -83,7 +83,7 @@ function resetGame(seed, players, daily='', settings=CASUAL) {
   if(daily || players?.length!==rules.seats) players=freshRoster(daily?[]:players||[],rules);
   liveMatch=null;
   game={cpu:daily?true:game.cpu,seed,rules,players:structuredClone(players),initial:structuredClone(players),
-    score:Array(rules.teams==='sides'?2:rules.seats).fill(0),round:1,daily,revision:game.revision||0};
+    score:Array(rules.teams==='sides'?2:rules.seats).fill(0),stats:players.map(newStatistics),round:1,daily,revision:game.revision||0};
   startRound(seed);
 }
 function nextRound(players) {
@@ -106,7 +106,7 @@ function startRound(seed) {
     active:opener==='alternate'?(game.round-1)%game.players.length:Number(opener==='second'),
     clock:0,turnStart:0,
     charge:null,drive:0,paused:false,replaying:false,time:0,shake:0,result:'',plan:null,wave:null,
-    shots:[],labels:[],scars:[],revision:game.revision+1,
+    shots:[],labels:[],scars:[],supplies:[],wrecks:[],notices:[],revision:game.revision+1,
     tanks:game.players.map((p,i)=>{
       const spec=tankStats(p,game.rules);
       const equipment=game.rules.gear?p.gear:-1;
@@ -126,6 +126,7 @@ function startRound(seed) {
   initObjective();
   updateWind();
   initEnvironment();
+  supplyTurn();
   emit('clear');
   if(auto()) prepareCPU();
 }
@@ -201,9 +202,10 @@ function dealDamage(t,amount,cause='',owner=game.active) {
   t.shield-=absorbed;
   const loss=Math.min(t.health,Math.round((amount-absorbed)*(t.gear===1 ? .8 : 1)));
   t.health-=loss;
+  recordDamage(t,loss,absorbed,cause,owner);
   emit('sound','hit');
   game.labels.push({x:t.x,y:t.y-90,age:0,loss,absorbed,cause,owner});
-  if(!t.health) emit('blast',t.x,t.y-30,130);
+  if(!t.health) createWreck(t);
 }
 
 // Capture the state just before triggering a volley. Replay runs the exact
@@ -219,6 +221,9 @@ function fire() {
   launchGun(t);
 }
 function launchGun(t) {
+  const row=game.stats[t.seat];
+  row.shots++;
+  row.origin=t.x;
   classFire(t);
   if(t.ammo[t.weapon]>0) t.ammo[t.weapon]--;
   game.drive=0;
@@ -273,6 +278,7 @@ function endTurn() {
   if(game.objective.kind==='volley' && !game.objective.firing) return lockVolley(true);
   if(resolveEnvironment()) return;
   hazardTurnEnd();
+  for(const tank of game.tanks) delete tank.displacedBy;
   if(game.replaying) {
     game.phase='replayEnd';
     return;
@@ -301,7 +307,9 @@ function tick() {
     t.recoil=Math.max(0,t.recoil-dt*4);
     settleTank(t,dt);
   }
+  tickWrecks(dt);
   tickTactics();
+  tickSupplies(dt);
   tickEnvironment(dt);
   if(game.phase==='aim') {
     if(!current().health) {

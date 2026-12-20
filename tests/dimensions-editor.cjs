@@ -84,7 +84,11 @@ async function run() {
     const url=pathToFileURL(path.resolve(__dirname,'../index.html')).href;
     await page.goto(url+'?world=jungle&seed=123');
     await page.clock.runFor(64);
-    const open=async()=>{await page.click('#maps');await page.click('#editMap');};
+    const open=async()=>{
+      await page.click('#maps');
+      await page.click('#home');
+      await page.click('#titleEditor');
+    };
     const item=name=>page.locator('#editor [data-'+name+']');
     const click=name=>item(name).click();
     const read=async()=>{

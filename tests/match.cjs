@@ -17,7 +17,42 @@ async function run(){
     await page.goto(pathToFileURL(path.resolve(__dirname,'../dist/Scorched-Land.html')).href+'?seed=54521');
     await page.waitForFunction(()=>game.time>0);
     await tap('#maps');
+    const paused=await get('JSON.stringify(game)');
+    const rootActions=()=>page.locator('#menu button:visible').evaluateAll(buttons=>buttons.map(b=>b.id));
+    const initial=['p-stats','resume','garageOpen','p-match','p-settings','home'];
+    assert.deepEqual(await rootActions(),initial);
+    assert.equal(await get('document.activeElement.id'),'resume');
+    assert.match(await page.innerText('#pauseLabel'),/paused/i);
+    assert.match(await page.innerText('#p-scores'),/mica.*rust/is);
+    for(const [width,height] of [[320,568],[568,320],[390,844],[844,390],[1254,706]]) {
+      await page.setViewportSize({width,height});
+      assert(await page.locator('#menu').evaluate(d=>
+        d.scrollHeight===d.clientHeight && d.scrollWidth===d.clientWidth),'pause overflow at '+width);
+    }
+
+    // Esc should back out one level at a time without advancing the match.
+    await tap('#p-match');
+    for(const action of ['reset','newMap','classic']) {
+      await tap('#'+action);
+      assert(await page.isVisible('#p-ok'));
+      assert.equal(await get('document.activeElement.id'),'p-cancel');
+      if(action==='newMap') await tap('#p-cancel');
+      else await key('Escape');
+      assert.equal(await get('document.activeElement.id'),action);
+    }
+    await key('Escape');
+    assert.deepEqual(await rootActions(),initial);
+    await tap('#p-settings');
+    await tap('#p-keys');
+    assert.match(await page.innerText('#guide'),/space/i);
+    await tap('#p-audio');
+    assert(await page.isVisible('#preferences [data-setting=sound]'));
+    await key('Escape');
+    await menu();
+    assert.equal(await get('JSON.stringify(game)'),paused);
+    await tap('#p-match');
     await tap('#mode');
+    await tap('#p-back');
     await tap('#garageOpen');
     await tap('[data-paint="2"]');
     await tap('[data-buy="1"]');
@@ -43,6 +78,10 @@ async function run(){
     const state='JSON.stringify([game.players,game.score,game.tanks,game.land,game.hazards])';
     await key('Escape');
     const before=await get(state);
+    assert.deepEqual(await rootActions(),['p-stats','resume','replay','p-match','p-settings','home']);
+    await tap('#p-match');
+    assert(await page.isVisible('#garageOpen'));
+    await tap('#p-back');
     await tap('#replay');
     assert(await get('game.replaying'));
     await get('for(let i=0;i<1400 && game.replaying;i++)tick()');
@@ -54,6 +93,9 @@ async function run(){
       await get('dealDamage(game.tanks[1],200);endTurn()');
       await menu();
       assert.equal(await get('game.score[0]'),i);
+      assert.match(await page.innerText('#resume'),i<3?/shop.*next round/i:/rematch/i);
+      await key('Escape');
+      assert(await page.isVisible('#resume'),'Escape must not skip the result screen');
       if(i<3) {
         const seed=await get('game.map.seed');
         await tap('#resume');
@@ -69,11 +111,16 @@ async function run(){
     assert.deepEqual(await get('[game.score,game.round,game.map.seed]'),[[0,0],1,54521]);
     await page.setViewportSize({width:844,height:390});
     await tap('#maps');
-    await tap('#daily');
+    await tap('#home');
+    await tap('#titleDaily');
     assert(await get('game.cpu && game.daily'));
     const daily=await get(state);
     await tap('#maps');
-    await tap('#daily');
+    await tap('#p-match');
+    assert(await page.isHidden('#mode'));
+    await tap('#p-back');
+    await tap('#home');
+    await tap('#titleDaily');
     assert.equal(await get(state),daily);
     assert.deepEqual(errors,[]);
     console.log('Garage, two-player inventory, replay, shop, rematch and daily duel passed.');

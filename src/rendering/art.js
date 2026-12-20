@@ -205,8 +205,6 @@ function tankSheet(t,index) {
 function tank(t) {
   if(!t.health) return;
   if(t.boss) drawKiln(ctx,t,false);
-  const index=t.dir===1?0:1;
-  const s=sprites[index], b=barrel(t), sheet=tankSheet(t,index);
   const x=Math.round(t.x), y=Math.round(t.y);
   ctx.save();
   ctx.translate(x,y);
@@ -222,32 +220,7 @@ function tank(t) {
       ctx.fillRect(Math.round(65*Math.cos(a))-2,Math.round(-65*Math.sin(a))-3,4,3);
     }
   }
-  // Draw in local coordinates so barrel rotation stays centered as tracks move.
-  const scale=t.boss?1.27:[1,.85,1.14][t.chassis];
-  ctx.save();
-  ctx.translate(b.pinX-t.x,b.pinY-t.y);
-  ctx.rotate(b.rotation);
-  ctx.translate(-Math.round(9*t.recoil*t.dir),Math.round(8*t.recoil));
-  const pinX=s.x+b.pinX-t.x,pinY=s.y+b.pinY-t.y;
-  ctx.translate(-pinX,-pinY);
-  const [gx,gy,gw,gh]=s.gunPatch;
-  cut(ctx,s.gun,()=>ctx.drawImage(sheet,gx,gy,gw,gh,gx,gy,gw,gh));
-  ctx.restore();
-  ctx.scale(scale,1);
-  ctx.translate(-s.x,-s.y);
-  const [bx,by,bw,bh]=s.bodyPatch;
-  cut(ctx,s.body,()=>{
-    ctx.drawImage(sheet,bx,by,bw,bh,bx,by,bw,bh);
-    if(t.gear===1) {
-      for(let j=-38;j<=35;j+=13){
-        ctx.fillStyle='#82718b';ctx.fillRect(s.x+j,s.y-34,11,11);
-        ctx.fillStyle='#ecc692';ctx.fillRect(s.x+j,s.y-34,11,3);
-      }
-    }
-    const offset=Math.floor(t.x/2)%9;
-    ctx.fillStyle=t.gear===2?'#f2c56a':'#a3988d';
-    for(let j=-44;j<=35;j+=9) ctx.fillRect(s.x+j+offset,s.y-5,5,3);
-  });
+  drawTankModel(ctx,t);
   ctx.restore();
   if(t.boss) drawKiln(ctx,t,true);
   else if(t.chassis) {
@@ -255,6 +228,36 @@ function tank(t) {
     classHardware(ctx,t,hasClass(t,t.chassis));
     ctx.restore();
   }
+}
+
+// The atlas contains two different illustrations for the score portraits.
+// On the field, mirror one painted model around the centre of its tracks.
+function drawTankModel(g,t) {
+  const s=sprites[0], sheet=tankSheet(t,0);
+  g.save();
+  g.scale(t.dir,1);
+  g.save();
+  g.translate(gunMount.x,gunMount.y);
+  g.rotate(barrel(t).rotation);
+  if(t.recoil) g.translate(-Math.round(9*t.recoil),Math.round(8*t.recoil));
+  g.translate(-s.x-gunMount.x,-s.y-gunMount.y);
+  cut(g,s.gun,()=>g.drawImage(sheet,...s.gunPatch,...s.gunPatch));
+  g.restore();
+  g.scale(t.boss?1.27:[1,.85,1.14][t.chassis],1);
+  g.translate(-s.x,-s.y);
+  cut(g,s.body,()=>{
+    g.drawImage(sheet,...s.bodyPatch,...s.bodyPatch);
+    if(t.gear===1) {
+      for(let j=-38;j<=35;j+=13){
+        g.fillStyle='#82718b';g.fillRect(s.x+j,s.y-34,11,11);
+        g.fillStyle='#ecc692';g.fillRect(s.x+j,s.y-34,11,3);
+      }
+    }
+    const offset=Math.floor(t.x/2)%9;
+    g.fillStyle=t.gear===2?'#f2c56a':'#a3988d';
+    for(let j=-44;j<=35;j+=9) g.fillRect(s.x+j+offset,s.y-5,5,3);
+  });
+  g.restore();
 }
 
 function guide(t) {
@@ -445,11 +448,14 @@ function render() {
   }
   const view=ctx.getTransform();
   terrain(view);
+  drawWrecks(ctx);
+  drawSupplies(ctx);
   game.tanks.forEach(tank);
   if(game.tanks.length>2) for(const t of game.tanks) if(t.health) tankTag(t);
   game.tanks.forEach(classFeedback);
   if(game.phase==='aim') guide(current());
   fx.draw(ctx,game.wind);
+  drawNotices(ctx);
   game.labels.forEach((l,i)=>{
     ctx.globalAlpha=clamp((1.32-l.age)*3,0,1);
     const fall=l.cause==='fall', label=(fall?'FALL  ':'')+(l.loss?'−'+l.loss:'BLOCK');

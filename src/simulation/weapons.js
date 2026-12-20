@@ -20,19 +20,19 @@ const weapons = [
   {name:'Roller', family:'Strike',color:'#ff9f3c',price:45,damage:37,radius:78,
     hint:'Chase tanks downhill',detail:'Lands on a slope and follows the ground into cover. Aim uphill of a target.'},
   {name:'Harpoon', family:'Control',color:'#a3f6eb',price:35,damage:18,radius:50,
-    hint:'Pull a tank toward you',detail:'Hook a tank and drag it toward your position. Pull it off a ledge or into lava.'},
+    hint:'Pull a tank or crate',detail:'Drag a tank off a ledge or reel a supply crate across a gap.'},
   {name:'Frost', family:'Terrain',color:'#9deeff',price:40,damage:0,radius:154,
-    hint:'Freeze pools and slopes',detail:'Freeze water into breakable ice and cool lava to stone. Pushes slide farther on ice.'},
+    hint:'Freeze pools and mines',detail:'Freeze water, cool lava to stone and put mines to sleep until the ice breaks.'},
   {name:'Magma', family:'Control',color:'#ff5f32',price:35,damage:0,radius:68,
     hint:'Deny low ground',detail:'Pour lava down the slope. Tanks in it take damage each turn. Water quenches it.'},
   {name:'Deluge', family:'Control',color:'#5eb4ff',price:35,damage:0,radius:80,
     hint:'Flood a valley',detail:'Douse lava or flood a route to double fuel costs and set up an Arc shot.'},
   {name:'Arc', family:'Strike',color:'#fff987',price:50,damage:34,radius:56,
-    hint:'Electrify one pool',detail:'Hits everyone touching the connected water. Dry hits only deal 12 damage.'},
+    hint:'Electrify one pool',detail:'Shock tanks and trigger mines through connected water. Dry hits deal 12 damage.'},
   {name:'EMP', family:'Control',color:'#df94ff',price:40,damage:0,radius:168,
     hint:'Disable equipment',detail:'Jams class powers, gear and abilities this round. Clears shields and nearby mines.'},
   {name:'Shockwave', family:'Control',color:'#ff95bd',price:35,damage:6,radius:200,
-    hint:'Push tanks off ledges',detail:'Throws tanks away from impact without a crater. Aim beyond a tank to launch it back.'},
+    hint:'Push tanks off ledges',detail:'Push tanks and crates away. Break frozen pools without digging a crater.'},
   {name:'Mine', family:'Utility',color:'#fb654f',price:35,damage:41,radius:106,
     hint:'Trap a route',detail:'Arms next turn. Drive near it and lose the rest of your turn. EMP clears it safely.'},
   {name:'Blink', family:'Utility',color:'#75f3b5',price:60,damage:0,radius:0,
@@ -89,6 +89,26 @@ function connectedWater(from) {
   return [lo,hi];
 }
 
+// Shatter load-bearing ice, keeping the slick coating on dry slopes.
+// erodeCover returns the exact frozen volume and exposes the layer below.
+function shatterPool(x,y,r,owner) {
+  let broken=false;
+  const h=game.hazards;
+  onSurface(x,r,i=>{
+    const ice=h.cover[i];
+    if(ice?.kind!=='ice' || !ice.frozen || Math.hypot(i*CELL-x,game.land[i]-y)>r) return;
+    erodeCover(i,game.land[i],ice.bottom);
+    game.land[i]=ice.bottom;
+    game.scars[i]=game.time;
+    broken=true;
+  });
+  if(!broken) return;
+  h.steps=48;
+  game.revision++;
+  checkSources();
+  battleNotice(x,y-95,'ICE BREAK','#b0faff',owner);
+}
+
 function conduct(p,direct,pulse) {
   // A direct hit conducts through the tracks. A miss must land in the
   // water itself. A nearby puddle behind a dry sill is a separate circuit.
@@ -96,12 +116,23 @@ function conduct(p,direct,pulse) {
   const from=direct?poolContact('water',direct.x,direct.y):
     p.y>=ground(p.x)-game.hazards.depth[i]?i:-1;
   pulse.pool=connectedWater(from);
+  let chained=false;
   for(const t of game.tanks) {
     if(!t.health || !canHit(t,p.owner)) continue;
     const connected=pulse.pool && poolContact('water',t.x,t.y,...pulse.pool)>=0;
-    if(connected) dealDamage(t,weapons[13].damage,'arc',p.owner);
+    if(connected) {
+      dealDamage(t,weapons[13].damage,'arc',p.owner);
+      if(t.team!==game.tanks[p.owner]?.team) chained=true;
+    }
     else if(t===direct || Math.hypot(t.x-p.x,t.y-24-p.y)<pulse.r) dealDamage(t,12,'arc',p.owner);
   }
+  // Follow the original pool, even if the first blast opens a spillway.
+  // A dry sill or an ice plug separates the circuits.
+  if(!pulse.pool) return;
+  const [lo,hi]=pulse.pool;
+  const mines=game.hazards.mines.filter(m=>!m.spent && !isIcy(m.x) && m.x>=lo*CELL && m.x<(hi+1)*CELL);
+  for(const mine of mines) detonateMine(mine);
+  if(mines.length || chained) battleNotice(p.x,p.y-108,mines.length?'CHAIN FUSE':'CONDUCTION','#fff987',p.owner);
 }
 
 function blink(p,pulse) {
@@ -114,6 +145,7 @@ function blink(p,pulse) {
     if(Math.abs(floor-ground(x-34))>52 || Math.abs(floor-ground(x+34))>52) continue;
     pulse.from={x:t.x,y:t.y};
     pulse.x=t.x=x;
+    clearWrecksAt(x);
     pulse.y=t.y=floor;
     t.slide=t.fall=0;
     t.chuteOpen=false;
@@ -133,9 +165,15 @@ function tacticalImpact(p,direct) {
   }
   const pulse={x:p.x,y:p.y,at:game.time,index:p.weapon,r:w.radius};
   switch(p.weapon) {
-    case 6: case 7: case 10:
+    case 6: case 7:
       buildSurface(p.x,w.radius,p.weapon);
       break;
+    case 10: {
+      const live=h.mines.filter(m=>!m.spent && !isIcy(m.x));
+      buildSurface(p.x,w.radius,p.weapon);
+      if(live.some(m=>isIcy(m.x))) battleNotice(p.x,p.y-86,'MINE FROZEN','#bcfaff',p.owner);
+      break;
+    }
     case 11: case 12: {
       const sign=p.weapon===11?-1:1;
       let melted=false;
@@ -162,7 +200,7 @@ function tacticalImpact(p,direct) {
     case 13:
       conduct(p,direct,pulse);
       break;
-    case 14:
+    case 14: {
       for(const t of game.tanks) {
         if(!t.health || !canHit(t,p.owner) || Math.hypot(t.x-p.x,t.y-24-p.y)>w.radius) continue;
         t.shield=0;
@@ -171,8 +209,12 @@ function tacticalImpact(p,direct) {
         t.used=true;
         t.disabled=true;
       }
-      h.mines=h.mines.filter(m=>Math.hypot(m.x-p.x,m.y-p.y)>w.radius);
+      const removed=h.mines.filter(m=>!m.spent && Math.hypot(m.x-p.x,m.y-p.y)<=w.radius);
+      h.mines=h.mines.filter(m=>!removed.includes(m));
+      const row=game.stats[p.owner??game.active];
+      if(row) row.disarmed+=removed.length;
       break;
+    }
     case 16:
       h.mines.push({x:p.x,y:ground(p.x),owner:p.owner??game.active,turn:game.turn,spent:false,
         parked:game.tanks.map(t=>t.x)});
@@ -200,7 +242,7 @@ function tickTactics() {
   for(const mine of h.mines) {
     if(mine.spent) continue;
     mine.y=ground(mine.x);
-    if(mine.turn===game.turn) continue;
+    if(mine.turn===game.turn || isIcy(mine.x)) continue;
     // A mine under a stationary tank threatens its next move. It must
     // never detonate on the unrelated player whose turn starts next.
     const victim=game.tanks.find(t=>t.health && canHit(t,mine.owner) &&

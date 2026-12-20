@@ -99,8 +99,7 @@ button:focus-visible { outline: 2px solid #fff3c9; outline-offset: -2px }
   padding: .48em;
 }
 .box button { display:block; width:100%; padding: .32em .45em; text-align:center; }
-.box button:is(:hover,:focus-visible), .box button.primary { background:#ffce26; color:#211a2e }
-.box button.primary:hover { background:#fff1bd }
+.box button:is(:hover,:focus-visible) { background:#ffce26; color:#211a2e }
 #adjust, #toast { position: absolute; transform: translateX(-50%); bottom: 13% }
 #adjust { left:39%; width: max(29cqw,205px) }
 #adjust div { display:flex; align-items:center; gap:.4em; margin-top:.26em }
@@ -108,19 +107,11 @@ button:focus-visible { outline: 2px solid #fff3c9; outline-offset: -2px }
 input { accent-color:#ffcc19; width:100%; min-width:0; cursor:pointer; touch-action:none }
 #toast { left:50%; top:11%; bottom:auto; padding:.25em .7em; pointer-events:none; font-size:max(12px,1.44cqw) }
 dialog::backdrop { background:#100b20a8 }
-#menu { width: min(90vw, 19.5em); padding: 1em; max-height:94dvh }
-h1 { margin:0 0 .35em; font-size:1.92em; line-height:1; color:#ffce26; text-shadow:0 .09em #9c3e32 }
-#guide { border-block: 2px solid #7d6673; margin:.7em 0; padding:.7em 0; font-size:.84em }
 p { margin:0 0 .5em }
-#guide div { display:grid; grid-template-columns: 1fr 1fr 1fr 1fr; align-items:center; gap:.5em; margin:.3em 0; text-align:left }
-kbd { font:inherit; color:#ffcd2a; text-align:center }
-#resume { margin-top:.5em }
 @media (max-width: 490px) {
   #hud #fire { top:88%; height:10% }
 }
 [hidden] { display:none !important }
-#mapName { font-size:.83em; color:#ffcd2a }
-#menu { font-size:clamp(13px,min(1.65cqw,3.8dvh),32px);width:min(90vw,21em) }
 @media (max-width:510px) {
   #adjust {left:50%!important}
 }
@@ -150,18 +141,6 @@ kbd { font:inherit; color:#ffcd2a; text-align:center }
   #fuel.empty { animation:empty-fuel .5s ease-in-out 2 }
   @keyframes empty-fuel { 85%,100% { background-color:transparent; box-shadow:none } }
 }
-#matchOpts {display:grid; grid-template-columns:1fr 1fr; gap:.33em}
-#menu .match-buttons {display:grid;grid-template-columns:32% 1fr;gap:.33em;margin-bottom:.38em}
-#menu .match-buttons #matchSetup {margin:0;font-size:.86em;padding-inline:.5em;align-items:center}
-#menu #worlds {background:#ffc928;border:2px solid #ffc928;color:#221c2e;padding:.4em .2em}
-#menu #worlds:hover {background:#fff1bd;border-color:#fff1bd}
-#matchOpts button {border:1px solid #79586b; font-size:.84em; padding:.48em .2em}
-#matchOpts button:disabled {opacity:.48;cursor:default}
-#matchOpts button:disabled:hover {background:none;color:inherit}
-#matchOpts button:enabled:hover {border-color:#ffce26}
-#matchOpts #garageOpen {border-color:#ffca30}
-#menu {width:min(94vw,23.5em);font-size:clamp(12px,min(1.63cqw,3.55dvh),32px)}
-#score {color:#ffd54d;letter-spacing:.04em}
 #replayStop { position:absolute;top:11%;left:50%;transform:translateX(-50%);font-size:max(12px,1.3cqw) }
 @media (pointer:coarse) {
   #hud .drive-target, #hud #maps, #hud #ability { top:88%;height:9% }

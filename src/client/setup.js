@@ -1,25 +1,28 @@
 // The editor owns a draft. Only Start hands the seed and canonical rules to
 // the game. A shared preset carries seat assignments but no tank builds.
 const openSetup=(()=>{
-  const pages={
-    modes:['Game modes','objective','holdTurns','waves','classPowers'],
-    weather:['Weather','weather','forecastInterval','reactions'],
-    players:['Players','seats','teams','friendlyFire','personality','bots'],
-    match:['Match','wins','starter','turnSeconds'],
-    worlds:['Worlds'],
-    land:['Terrain','mapSize','terrain','relief','gas','slides','water','lava','plumes','resonance','worldEffects'],
-    flight:['Wind & flight','wind','steadyWind','windLimit','gravity','chargeMs'],
-    physics:['Physics','walls','ceiling','drag','knockback','materials'],
-    tanks:['Tanks','hull','fuel','gear','abilities','fallDamage'],
-    arsenal:['Arsenal','weapons','ammunition','stock'],
-    economy:['Economy','shop','credits','income'],
-    presets:['Presets']
+  // The same sections drive navigation, change indicators and resets.
+  const sections={
+    match:{name:'Match',fields:['objective','holdTurns','waves','wins','starter','turnSeconds']},
+    players:{name:'Players',fields:['seats','teams','opponent','personality','friendlyFire','difficulty','bots']},
+    land:{name:'Battlefield',fields:['mapSize','seed','supplies'],groups:['terrain','weather']},
+    physics:{name:'Physics',fields:['wind','steadyWind','windLimit','gravity','chargeMs'],groups:['advanced']},
+    tanks:{name:'Tanks',fields:['hull','fuel','classPowers','gear','abilities','fallDamage']},
+    arsenal:{name:'Arsenal',fields:['weapons','ammunition','stock'],groups:['economy']}
   };
+  const groups={
+    terrain:{name:'Terrain & hazards',fields:['terrain','relief','gas','slides','water','lava','plumes','resonance','worldEffects','reactions','wrecks']},
+    weather:{name:'Weather',fields:['weather','forecastInterval']},
+    advanced:{name:'Advanced physics',fields:['walls','ceiling','drag','knockback','materials']},
+    economy:{name:'Economy',fields:['shop','credits','income']}
+  };
+  const sectionKeys=section=>[...section.fields,...(section.groups||[]).flatMap(id=>groups[id].fields)];
   const labels={
     mapSize:'Map size',seed:'Match seed',worldEffects:'World feature',bots:'Tank controls',opponent:'Opponents',
     objective:'Objective',holdTurns:'Points to win',waves:'Waves',weather:'Forecast',
     forecastInterval:'Turns per event',reactions:'Field reactions',classPowers:'Class powers',
     seats:'Tanks',teams:'Teams',friendlyFire:'Friendly fire',personality:'CPU style',
+    difficulty:'CPU skill',supplies:'Supply drops',wrecks:'Wreck cover',
     walls:'Side walls',ceiling:'Ceiling',drag:'Air drag',knockback:'Knockback',materials:'Rock & sand',
     wind:'Wind changes',steadyWind:'Wind direction',windLimit:'Max wind',gravity:'Gravity',chargeMs:'Full charge',
     wins:'Rounds to win',starter:'First turn',turnSeconds:'Turn timer',hull:'Hull health',fuel:'Fuel supply',
@@ -33,6 +36,8 @@ const openSetup=(()=>{
     weather:['Off','Dynamic cycle','Thunderstorms','Shifting current','Volcanic eruptions'],
     teams:['Free for all','Two teams'],
     personality:['Mixed','Sniper','Engineer','Hunter','Gambler'],
+    difficulty:['Rookie','Standard','Veteran'],
+    supplies:['Off','Standard','Frequent'],
     walls:['Open','Solid','Bounce','Wrap around'],ceiling:['Open','Solid','Bounce'],
     wind:['Off','Steady','Every round','Every two turns','Every shot'],
     starter:['Alternate','Mica','Rust'],
@@ -102,6 +107,9 @@ const openSetup=(()=>{
   };
   function row(key,draftWorld) {
     const field=ruleFields[key], label='<span>'+(key==='worldEffects'?featureLabels[draftWorld]||labels[key]:labels[key])+'</span>', id='name="'+key+'"';
+    if(key==='seed') return '<label class="s-row">Match seed<input name="seed" inputmode="numeric" maxlength="6" pattern="[0-9]{1,6}" required><button data-random>Reroll</button></label>';
+    if(key==='opponent') return '<label class="s-row">'+label+'<select name="opponent" aria-label="Opponents"><option value="cpu">CPU</option>'+
+      '<option value="local">Local</option><option value="mixed" hidden disabled>Mixed</option></select></label>';
     if(key==='turnSeconds') return `<div class="s-row">
       <label for="turnSeconds">${labels[key]}</label>
       <input id="turnSeconds" name="turnSeconds" type="number" inputmode="numeric" required
@@ -125,7 +133,22 @@ const openSetup=(()=>{
     return row(key,draftWorld);
   }
 
-  return function openSetup(onCommit,onCancel,mode=game.rules.mode,page='flight',initial) {
+  function sectionBody(section,world) {
+    const render=keys=>keys.map(key=>panel(key,world)).join('');
+    let html=render(section.fields);
+    for(const id of section.groups||[]) {
+      const {name,fields}=groups[id];
+      let body=id==='terrain'
+        ? render(fields.slice(0,2))+'<div class="s-hazards">'+render(fields.slice(2))+'</div>'
+        : render(fields);
+      if(id==='economy') body='<div class="s-shop-note" hidden></div>'+body;
+      html+='<button data-group="'+id+'" aria-controls="group-'+id+'" aria-expanded="false">'+name+
+        '<small></small><i aria-hidden="true"></i></button><div class="s-group" id="group-'+id+'" hidden>'+body+'</div>';
+    }
+    return html;
+  }
+
+  return function openSetup(onCommit,onCancel,mode=game.rules.mode,page='match',initial) {
     let draft={...(initial?.rules||game.rules),mode:'sandbox'};
     // Infer overrides from saved rules. In this draft even edits that happen to
     // match an intermediate world's defaults must survive the next switch.
@@ -148,25 +171,30 @@ const openSetup=(()=>{
     let timerSeconds=draft.turnSeconds||30;
     // Zero is the game's classic-map shortcut. Sandbox exposes classic by name.
     const casualSeed=newCasualSeed(), opening=casualRules(casualSeed);
-    let seed=initial?.seed||game.seed||newSeed();
+    const openingSeed=initial?.seed||game.seed||newSeed();
+    let seed=openingSeed;
     if(!initial && !game.seed && draft.world==='desert' && draft.terrain==='random') draft.terrain='classic';
     const dialog=document.createElement('dialog');
     dialog.id='setup';
     dialog.setAttribute('aria-labelledby','setupTitle');
     dialog.innerHTML=`
       <header><h2 id="setupTitle">Match setup</h2>
+        <button data-page="presets">Presets</button>
         <div class="s-modes"><button data-mode="casual">Casual</button><button data-mode="sandbox">Sandbox</button></div>
       </header>
       <div class="s-grid">
         <aside>
-          <canvas width="284" height="132" aria-hidden="true"></canvas>
-          <nav aria-label="Sandbox categories">${Object.entries(pages).map(([k,[name]])=>
-            '<button data-page="'+k+'">'+name+'</button>').join('')}</nav>
+          <button data-page="worlds" aria-label="Change world">
+            <canvas width="568" height="264" aria-hidden="true"></canvas>
+            <span><b></b><small>Change world <i aria-hidden="true"></i></small></span>
+          </button>
+          <nav aria-label="Sandbox categories">${Object.entries(sections).map(([k,{name}])=>
+            '<button data-page="'+k+'"><span>'+name+'</span><small></small></button>').join('')}</nav>
         </aside>
         <section class="s-panel">
           <div class="s-title"><h3></h3>
             <div class="s-arm-actions"><button data-mask="1">HE only</button><button data-mask="all">All</button></div>
-            <button data-default>Reset tab</button></div>
+            <button data-default>Reset section</button></div>
           <div class="s-fields"></div>
           <div class="s-hint" role="note">
             <canvas width="160" height="72" aria-hidden="true"></canvas>
@@ -176,23 +204,33 @@ const openSetup=(()=>{
       </div>
       <footer>
         <button data-back>Back</button>
-        <div class="s-opponent"><label>Opponents <select name="opponent"><option value="cpu">CPU</option>
-          <option value="local">Local</option><option value="mixed" hidden disabled>Custom</option></select></label></div>
+        <div class="s-opponent"></div>
+        <button data-roster aria-label="Edit players"><span></span> <span></span><i aria-hidden="true"></i></button>
         <button data-start>Start match</button>
       </footer>`;
     document.querySelector('main').append(dialog);
     const find=selector=>dialog.querySelector(selector);
     const all=selector=>dialog.querySelectorAll(selector);
     const fields=find('.s-fields'), hint=find('.s-hint');
-    const opponent=find('[name=opponent]');
-    let cpu=initial?.cpu??game.cpu;
+    const expanded={};
+    const openingCPU=initial?.cpu??game.cpu;
+    let cpu=openingCPU, casualCPU=cpu;
     const opponentMask=()=>(1<<draft.seats)-2;
     const botSeats=()=>cpu?opponentMask():draft.bots|(isCoop(draft)?2:0);
     function showSeats() {
       const {seats,teams}=draft, bots=botSeats();
       const coop=isCoop(draft);
-      const allCPU=mode==='casual'?cpu:bots===opponentMask();
-      opponent.value=allCPU?'cpu':mode==='sandbox' && bots!==(coop?2:0)?'mixed':'local';
+      const allCPU=mode==='casual'?casualCPU:bots===opponentMask();
+      const opponent=find('[name=opponent]');
+      if(opponent) {
+        opponent.value=allCPU?'cpu':mode==='sandbox' && bots!==(coop?2:0)?'mixed':'local';
+        opponent.disabled=mode==='sandbox' && coop && seats===2;
+      }
+      const count=seatNames.filter((_,i)=>bots & (1<<i)).length;
+      const roster=find('[data-roster]');
+      roster.firstElementChild.textContent=(seats-count)+' Human'+(seats-count===1?'':'s');
+      roster.querySelector('span + span').textContent=count+' CPU';
+      roster.setAttribute('aria-label','Edit players, '+roster.textContent);
       for(const b of all('[data-bot]')) {
         const i=+b.dataset.bot;
         const bot=!!(bots & (1<<i));
@@ -208,22 +246,73 @@ const openSetup=(()=>{
       for(const heading of all('.s-seats strong')) heading.hidden=teams!=='sides'||coop;
     }
     let speed=0;
-    const guide=setupGuide(dialog,labels,recipes,drawWorld,()=>({rules:draft,seed,bots:botSeats(),speed,previewRules}));
-    const preview=find('aside canvas').getContext('2d');
+    const preview=find('aside canvas');
+    const sample=createFieldSample(preview);
+    // Both committed and hovered worlds use the current Sandbox draft.
+    // Keep the fixed illustrations for thumbnails, guide diagrams and Casual.
+    function showPreview(r) {
+      find('aside b').textContent=WORLD_NAMES[r.world];
+      if(mode==='casual') {
+        sample.cancel();
+        drawWorld(preview,r.world);
+      } else sample.update(seed,r);
+    }
+    const guide=setupGuide(dialog,labels,recipes,{drawWorld,showPreview},
+      ()=>({rules:draft,seed,bots:botSeats(),speed,previewRules}));
     function animate(now) {
       if(!dialog.open) return;
       if(mode==='sandbox') guide.animate(now);
-      if(!reduceMotion.matches && (mode==='casual'?opening.world==='desert':page==='flight' && draft.world==='desert')) {
-        preview.imageSmoothingEnabled=false;
-        preview.drawImage(valley.canvas,602,278,584,270,0,0,284,132);
-        preview.drawImage(scene.canvas,1015,547,225,100,0,91,284,126);
-        drawWindsock(preview,101,now/1000,speed,()=>105);
-      }
       requestAnimationFrame(animate);
     }
     function showWorld() {
       for(const b of all('[data-world]')) b.setAttribute('aria-pressed',b.dataset.world===draft.world);
+      updateSummary();
       guide.show('world-'+draft.world,true);
+    }
+    function updateSummary() {
+      showSeats();
+      const casual=mode==='casual', r=casual?opening:draft;
+      const total=weapons.filter((_,i)=>allowedWeapon(r,i)).length;
+      const summaries={
+        match:'First to '+r.wins,players:r.seats+' tanks',land:WORLD_NAMES[r.world],
+        physics:r.gravity+'% gravity',tanks:r.hull+'% hull',arsenal:total===1?'HE only':total+' weapons'
+      };
+      const defaults=normalizeRules({world:r.world});
+      const changed=key=>{
+        if(casual) return false;
+        if(key==='seed') return seed!==openingSeed;
+        if(key==='opponent') return botSeats()!==(openingCPU?opponentMask():isCoop(draft)?2:0);
+        if(key==='bots') return false;
+        return r[key]!==defaults[key];
+      };
+      for(const button of all('nav [data-page]')) {
+        const id=button.dataset.page;
+        button.lastElementChild.textContent=summaries[id];
+        button.toggleAttribute('data-modified',sectionKeys(sections[id]).some(changed));
+      }
+      for(const button of all('[data-undo]')) {
+        const id=button.dataset.undo;
+        const control=button.parentElement.querySelector('[name]');
+        button.disabled=control.disabled || (!changed(id) && !control.matches(':invalid'));
+      }
+      for(const b of all('[data-group]')) {
+        const id=b.dataset.group, open=expanded[page]===id;
+        b.setAttribute('aria-expanded',open);
+        b.nextElementSibling.hidden=!open;
+        const count=groups[id].fields.filter(changed).length;
+        const text={
+          terrain:r.battlefield?'Custom map':'World default'+(r.water?' · Water on':''),
+          weather:'Off',advanced:'Open walls',economy:shopOpen(r)?r.credits+' credits · +'+r.income:'Shop closed'
+        };
+        b.querySelector('small').textContent=count?count+(count===1?' change':' changes'):text[id];
+      }
+      const note=find('.s-shop-note');
+      if(note) {
+        note.hidden=r.weapons!==1 && r.ammunition!=='unlimited';
+        note.textContent=r.weapons===1?'Shop closed. Enable a special weapon to buy ammunition.':
+          'Shop closed. Choose limited ammunition to buy extra rounds.';
+      }
+      showPreview(r);
     }
     function renderPage() {
       const casual=mode==='casual', presets=!casual && page==='presets';
@@ -231,13 +320,14 @@ const openSetup=(()=>{
       dialog.dataset.section=casual?'casual':page;
       all('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',mode===b.dataset.mode));
       all('[data-page]').forEach(b=>b.setAttribute('aria-pressed',!casual && page===b.dataset.page));
-      find('h3').textContent=casual?'Casual duel':pages[page][0];
+      find('h3').textContent=casual?'Casual duel':presets?'Presets':page==='worlds'?'Choose world':sections[page].name;
       find('[data-default]').hidden=casual||presets;
-      find('[data-default]').textContent=page==='worlds'?'World defaults':'Reset tab';
+      find('[data-default]').textContent=page==='worlds'?'World defaults':'Reset section';
       find('.s-arm-actions').hidden=casual || page!=='arsenal';
-      if(!casual && page!=='worlds') drawWorld(preview.canvas,draft.world);
+      find('.s-opponent').hidden=!casual;
+      find('.s-opponent').innerHTML=casual?row('opponent'):'';
+      find('[data-roster]').hidden=casual;
       if(casual) {
-        drawWorld(preview.canvas,opening.world);
         fields.innerHTML=`
           <p>First to three wins. Play a new world each round and take turns going first.</p>
           <div class="s-info"><span>First world</span>${WORLD_NAMES[opening.world]}</div>
@@ -265,26 +355,19 @@ const openSetup=(()=>{
         }
         find('[name=code]').value=encode();
       } else {
-        const keys=pages[page].slice(1);
-        fields.innerHTML=(page==='land'?
-          keys.slice(0,3).map(panel).join('')+'<div class="s-hazards">'+keys.slice(3).map(key=>panel(key,draft.world)).join('')+'</div>':
-          keys.map(panel).join(''))+
-          (page==='match'?'<label class="s-row">Match seed<input name="seed" inputmode="numeric" maxlength="6" pattern="[0-9]{1,6}" required><button data-random>Reroll</button></label>':'');
-        if(page==='match') find('[name=seed]').value=seed;
+        fields.innerHTML=sectionBody(sections[page],draft.world);
+        if(page==='land') find('[name=seed]').value=seed;
         if(page==='arsenal') all('.s-weapons canvas').forEach((canvas,i)=>
           drawWeaponIcon(canvas.getContext('2d'),i,0,0,canvas.width));
         for(const el of fields.querySelectorAll('[name]')) {
           if(el.type==='checkbox') el.checked=draft[el.name];
           else if(el.name!=='seed') el.value=draft[el.name];
         }
-        sync();
       }
-      if(casual || page!=='players') showSeats();
-      if(!casual) {
-        guide.mount(page);
-        if(page==='worlds') showWorld();
-      }
-      dialog.scrollTop=0;
+      if(!casual) guide.mount();
+      if(!casual && page==='worlds') showWorld();
+      else sync();
+      fields.scrollTop=0;
     }
     function sync() {
       const r=draft;
@@ -301,7 +384,7 @@ const openSetup=(()=>{
         const key=el.name;
         if(!ruleFields[key]) continue;
         el.closest('.s-row').hidden=!!hidden[key];
-        el.disabled=(key==='teams' && isCoop(r)) || (key==='personality' && !botSeats()) || (key==='friendlyFire' && r.teams!=='sides') ||
+        el.disabled=(key==='teams' && isCoop(r)) || (['personality','difficulty'].includes(key) && !botSeats()) || (key==='friendlyFire' && r.teams!=='sides') ||
           ((key==='credits'||key==='income') && !shopOpen(r)) ||
           (key==='shop' && (r.ammunition==='unlimited'||r.weapons===1)) ||
           (key==='ammunition' && r.weapons===1);
@@ -321,8 +404,22 @@ const openSetup=(()=>{
         }
       }
       for(const el of all('[data-arm]')) el.checked=allowedWeapon(r,+el.dataset.arm);
-      if(page==='players') showSeats();
+      updateSummary();
       guide.refresh();
+    }
+    // Reset just the chosen controls. Leave unrelated world overrides and
+    // hand-drawn maps intact when changing other sections.
+    function restore(keys) {
+      const defaults=normalizeRules({world:draft.world});
+      for(const k of keys) {
+        if(k==='seed') {seed=openingSeed;continue;}
+        if(k==='opponent') {cpu=openingCPU;draft.bots=0;continue;}
+        if(k==='plumes' && draft.world!=='ocean' || k==='resonance' && draft.world!=='bell' || k==='worldEffects' && !featureLabels[draft.world]) continue;
+        draft[k]=defaults[k];
+        edited.delete(k);
+      }
+      draft.bots&=opponentMask();
+      if(isCoop(draft)) draft.teams='sides';
     }
     const slotKey=n=>'scorched-land.preset.'+n;
     // Rooms and presets use the complete roster. Local duels keep the menu's
@@ -349,26 +446,22 @@ const openSetup=(()=>{
         message('Invalid preset or unsupported version.');
         return;
       }
-      page='flight';
+      page='match';
       renderPage();
     }
     let originalField;
     dialog.oninput=event=>{
       const el=event.target;
-      if(el===opponent) {
-        const code=find('[name=code]');
-        const generated=code && code.value===encode();
+      if(el.name==='opponent') {
+        if(mode==='casual') {casualCPU=el.value==='cpu';return;}
         cpu=el.value==='cpu';
         draft.bots=0;
-        if(mode==='sandbox' && page==='players') sync();
-        if(generated) code.value=encode();
-        guide.refresh();
-        return;
+        return sync();
       }
       if(el.name==='seed') {
         el.setCustomValidity('');
         if(/^\d{1,6}$/.test(el.value) && +el.value>0) { seed=+el.value; draft.battlefield=''; sync(); }
-        else {el.setCustomValidity('Choose a seed from 1 to 999999.');guide.refresh();}
+        else {el.setCustomValidity('Choose a seed from 1 to 999999.');sync();}
         return;
       }
       if(el.name==='turnSeconds' && !el.validity.valid) return sync();
@@ -395,6 +488,7 @@ const openSetup=(()=>{
           if(!edited.has('friendlyFire')) draft.friendlyFire=false;
           if(!edited.has('wins')) draft.wins=1;
           if(el.value==='boss' && draft.seats<3) draft.seats=3;
+          find('[name=wins]').value=draft.wins;
         }
         edited.add(el.name);
       } else return;
@@ -402,10 +496,11 @@ const openSetup=(()=>{
     };
     dialog.onkeydown=e=>e.stopPropagation();
     function finish(start) {
+      sample.cancel();
       dialog.close();
       dialog.remove();
       if(!start) return onCancel();
-      if(mode==='casual') return onCommit(casualSeed,CASUAL,cpu);
+      if(mode==='casual') return onCommit(casualSeed,CASUAL,casualCPU);
       const rules=draft.seats===2?normalizeRules({...draft,bots:0}):resolvedRules();
       onCommit(seed,rules,botSeats()===opponentMask());
     }
@@ -413,10 +508,38 @@ const openSetup=(()=>{
     dialog.onclick=async event=>{
       const b=event.target.closest('button');
       if(!b||b.disabled) return;
-      if(b.dataset.help) return guide.show(b.dataset.help);
       const d=b.dataset;
       sfx.play('select');
       if('back' in d) return finish(false);
+      if(d.group) {
+        const opening=expanded[page]!==d.group;
+        expanded[page]=opening?d.group:null;
+        updateSummary();
+        guide.clear();
+        if(opening) {
+          const end=b.nextElementSibling.getBoundingClientRect().bottom;
+          const box=fields.getBoundingClientRect();
+          fields.scrollTop+=Math.max(0,Math.min(end-box.bottom+3,b.getBoundingClientRect().top-box.top-3));
+        }
+        return;
+      }
+      if(d.undo) {
+        const key=d.undo;
+        const input=find('[name='+key+']');
+        if(key==='mapSize' && draft.battlefield) {
+          input.value=ruleFields.mapSize.value;
+          input.dispatchEvent(new Event('input',{bubbles:true}));
+          input.focus();
+          return;
+        }
+        restore([key]);
+        input.setCustomValidity('');
+        if(input.type==='checkbox') input.checked=draft[key];
+        else if(key!=='opponent') input.value=key==='seed'?seed:draft[key];
+        sync();
+        input.focus({preventScroll:true});
+        return;
+      }
       if('bot' in d) {
         draft.bots=botSeats()^(1<<Number(d.bot));
         cpu=false;
@@ -447,24 +570,18 @@ const openSetup=(()=>{
         draft=previewRules(d.world);
         return showWorld();
       }
-      if(d.mode) mode=d.mode;
+      if(d.mode) {mode=d.mode;page='match';}
       if(d.page) {mode='sandbox';page=d.page;}
+      if('roster' in d) page='players';
       if('default' in d) {
-        if(['match','worlds','land'].includes(page)) draft.battlefield='';
-        const defaults=normalizeRules({world:draft.world});
-        const keys=page==='worlds'?[...Object.keys(WORLD_DEFAULTS[draft.world]),'terrain','relief','plumes','resonance','worldEffects']:pages[page].slice(1);
-        for(const k of keys) {
-          if(k==='plumes' && draft.world!=='ocean' || k==='resonance' && draft.world!=='bell' || k==='worldEffects' && !featureLabels[draft.world]) continue;
-          draft[k]=defaults[k];
-          edited.delete(k);
-        }
-        if(page==='match') seed=game.seed||newSeed();
-        if(isCoop(draft)) draft.teams='sides';
+        if(page==='worlds'||page==='land') draft.battlefield='';
+        restore(page==='worlds'?[...Object.keys(WORLD_DEFAULTS[draft.world]),'terrain','relief','plumes','resonance','worldEffects']:
+          sectionKeys(sections[page]));
       }
       if('recipe' in d) {
         const recipe=recipes[d.recipe][1];
         loadRules({mode:'sandbox',...recipe});
-        page=recipe.seats?'players':'flight';
+        page=recipe.seats?'players':'physics';
       }
       if(d.save || d.load) {
         try {
@@ -488,6 +605,7 @@ const openSetup=(()=>{
       renderPage();
     };
     renderPage();
+    find(mode==='casual'?'header [data-mode=casual]':'[data-page][aria-pressed=true]').autofocus=true;
     dialog.showModal();
     requestAnimationFrame(animate);
   };

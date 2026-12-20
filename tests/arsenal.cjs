@@ -19,7 +19,7 @@ async function run() {
     await page.goto(url+'?seed=123');
     await page.clock.runFor(64);
     await page.keyboard.press('Escape');
-    for(const button of ['#matchSetup','header [data-mode=sandbox]','[data-page=presets]',
+    for(const button of ['#p-match','#matchSetup','header [data-mode=sandbox]','[data-page=presets]',
         '[data-recipe="3"]','[data-page=presets]']) await page.click(button);
     const {seed,rules}=JSON.parse(await page.inputValue('#setup [name=code]'));
     assert.equal(rules.bots,14);
@@ -30,7 +30,8 @@ async function run() {
       assert(room.input(0,{round:1,turn:0,seq:++seq,action}),action.type);
     }
     const compare=async()=>{
-      const keys=['seed','rules','clock','turn','active','score','tanks','players','land','hazards','shots','wind','phase'];
+      const keys=['seed','rules','clock','turn','active','score','tanks','players','land','hazards','shots','wind','phase',
+        'supplies','stats','wrecks','notices'];
       const actual=await page.evaluate(keys=>Object.fromEntries(keys.map(k=>[k,game[k]])),keys);
       const expected=room.snapshot().state;
       for(const key of keys) assert.deepEqual(actual[key],expected[key],'turn '+actual.turn+' '+key);

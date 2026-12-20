@@ -35,7 +35,10 @@ function classDrive(t,distance) {
     if(!h.mines.length) return;
     const before=h.mines.length;
     h.mines=h.mines.filter(m=>m.spent || !canHit(t,m.owner) || Math.hypot(m.x-t.x,m.y-t.y)>104);
-    if(before>h.mines.length) classEvent(t,'DISARMED');
+    if(before>h.mines.length) {
+      game.stats[t.seat].disarmed+=before-h.mines.length;
+      classEvent(t,'DISARMED');
+    }
   } else if(hasClass(t,2)) {
     t.drove=true;
     t.unbraced=true;

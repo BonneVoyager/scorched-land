@@ -69,9 +69,11 @@ async function run() {
     await wait(48);
     await goHome();
     await tap('#titleSandbox');
-    await tap('#setup [data-page=weather]');
+    await tap('#setup [data-page=land]');
+    await tap('#setup [data-group=weather]');
     await page.selectOption('#setup [name=weather]','dynamic');
-    await tap('#setup [name=reactions]');
+    await tap('#setup [data-group=terrain]');
+    await tap('#setup label:has([name=reactions])');
     await tap('#setup [data-start]');
     assert.deepEqual(await get('[game.rules.weather,game.rules.reactions,!!game.environment.forecast]'),['dynamic',true,true]);
     await goHome();
@@ -90,10 +92,13 @@ async function run() {
     };
     assert.ok(await launch()>1.05);
     await esc();
-    await tap('#options');
+    await tap('#p-settings');
     await tap('[data-setting=camera]');
     await tap('#preferences .sun');
+    await wait(32);
+    await tap('#p-match');
     await tap('#reset');
+    await tap('#p-ok');
     assert.equal(await launch(),1);
     await page.reload();
     assert.equal(await get('shotCamera.enabled'),false);

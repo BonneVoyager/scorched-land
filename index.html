@@ -25,6 +25,8 @@
   <link rel="stylesheet" href="src/client/setup.css">
   <link rel="stylesheet" href="src/client/editor.css">
   <link rel="stylesheet" href="src/client/title.css">
+  <link rel="stylesheet" href="src/client/range.css">
+  <link rel="stylesheet" href="src/client/pause.css">
   <script defer src="src/client/audio.js"></script>
   <script defer src="src/rendering/effects.js"></script>
   <script defer src="src/simulation/rules.js"></script>
@@ -39,6 +41,9 @@
   <script defer src="src/simulation/classes.js"></script>
   <script defer src="src/simulation/modes.js"></script>
   <script defer src="src/simulation/worlds.js"></script>
+  <script defer src="src/simulation/statistics.js"></script>
+  <script defer src="src/simulation/supplies.js"></script>
+  <script defer src="src/simulation/wrecks.js"></script>
   <script defer src="src/rendering/terrain-art.js"></script>
   <script defer src="src/rendering/atmosphere.js"></script>
   <script defer src="src/rendering/hazard-art.js"></script>
@@ -46,16 +51,21 @@
   <script defer src="src/rendering/expansion-art.js"></script>
   <script defer src="src/rendering/world-art.js"></script>
   <script defer src="src/rendering/tactical-art.js"></script>
+  <script defer src="src/rendering/supply-art.js"></script>
+  <script defer src="src/rendering/wreck-art.js"></script>
   <script defer src="src/rendering/environment-art.js"></script>
   <script defer src="src/rendering/mode-art.js"></script>
   <script defer src="src/rendering/camera.js"></script>
   <script defer src="src/rendering/art.js"></script>
   <script defer src="src/client/garage.js"></script>
   <script defer src="src/client/setup-guide.js"></script>
+  <script defer src="src/client/field-sample.js"></script>
   <script defer src="src/client/setup.js"></script>
   <script defer src="src/client/editor.js"></script>
   <script defer src="src/client/title.js"></script>
   <script defer src="src/client/navigation.js"></script>
+  <script defer src="src/client/pause.js"></script>
+  <script defer src="src/client/range.js"></script>
   <script defer src="src/client/controls.js"></script>
 </head>
 <body>
@@ -84,8 +94,9 @@
         <button id="titleSandbox">Sandbox</button>
         <button id="titleEditor">Map editor</button>
         <button id="titleDaily">Daily duel</button>
+        <button id="titleRange">Firing range</button>
+        <button id="titleOptions">Options</button>
       </nav>
-      <button id="titleOptions">Options</button>
     </section>
     <dialog id="modeBook" class="book" aria-labelledby="bookName">
       <header><h2 id="bookName">Game modes</h2><button data-close aria-label="Close game modes">×</button></header>
@@ -103,11 +114,25 @@
       </footer>
     </dialog>
     <dialog id="preferences" class="book" aria-labelledby="optionName">
-      <header><h2 id="optionName">Options</h2><button data-close aria-label="Close options">×</button></header>
-      <button data-setting="sound">Master sound <b></b></button>
-      <button data-setting="music">Music <b></b></button>
-      <button data-setting="ambience">World ambience <b></b></button>
-      <button data-setting="camera">Cinematic camera <b></b></button>
+      <header><h2 id="optionName">Settings</h2><button data-close aria-label="Close settings">×</button></header>
+      <div class="p-pages">
+        <button id="p-audio" aria-controls="p-toggles">Audio &amp; camera</button>
+        <button id="p-keys" aria-controls="guide">Controls</button>
+      </div>
+      <div id="p-toggles">
+        <button data-setting="sound">Master sound <b></b></button>
+        <button data-setting="music">Music <b></b></button>
+        <button data-setting="ambience">World ambience <b></b></button>
+        <button data-setting="camera">Cinematic camera <b></b></button>
+      </div>
+      <div id="guide" inert>
+        <p></p>
+        <div><kbd>Space</kbd> Fire <kbd>M</kbd> Sound</div>
+        <div><kbd>A D</kbd> Drive <kbd>↑ ↓</kbd> Aim</div>
+        <div><kbd>Q</kbd> Arsenal <kbd>E</kbd> Ability</div>
+        <div><kbd>F</kbd> Turn <kbd>Esc</kbd> Menu</div>
+        <div><kbd>+ −</kbd> Zoom <kbd>C</kbd> Follow</div>
+      </div>
       <button data-close class="sun">Done</button>
     </dialog>
     <div role="group" id="hud" aria-label="Duel controls">
@@ -147,34 +172,85 @@
       </div>
       <button id="face"></button>
     </section>
-    <dialog id="menu" class="box">
-      <h1>Scorched Land</h1>
-      <p id="score"></p>
-      <div id="guide">
-        <p>Hold Space or Fire to charge. Release to shoot. High arcs drift farther in the wind.</p>
-        <div><kbd>A D</kbd> Drive <kbd>↑ ↓</kbd> Aim</div>
-        <div><kbd>Q</kbd> Arsenal <kbd>E</kbd> Ability</div>
-        <div><kbd>F</kbd> Turn <kbd>Esc</kbd> Menu</div>
+    <dialog id="menu" aria-labelledby="pauseLabel">
+      <div id="pauseRoot">
+        <header class="p-banner">
+          <canvas id="p-sky" width="600" height="196" aria-hidden="true"></canvas>
+          <div class="p-heading">
+            <h1 id="pauseLabel">
+              <svg aria-hidden="true" viewBox="0 0 16 16"><path d="M2 1H6V15H2ZM10 1H14V15H10Z"/></svg>
+              <span>Paused</span>
+            </h1>
+            <div id="p-world">
+              <b></b>
+              <div><small></small>
+                <button id="p-stats" aria-controls="p-report">
+                  <svg aria-hidden="true" viewBox="0 0 16 16"><path d="M1 14V9H4V14ZM6 14V5H9V14ZM11 14V1H14V14Z"/></svg>
+                  Stats
+                </button>
+              </div>
+            </div>
+          </div>
+          <div class="sr" id="score"></div>
+          <div id="p-scores" aria-hidden="true"></div>
+        </header>
+        <div id="p-actions">
+          <button id="resume">
+            <svg aria-hidden="true" viewBox="0 0 16 16"><path d="M3 1H5V2H7V4H10V6H13V7H15V9H13V10H10V12H7V14H5V15H3Z"/></svg>
+            <span>Resume</span><kbd aria-hidden="true">Esc</kbd>
+          </button>
+          <button id="garageOpen" class="p-next">
+            <svg aria-hidden="true" viewBox="0 0 16 16"><path d="M10 0H13V2H11V4H9V6H11V7H12V5H14V3H16V7H15V9H13V10H9V12H7V14H5V16H1V15H0V12H2V10H4V8H6V4H7V2H10Z"/></svg>
+            <span>Garage &amp; shop</span>
+          </button>
+          <button id="replay">
+            <svg aria-hidden="true" viewBox="0 0 16 16"><path d="M0 5H2V3H4V1H6V4H13V5H15V7H16V12H14V14H11V15H5V12H12V11H13V8H12V7H6V10H4V8H2V7H0Z"/></svg>
+            Replay last shot
+          </button>
+          <button id="p-match" class="p-next" aria-controls="p-more">
+            <svg aria-hidden="true" viewBox="0 0 16 16"><path d="M0 2H4V0H7V2H16V4H7V6H4V4H0ZM0 7H10V5H13V7H16V9H13V11H10V9H0ZM0 12H5V10H8V12H16V14H8V16H5V14H0Z"/></svg>
+            Match options
+          </button>
+          <button id="p-settings" class="p-next" aria-haspopup="dialog" aria-controls="preferences">
+            <svg aria-hidden="true" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M6 0H10V2H12V1H14V3H15V5H14V6H16V10H14V12H15V13H13V15H11V14H10V16H6V14H5V15H3V13H1V12H2V10H0V6H2V5H1V3H2V1H4V2H6ZM6 5V6H5V10H6V11H10V10H11V6H10V5Z"/></svg>
+            Settings &amp; controls
+          </button>
+          <button id="home" class="p-next">
+            <svg aria-hidden="true" viewBox="0 0 16 16"><path d="M0 7H2V5H4V3H6V1H10V3H12V5H14V7H16V9H14V15H10V10H6V15H2V9H0Z"/></svg>
+            Main menu
+          </button>
+        </div>
       </div>
-      <p id="mapName"></p>
-      <div class="match-buttons">
-        <button id="worlds">Worlds ›</button>
-        <button id="matchSetup">Match setup <span></span></button>
-      </div>
-      <div id="matchOpts">
-        <button id="garageOpen">Garage &amp; shop</button>
-        <button id="replay">Replay shot</button>
+      <section id="p-report" hidden>
+        <header><h2 id="report-title">Match stats</h2><button id="report-back">Back</button></header>
+        <p id="report-match"></p>
+        <div class="report-columns" aria-hidden="true"><span>Tank</span><span>Hits</span><span>Aim</span><span>DMG</span><span>KOs</span></div>
+        <div id="report-list" role="group" aria-label="Select a tank for details"></div>
+        <section id="report-detail" aria-live="polite">
+          <h3></h3>
+          <dl></dl>
+        </section>
+        <p class="report-note">Select a tank for details. Multiple direct hits from one shot count once.</p>
+      </section>
+      <div class="p-more" id="p-more" hidden>
+        <header><h2 id="p-header">Match options</h2><button id="p-back">Back</button></header>
+        <div id="p-meta"></div>
         <button id="mode"></button>
-        <button id="sound"></button>
-        <button id="daily">Daily duel</button>
         <button id="reset">Restart match</button>
-        <button id="newMap">New terrain</button>
-        <button id="classic">Classic map</button>
-        <button id="editMap">Map editor</button>
-        <button id="options">Audio &amp; camera</button>
-        <button id="home">Main menu</button>
+        <h3>New match</h3>
+        <div id="p-new">
+          <button id="matchSetup">Match setup <span></span></button>
+          <button id="worlds">Change world</button>
+          <button id="newMap">New terrain</button>
+          <button id="classic">Classic map</button>
+        </div>
       </div>
-      <button id="resume" class="primary">Resume</button>
+      <div class="p-more" id="p-ask" hidden>
+        <h2 id="p-alert"></h2>
+        <p id="p-description"></p>
+        <button id="p-cancel">Cancel</button>
+        <button id="p-ok"></button>
+      </div>
     </dialog>
   </main>
 </body>
