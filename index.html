@@ -27,6 +27,7 @@
   <link rel="stylesheet" href="src/client/title.css">
   <link rel="stylesheet" href="src/client/range.css">
   <link rel="stylesheet" href="src/client/pause.css">
+  <link rel="stylesheet" href="src/client/choices.css">
   <script defer src="src/client/audio.js"></script>
   <script defer src="src/rendering/effects.js"></script>
   <script defer src="src/simulation/rules.js"></script>
@@ -57,6 +58,7 @@
   <script defer src="src/rendering/mode-art.js"></script>
   <script defer src="src/rendering/camera.js"></script>
   <script defer src="src/rendering/art.js"></script>
+  <script defer src="src/client/choices.js"></script>
   <script defer src="src/client/garage.js"></script>
   <script defer src="src/client/setup-guide.js"></script>
   <script defer src="src/client/field-sample.js"></script>
@@ -108,7 +110,7 @@
         </section>
       </div>
       <footer>
-        <label>Play with <select id="partners"><option value="cpu">CPU</option><option value="local">Local players</option></select></label>
+        <label>Play with <select id="partners" aria-label="Play with"><option value="cpu">CPU</option><option value="local">Local players</option></select></label>
         <button id="modeCustomize">Customize</button>
         <button id="modeStart" class="sun">Start match</button>
       </footer>

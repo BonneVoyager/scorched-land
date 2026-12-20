@@ -17,13 +17,13 @@
 #setup header {border-bottom:2px solid var(--line);padding-bottom:.65em}
 #setup h2 {margin:0;color:var(--gold);font-size:1.75em;text-shadow:0 .09em #ac422e}
 #setup h3 {margin:0;color:var(--gold);font-size:1.28em}
-#setup button,#setup select,#setup input:not([type]),#setup #turnSeconds {
+#setup button,#setup input:not([type]),#setup #turnSeconds {
   font:inherit; border:2px solid var(--line); background:#39283f; color:inherit;
   text-transform:inherit; min-height:2em; padding:.27em .63em;
   cursor:pointer; touch-action:manipulation; border-radius:0;
 }
-#setup :is(button,input,select):focus-visible {outline:2px solid #fff;outline-offset:1px}
-#setup button:enabled:hover,#setup select:hover {border-color:var(--gold)}
+#setup :is(button,input):focus-visible {outline:2px solid #fff;outline-offset:1px}
+#setup button:enabled:hover {border-color:var(--gold)}
 #setup button:disabled,#setup label:has(> :disabled) {opacity:.52;cursor:default}
 #setup button:enabled:active {transform:translateY(2px)}
 #setup .s-modes {display:flex;gap:.28em}
@@ -92,8 +92,7 @@
 #setup .s-fields p {text-transform:none;color:var(--soft);line-height:1.26}
 #setup .s-custom {margin-top:.55em;color:var(--gold);border-color:var(--gold)}
 #setup .s-row > span {width:9.5em;flex-shrink:0}
-#setup select {color:var(--gold);background:#37263e}
-#setup .s-row select {flex:1;min-width:0}
+#setup .s-row .choice {color:var(--gold);background:#37263e;flex:1;min-width:0}
 #setup .s-row input[type=range] {flex:1;margin:0;height:1.7em}
 #setup output {min-width:5.5em;text-align:right;color:var(--gold)}
 #setup input:not([type]),#setup #turnSeconds {cursor:text;background:#191325;user-select:text;-webkit-user-select:text;text-transform:none}
@@ -147,8 +146,8 @@
 #setup footer {border-top:2px solid var(--line);padding-top:.7em}
 #setup footer label {font-size:.9em}
 #setup .s-opponent .s-row {min-height:0}
-#setup .s-opponent select {height:2em;padding-block:0}
-#setup .s-opponent span {width:auto}
+#setup .s-opponent .choice {height:2em;min-width:6.25em;padding-block:0}
+#setup .s-opponent .s-row > span {width:auto}
 #setup [data-roster] {font-size:.9em}
 #setup [data-roster] span::before {content:'';display:inline-block;width:.56em;height:.56em;margin-right:.48em;background:var(--gold)}
 #setup [data-roster] span+span::before {background:#ff584b}
@@ -190,7 +189,6 @@
 #setup:not([data-section=casual]) .s-hint:not([data-key]) {visibility:hidden}
 #setup .s-hint strong {display:block;margin-bottom:.15em;color:#ffd753;line-height:1.15;text-transform:uppercase}
 #setup .s-hint strong:empty {display:none}
-#setup .s-option select {text-overflow:ellipsis}
 #setup[data-section=arsenal] .s-option .s-row {min-height:2.24em;padding-inline:.55em}
 #setup[data-section=worlds] .s-fields {grid-template-columns:repeat(2,minmax(0,1fr));gap:.36em}
 
@@ -234,7 +232,7 @@
   #setup .s-row {gap:.4em}
   #setup .s-info,#setup .s-recipes {font-size:.9em}
   #setup .s-recipes {display:grid;grid-template-columns:1fr 1fr}
-  #setup .s-opponent span {display:none}
+  #setup .s-opponent .s-row > span {display:none}
   #setup footer {gap:.25em}
   #setup footer button,#setup [data-start] {padding:.3em .4em;font-size:.92em}
   #setup [data-roster] {font-size:.8em;gap:.36em}
@@ -246,7 +244,7 @@
   #setup .s-info {min-height:2.6em}
   #setup .s-option .s-row > span {width:6.25em}
   #setup .s-option .s-row {min-height:2.82em}
-  #setup .s-option .s-row select {padding-inline:.4em}
+  #setup .s-option .s-row .choice {padding-inline:.4em}
   #setup .s-option .toggle > span {width:auto}
   #setup .s-hazards .s-option {gap:0}
   #setup .s-hint {padding:.42em .5em;gap:.56em;min-height:6.85em}
@@ -273,7 +271,7 @@
   #setup:is([data-section=players],[data-section=land]) .s-fields {row-gap:.1em}
   #setup[data-section=land] .s-option .s-row {min-height:2.28em}
   #setup[data-section=players] .s-seats {gap:.18em;margin-top:0}
-  #setup[data-section=players] .s-option select {padding-inline:.25em}
+  #setup[data-section=players] .s-option .choice {padding-inline:.25em}
 }
 
 @media (max-height:350px) and (orientation:landscape) {
@@ -291,7 +289,7 @@
   #setup nav button {min-height:2em;padding-inline:.34em}
   #setup .s-option .s-row {min-height:2.28em}
   #setup .s-weapons label {font-size:.78em}
-  #setup .s-option .s-row select {min-height:1.7em;padding-block:.1em}
+  #setup .s-option .s-row .choice {min-height:1.7em;padding-block:.1em}
   #setup [data-world] {gap:.35em;grid-template-columns:4.35em 1fr}
   #setup .s-hint {min-height:4.25em;font-size:.9em;padding:.25em .6em}
   #setup .s-hint canvas {width:7.8em}

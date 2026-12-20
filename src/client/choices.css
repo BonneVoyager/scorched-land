@@ -1,0 +1,44 @@
+/* Only the game control receives pointer and keyboard input. */
+select.choice-value {
+  position:absolute;width:1px;height:1px;padding:0;border:0;
+  clip-path:inset(50%);pointer-events:none;
+}
+:is(#setup,#editor,#modeBook) button.choice {
+  display:flex;align-items:center;justify-content:space-between;
+  gap:.52em;min-width:0;text-align:left;transform:none;
+}
+.choice>span {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.choice::after {
+  content:"";flex:none;width:.65em;height:.45em;background:#ffce26;
+  clip-path:polygon(0 0,100% 0,100% 33%,80% 33%,80% 66%,60% 66%,60% 100%,40% 100%,40% 66%,20% 66%,20% 33%,0 33%);
+}
+.choice[aria-expanded=true]::after {transform:rotate(180deg)}
+:is(#setup,#editor,#modeBook) button.choice[aria-expanded=true] {
+  color:#ffda4c;background:#49304a;border-color:#ffce26;outline:0;
+}
+.choice-list {
+  position:fixed;z-index:5;width:max-content;overflow-y:auto;overscroll-behavior:contain;
+  padding:.16em;background:#21192c;color:#fff0bd;border:2px solid #ffce26;
+  box-shadow:0 0 0 2px #160e23,0 .32em .48em #10082199;
+  touch-action:pan-y;user-select:none;-webkit-touch-callout:none;
+  scrollbar-color:#ad798e #21192c;scrollbar-width:thin;
+}
+.choice-list [role=option] {
+  display:flex;align-items:center;justify-content:space-between;gap:1em;
+  padding:.38em .56em;min-height:max(2.12em,32px);line-height:1.15;
+  cursor:pointer;background:#33253d;overflow-wrap:anywhere;
+}
+.choice-list [role=option]+[role=option] {margin-top:2px}
+.choice-list [role=option]::after {
+  content:"";width:.9em;height:.72em;flex:none;
+  clip-path:polygon(0 37%,17% 37%,17% 50%,31% 50%,31% 66%,44% 66%,44% 48%,56% 48%,56% 32%,69% 32%,69% 16%,82% 16%,82% 0,100% 0,100% 34%,86% 34%,86% 50%,73% 50%,73% 66%,60% 66%,60% 83%,47% 83%,47% 100%,28% 100%,28% 84%,14% 84%,14% 68%,0 68%);
+}
+.choice-list [aria-selected=true] {color:#ffd642;background:#55354e}
+.choice-list [aria-selected=true]::after {background:currentColor}
+.choice-list [data-highlight] {color:#21192c;background:#ffce26}
+@media (pointer:coarse) and (min-height:500px) {
+  .choice-list [role=option] {min-height:max(2.12em,42px)}
+}
+@media (max-height:400px) {
+  .choice-list [role=option] {min-height:2.2em}
+}

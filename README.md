@@ -160,6 +160,8 @@ Select the landscape preview to browse all ten worlds. The preview updates as yo
 
 A gold square marks a section with changes. Use the curved arrow to reset one setting or **Reset section** to reset the whole group. Hover over a setting or focus it with Tab to see how it works. On a touchscreen, press and hold a setting label, weapon or preset to inspect it without changing your setup. The diagrams follow the current values and respect reduced motion.
 
+Open a dropdown and hover, use the arrow keys or press and hold an option to preview its effect. The checkmark stays on the current choice. Click, tap or press **Enter** to choose, or press **Esc** to cancel.
+
 ![Sandbox showing a low-gravity shot on Folded Sky](concepts/sandbox-guide.png)
 
 | Section | Options |
@@ -400,6 +402,7 @@ node tests/range.cjs
 node tests/statistics.cjs
 node tests/setup.cjs
 node tests/setup-guide.cjs
+node tests/dropdowns.cjs
 node tests/fuel.cjs
 node tests/terrain-contrast.cjs
 node tests/world-play.cjs

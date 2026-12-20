@@ -212,6 +212,7 @@ function initTitle() {
   titleScene=previewScene(0);
   firingRange.init();
   const book=$('modeBook');
+  createChoices(book);
   for(const [key,icon] of Object.entries({hill:6,survival:4,volley:3,boss:11})) {
     const b=document.createElement('button');
     b.dataset.objective=key;

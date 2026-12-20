@@ -13,19 +13,20 @@
 #editor header,#editor footer,#editor .field-brush {
   display:flex;align-items:center;gap:.45em;
 }
-#editor :is(button,select) {
+#editor button {
   font:inherit; border:2px solid var(--ed-border); color:inherit; background:#39283f;
   min-height:2.16em;padding:.35em .72em; cursor:pointer; touch-action:manipulation;
   text-transform:inherit;
 }
-#editor :is(button:enabled:hover,select:hover) {border-color:var(--ed-gold)}
-#editor :is(button:enabled,select):active {transform:translateY(.1em)}
-#editor :is(input,button,select,textarea,canvas):focus-visible {outline:2px solid white;outline-offset:1px}
+#editor button:enabled:hover {border-color:var(--ed-gold)}
+#editor button:enabled:active {transform:translateY(.1em)}
+#editor :is(input,button,textarea,canvas):focus-visible {outline:2px solid white;outline-offset:1px}
 #editor :disabled {opacity:.45;cursor:default}
 #editor h2,#editor h3 {margin:0;color:var(--ed-gold)}
 #editor h2 {margin-right:auto; font-size:1.75em; text-shadow:0 .09em #ac422e}
 #editor .field-size {display:flex;align-items:center;gap:.45em;color:var(--ed-gold)}
-#editor .field-size select {color:#fff1bd}
+#editor .field-size .choice {color:#fff1bd;width:8em}
+#editor header>.choice {width:12.5em}
 #editor h3 {font-size:.84em; margin:.1em 0;letter-spacing:.04em}
 #editor button+h3 {margin-top:.55em}
 #editor .field-work {
@@ -114,17 +115,17 @@
   #editor {width:95vw; font-size:clamp(12px,min(3.5vw,2.1dvh),19px);padding:1em}
   #editor header,#editor>footer {display:grid;grid-template-columns:repeat(3,1fr)}
   #editor header h2 {grid-column:span 2;font-size:1.6em}
-  #editor header [data-world] {grid-column:1/-1;grid-row:2}
+  #editor header>.choice {grid-column:1/-1;grid-row:2;width:100%}
   #editor .field-size {grid-column:3;grid-row:1}
-  #editor .field-size span {display:none}
-  #editor .field-size select {width:100%}
+  #editor .field-size>span {display:none}
+  #editor .field-size .choice {width:100%}
   #editor header [data-undo],#editor header [data-redo] {grid-row:3}
   #editor header [data-new] {grid-row:3;grid-column:1}
   #editor .field-work {display:flex;flex-direction:column-reverse}
   #editor aside {grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:.35em}
   #editor aside h3 {display:none}
   #editor aside button {min-height:2.7em}
-  #editor :is(button,select) {padding:.45em .35em}
+  #editor button {padding:.45em .35em}
   #editor .field-brush {min-height:3.85em}
   #editor .field-brush input {width:5.5em}
   #editor .field-brush label {flex-direction:column}

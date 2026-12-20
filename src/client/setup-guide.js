@@ -71,8 +71,13 @@ function settingTip(key,r,bots) {
     }[n];
     case 'bots': return coop?'The enemy is always CPU. Tap a crewmate to change who controls that tank.':
       'Mica is yours. Tap another tank to switch it between a local player and CPU.';
-    case 'opponent': return coop?'The enemy is always CPU. Add tanks to share your crew with local players.':
-      'Choose CPU or Local for all opponents. Tap individual tanks below for a mixed roster.';
+    case 'opponent':
+      if(n==='cpu') return coop?'CPU pilots control the enemy and all your crewmates.':
+        'The CPU drives every other tank. Choose a skill level and pilot style below.';
+      if(n==='local') return coop?'Share your crew with local players. The enemy stays under CPU control.':
+        'Take turns on this device. Each player controls one tank.';
+      return coop?'The enemy is always CPU. Add tanks to share your crew with local players.':
+        'Choose CPU or Local for all opponents. Tap individual tanks below for a mixed roster.';
     case 'wins': return 'First to win '+n+' round'+(n===1?'':'s')+' takes the match. Draws do not count.';
     case 'starter': return n==='alternate'?'The first move rotates to the next seat each round.':
       (n==='first'?'Mica':r.objective==='boss'?'The Kiln':r.objective==='survival'?'Raid':'Rust')+' opens every round. Choose Alternate to rotate the advantage.';
@@ -155,9 +160,10 @@ function setupGuide(dialog,labels,recipes,{drawWorld,showPreview},state) {
   const fields=dialog.querySelector('.s-fields');
   const names={...labels,code:'Rules & seed',save:'Save preset',load:'Load preset',
     he:'HE only',all:'All weapons'};
-  let key='', current, start, previous, active;
+  let key='', current, start, previous, active, choice;
   function clear() {
     key='';
+    choice=null;
     delete panel.dataset.key;
     active?.removeAttribute('data-active');
     active=null;
@@ -223,10 +229,26 @@ function setupGuide(dialog,labels,recipes,{drawWorld,showPreview},state) {
     }
     refresh(changed);
   }
+  // Keep the draft and the selected value intact while browsing the list.
+  // Closing the list removes the override and restores the committed hint.
+  function previewChoice(select,option) {
+    if(dialog.dataset.section==='casual' || !fields.contains(select)) return;
+    choice=option;
+    show(select.name);
+    return copy.textContent;
+  }
   function refresh(changed=true) {
     if(changed) describeControls();
     if(!key) return;
-    const {rules:r,seed,bots,speed,previewRules}=state();
+    const config=state();
+    const {rules:draft,seed,previewRules}=config;
+    let {bots,speed}=config;
+    const r=choice?{...draft,[key]:choice.value}:draft;
+    if(choice && key==='opponent') {
+      if(r.opponent==='cpu') bots=(1<<r.seats)-2;
+      if(r.opponent==='local') bots=isCoop(r)?2:0;
+    }
+    if(choice && key==='wind') speed=windAt(r,r.world==='desert' && r.terrain==='classic'?0:seed);
     const world=key.startsWith('world-'), arm=key.startsWith('arm-'), recipe=key.startsWith('recipe-');
     const invalid=fields.querySelector('[name=turnSeconds]:invalid,[name=seed]:invalid');
     const i=+key.split('-')[1];
@@ -242,6 +264,7 @@ function setupGuide(dialog,labels,recipes,{drawWorld,showPreview},state) {
       if(arm) heading=weapons[i].name+' · '+weapons[i].family;
       if(recipe) heading=recipes[i][0];
       if(key==='worldEffects') heading=featureLabels[r.world];
+      if(choice) heading+=' · '+choice.label;
       detail=settingTip(key,r,bots);
     }
     if(invalid) detail=invalid.name==='turnSeconds'?'Set a whole number from 0 to 300 seconds.':'Choose a seed from 1 to 999999.';
@@ -254,11 +277,14 @@ function setupGuide(dialog,labels,recipes,{drawWorld,showPreview},state) {
     canvas.hidden=world;
     if(world) return;
     const terrain=['mapSize','terrain','relief','seed'].includes(key);
+    // A different terrain preset replaces a drawing. Changing width keeps
+    // its contours and scales the span of the diagram instead.
+    const custom=r.battlefield && r.terrain===draft.terrain;
     const example=recipe?normalizeRules(recipes[i][1]):r;
     current={key:recipe?['windLimit','gravity','hull','teams'][i]:key,r:example,seed,
       bots:recipe?example.bots:bots,speed,drawWorld,
       static:terrain || arm || ['worldEffects','plumes','resonance','all','he','ammunition','stock'].includes(key),
-      ridge:terrain?(r.battlefield?decodeBattlefield(r.battlefield):makeMap(seed,r)).ridge:null};
+      ridge:terrain?(custom?decodeBattlefield(r.battlefield):makeMap(seed,r)).ridge:null};
     previous=-Infinity;
     animate(performance.now());
   }
@@ -272,23 +298,23 @@ function setupGuide(dialog,labels,recipes,{drawWorld,showPreview},state) {
   function inspect(e) {
     // Expanding a group can scroll a field under a stationary mouse. Wait
     // for actual movement and ignore drags across the neighboring rows.
-    if(e.type==='pointermove' && (e.buttons || e.pointerType==='touch')) return;
+    if(choice || (e.type==='pointermove' && (e.buttons || e.pointerType==='touch'))) return;
     const topic=e.target.closest('[data-topic]')?.dataset.topic;
     if(topic && topic!==key) show(topic);
   }
   for(const name of ['pointermove','pointerdown','focusin','input']) dialog.addEventListener(name,inspect);
   function leave(e) {
-    if(!active || key.startsWith('world-') || !active.contains(e.target) || active.contains(e.relatedTarget)) return;
+    if(choice || !active || key.startsWith('world-') || !active.contains(e.target) || active.contains(e.relatedTarget)) return;
     if(e.type==='pointerout' && (e.buttons || e.pointerType==='touch' || active.contains(document.activeElement))) return;
     clear();
   }
   dialog.addEventListener('pointerout',leave);
   dialog.addEventListener('focusout',leave);
   // Long-press a label or tile to inspect it without activating it. Keep
-  // the native gestures on the sliders, text inputs and select controls.
+  // normal gestures on sliders, text inputs and dropdowns.
   let reading;
   fields.addEventListener('pointerdown',e=>{
-    reading=e.pointerType==='touch' && !e.target.matches('input,select,button[data-undo]') &&
+    reading=e.pointerType==='touch' && !e.target.closest('input,select,button[data-undo],[role=combobox]') &&
       e.target.closest('.s-row,.s-weapons label,[data-recipe],[data-bot]') ? e : null;
   });
   fields.addEventListener('pointercancel',()=>{reading=null;});
@@ -304,7 +330,7 @@ function setupGuide(dialog,labels,recipes,{drawWorld,showPreview},state) {
   }
   fields.addEventListener('pointerleave',restoreSelection);
   fields.addEventListener('focusout',e=>{if(!fields.contains(e.relatedTarget)) restoreSelection();});
-  return {mount,clear,show,refresh,animate,warn(message){copy.textContent=message;}};
+  return {mount,clear,show,refresh,previewChoice,animate,warn(message){copy.textContent=message;}};
 }
 
 // Tiny pixel diagrams illustrate one change at a time. They never tick the

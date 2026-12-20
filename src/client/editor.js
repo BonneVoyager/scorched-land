@@ -61,6 +61,7 @@ function openEditor(onPlay,onBack) {
       <footer><button data-close>Back</button><button data-copy>Copy</button><button data-import>Import map</button></footer>
     </dialog>`;
   document.body.append(dialog);
+  const choices=createChoices(dialog);
   const el=q=>dialog.querySelector(q);
   const canvas=el('[data-ridge]'), share=el('.field-share'), box=el('[data-code]');
   const status=el('.field-brush span'), slider=el('input'), world=el('[data-world]'), size=el('[data-size]');
@@ -197,6 +198,7 @@ function openEditor(onPlay,onBack) {
     world.value=field.world;
     size.value=field.mapSize;
     size.title=width()+' pixels wide';
+    choices.sync();
     slider.disabled=stamp();
     el('[data-undo]').disabled=!undo.length;
     el('[data-redo]').disabled=!redo.length;

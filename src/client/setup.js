@@ -259,6 +259,7 @@ const openSetup=(()=>{
     }
     const guide=setupGuide(dialog,labels,recipes,{drawWorld,showPreview},
       ()=>({rules:draft,seed,bots:botSeats(),speed,previewRules}));
+    const choices=createChoices(dialog,guide.previewChoice);
     function animate(now) {
       if(!dialog.open) return;
       if(mode==='sandbox') guide.animate(now);
@@ -316,6 +317,7 @@ const openSetup=(()=>{
     }
     function renderPage() {
       const casual=mode==='casual', presets=!casual && page==='presets';
+      choices.close();
       guide.clear();
       dialog.dataset.section=casual?'casual':page;
       all('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',mode===b.dataset.mode));
@@ -405,6 +407,7 @@ const openSetup=(()=>{
       }
       for(const el of all('[data-arm]')) el.checked=allowedWeapon(r,+el.dataset.arm);
       updateSummary();
+      choices.sync();
       guide.refresh();
     }
     // Reset just the chosen controls. Leave unrelated world overrides and
