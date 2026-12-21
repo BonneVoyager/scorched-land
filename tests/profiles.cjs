@@ -48,7 +48,7 @@ async function run() {
     await tap('#quick');
     assert.deepEqual(await get('[current().name,current().chassis,current().color,current().gear,current().ability]'),
       ['Voyager',1,'#ff89bb',1,1]);
-    assert.equal(await get('profiles.roster(freshRoster(),{fuel:0})[0].ability'),0);
+    assert.equal(await get('profiles.roster([],{...CASUAL,fuel:0})[0].ability'),0);
     await esc();
     await tap('#garageOpen');
     assert.equal(await page.textContent('#garage [data-player="0"]'),'Voyager');
@@ -86,6 +86,28 @@ async function run() {
     assert.equal(await page.inputValue('#profiles input'),'Mica');
     await page.reload();
     assert.equal(await page.textContent('#titleProfile span'),'Mica');
+    // Applying a profile must displace the matching default paint, even
+    // when all eight paints are taken. Setup and the live HUD must agree.
+    await profile();
+    await name('Rocky');
+    await tap('#profiles [data-paint="1"]');
+    await save();
+    await tap('#titleSandbox');
+    await tap('[data-page=players]');
+    await page.fill('#setup [name=seats]','8');
+    const swatches=await page.locator('#setup [data-bot]:visible').evaluateAll(
+      buttons=>buttons.map(b=>b.style.getPropertyValue('--paint')));
+    const preview=await get('previewScene(123,normalizeRules({seats:8})).tanks.map(t=>t.color)');
+    await tap('#setup [data-start]');
+    const colors=await get('game.tanks.map(t=>t.color)');
+    assert.deepEqual(colors,await get('[paints[1],paints[0],...paints.slice(2)]'));
+    assert.deepEqual(swatches,colors);
+    assert.deepEqual(preview,colors);
+    assert.deepEqual(await get('game.initial.map(p=>paints[p.paint])'),colors);
+    await esc();
+    await tap('#home');
+    await tap('#quick');
+    assert.deepEqual(await get('game.tanks.map(t=>[t.name,t.color])'),[['Rocky','#ff5243'],['Rust','#ffce20']]);
     // Blocked storage is a session-only profile, never a startup failure.
     await page.addInitScript(()=>{
       for(const method of ['getItem','setItem']) {

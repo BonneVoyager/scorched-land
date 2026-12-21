@@ -68,6 +68,14 @@
 #menu .p-more svg {display:none}
 #menu #p-back {width:auto;margin:0;font-size:.84em;min-height:2.2em}
 #p-meta {font-size:.8em;color:var(--muted);margin:1em 0}
+#p-skill {display:flex;align-items:center;gap:.8em;margin-top:.3em;padding-left:.73em}
+#p-skill>span {font-size:.93em}
+#menu #p-skill .choice {
+  margin:0 0 0 auto;width:58%;justify-content:space-between;
+  color:var(--gold);background:#39283f;
+}
+#menu #p-skill .choice:is([aria-expanded=true],:hover,:focus-visible) {background:#50314e;border-color:var(--gold)}
+#p-skill:has(.choice:disabled) {opacity:.5}
 #p-new button {justify-content:space-between;background:#34233b}
 #menu #p-new button:is(:focus-visible,:hover) {border-color:var(--gold)}
 #matchSetup span {color:var(--gold)}
@@ -116,6 +124,12 @@
   #menu #resume kbd {display:none}
   #menu #p-actions button,#menu #p-actions #resume {min-height:max(2.6em,44px)}
   #menu .p-more button {min-height:max(2.35em,40px)}
+}
+@media (max-height:380px) and (orientation:landscape) {
+  #p-more {padding:.72em}
+  #menu #p-more button {min-height:32px}
+  #p-more h3 {margin:.6em 0 .22em}
+  #p-meta {margin:.5em 0}
 }
 
 /* The scoreboard stays in the banner, separate from the five match actions. */

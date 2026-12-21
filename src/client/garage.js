@@ -238,7 +238,11 @@ const {openGarage,drawGarageTank,paintNames} = (() => {
       if('weaponPage' in d) return inspect(+d.weaponPage*pageSize);
       if('inspect' in d) return inspect(+d.inspect);
       if (d.player) active=+d.player;
-      if (d.paint) p.paint=+d.paint;
+      if (d.paint) {
+        const other=players.find(player=>player.paint===+d.paint);
+        if(other) other.paint=p.paint;
+        p.paint=+d.paint;
+      }
       if (d.change) {
         const key=button.parentElement.dataset.option;
         const size=categories.find(([k])=>k===key)[2].length;

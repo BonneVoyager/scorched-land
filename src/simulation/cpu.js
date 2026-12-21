@@ -1,4 +1,12 @@
-const botStyles=['sniper','engineer','hunter','gambler'];
+const botStyles=['sniper','engineer','hunter','gambler','survivor','rookie'];
+// Range half-width (px), wind and slope estimation errors, and the chance
+// of a late release. Only the plan is approximate. Shell physics stay exact.
+const botSkills={
+  rookie:   {range:270,wind:.46,slope:.38,late:.32,steps:16000},
+  standard: {range:146,wind:.29,slope:.24,late:.18,steps:32000},
+  veteran:  {range:107,wind:.16,slope:.12,late:.09,steps:48000},
+  nightmare:{range:67, wind:.05,slope:.05,late:.03,steps:96000}
+};
 function botStyle(seat) {
   const {seats,personality}=game.rules;
   // Preserve the familiar all-round opponent in a two-tank duel.
@@ -7,15 +15,47 @@ function botStyle(seat) {
 
 function botTarget(style) {
   const t=current(), enemies=game.tanks.filter(p=>p.health && p.team!==t.team);
-  if(style==='gambler') return enemies[Math.floor(turnRandom(2129)()*enemies.length)];
+  if(style==='gambler' || style==='rookie') return enemies[Math.floor(turnRandom(2129)()*enemies.length)];
   function rank(p) {
     const distance=Math.abs(p.x-t.x);
     if(game.rules.objective==='hill' && Math.abs(p.x-game.objective.x)<=game.objective.radius) return distance-fieldWidth();
-    if(style==='sniper') return p.health+p.shield+distance*.015;
+    if(style==='sniper') return p.health+p.shield+distance*.015-(t.lastAim?.target===p.seat?20:0);
     if(style==='engineer') return p.y+distance*.08; // undermine a high perch
     return distance;
   }
   return enemies.reduce((best,p)=>rank(p)<rank(best)?p:best);
+}
+
+// A tank learns only from its own fire. A full tank length of movement
+// loses the range. Small moves and changing wind degrade it progressively.
+function ranging(t,target) {
+  const a=t.lastAim;
+  if(!a || a.target!==target.seat || a.dir!==t.dir || a.bias==null ||
+    a.x===null || a.utility || a.weapon===17) return {focus:0,correction:0};
+  const motion=Math.abs(target.x-a.targetX)/92+Math.abs(t.x-a.originX)/230+
+    (Math.abs(target.y-a.targetY)+Math.abs(t.y-a.originY))/210;
+  const changedWind=Math.abs(game.wind-a.wind);
+  const confidence=Math.max(0,1-motion)*Math.max(0,1-changedWind/24);
+  const focus=Math.min(2,a.focus+1)*confidence;
+  // Subtract the actual miss from the previous estimate. Don't infer a
+  // huge correction from a blocked shot or a bouncing shell.
+  const miss=a.hit?0:clamp(a.x-a.targetX,-240,240);
+  const correction=(a.bias-.78*miss)*confidence*.66;
+  return {focus,correction};
+}
+
+function estimateShot(t,target,style) {
+  const skill=botSkills[game.rules.difficulty], distance=Math.abs(target.x-t.x);
+  const {focus,correction}=ranging(t,target);
+  const error=turnRandom(721), handling=turnRandom(9127);
+  const experience=1-.32*focus;
+  const factor=style==='sniper'?.36:style==='rookie'?1.32:1;
+  const radius=Math.min(skill.range*factor,distance*.36);
+  const bias=(error()*2-1)*radius*experience+clamp(correction,-radius*.45,radius*.45);
+  const slope=(target.y-t.y)*skill.slope*(handling()*2-1)*experience;
+  const windRead=1-skill.wind*handling()*experience;
+  const late=handling()<skill.late*experience*(style==='rookie'?1.6:1);
+  return {focus,bias,slope,windRead,extraPower:late?1+Math.floor(handling()*3):0};
 }
 
 // A closed-form parabola cannot see plumes, drag or bouncing boundaries.
@@ -36,8 +76,8 @@ function traceError(p,x,y,obstacles,budget) {
   return Math.sqrt(closest);
 }
 
-function arcError(p,aimX,target,obstacles,best) {
-  const g=gravity(), det=p.vy*p.vy+2*g*(target.y-25-p.y);
+function arcError(p,aimX,aimY,target,obstacles,best) {
+  const g=gravity(), det=p.vy*p.vy+2*g*(aimY-p.y);
   if(det<0) return Infinity;
   const time=(Math.sqrt(det)-p.vy)/g;
   const error=Math.abs(p.x+p.vx*time+p.ax*time*time/2-aimX);
@@ -89,9 +129,15 @@ function botWeapon(t,target,style,error,random) {
   const lethal=Math.floor(weapons[0].damage*(target.gear===1?.8:1));
   const finish=!protectedHull && error<18 && target.health+target.shield<=lethal;
   // Experienced pilots take a clear finishing shot before trying a setup.
-  if(game.rules.difficulty==='veteran' && finish) return 0;
+  if(['veteran','nightmare'].includes(game.rules.difficulty) && finish) return 0;
+  if(style==='rookie') {
+    const options=[0,1,3,4,8,11,12,15,16].filter(i=>t.ammo[i]);
+    return options[Math.floor(random()*options.length)];
+  }
   if(style==='gambler') {
-    const options=weapons.map((_,i)=>i).filter(i=>t.ammo[i] && !(i===17 && (t.boss || distantDuel(t,target))));
+    // Bank a shot, roll it downhill or set up a chain reaction.
+    const options=[4,8,9,10,11,12,15,16,1,17].filter(i=>t.ammo[i] && !(i===17 && (t.boss || distantDuel(t,target))));
+    if(!options.length) return 0;
     return options[Math.floor(random()*options.length)];
   }
   if(protectedHull && t.ammo[3]) return 3;
@@ -99,7 +145,7 @@ function botWeapon(t,target,style,error,random) {
     if(target.health<=weapons[0].damage && error<18) return 0;
     if(target.health*2<=target.maxHealth && !target.disabled && t.ammo[14]) return 14;
   }
-  if(style==='mixed' && game.turn<2) return 0;
+  if(style==='mixed' && !t.lastAim) return 0;
   // Use the same pool connectivity and friendly fire rules as the shot.
   if((style==='engineer' || style==='mixed') && t.ammo[13]) {
     const pool=connectedWater(poolContact('water',target.x,target.y));
@@ -119,6 +165,8 @@ function botWeapon(t,target,style,error,random) {
   if(error>170 && t.ammo[5]) return 5;
   if(style==='sniper') return (target.shield || protectedHull) && t.ammo[14]?14:0;
   if(style==='hunter') return [3,9,8,1].find(i=>t.ammo[i] && !(braced && i===9))??0;
+  if(style==='survivor') return [14,15,5].find(i=>t.ammo[i] && (i!==14 || target.shield) &&
+    (i!==15 || (!braced && Math.abs(t.x-target.x)<400)))??0;
   // Save limited ammunition when an accurate free hit should finish a tank.
   if(finish) return 0;
   // Aim control weapons at ground the opponent can actually be forced onto.
@@ -139,28 +187,42 @@ function cpuAimTicks() {
   return Math.round((seconds?Math.min(.6,seconds*.15):.6)*TICK_RATE);
 }
 
+// Tactical shots don't supply a range correction for the enemy hull.
+function fieldShot(t,target,style) {
+  if(style==='survivor' && t.health<=t.maxHealth*.55 && t.ammo[6] &&
+     Math.abs(t.x-target.x)>390 && t.lastAim?.weapon!==6) {
+    const x=t.x+t.dir*168;
+    if(ground(x)>t.y-60 && ground(x)<t.y+64 && !fixedColumn(Math.floor(x/CELL)) &&
+       !game.tanks.some(other=>other.health && Math.abs(other.x-x)<115))
+      return {x,weapon:6};
+  }
+  if(style==='gambler') {
+    const pocket=game.hazards.gas.find(p=>!p.spent && Math.abs(p.x-target.x)<175 &&
+      Math.abs(p.x-t.x)>235 && !game.tanks.some(u=>u.health && u.team===t.team && Math.abs(u.x-p.x)<175));
+    if(pocket) return {x:pocket.x,weapon:t.ammo[5]?5:0};
+    if(t.ammo[13] && connectedWater(poolContact('water',target.x,target.y))) return {x:target.x,weapon:13};
+  }
+}
+
 function planTurn(canAdvance=false) {
-  const random=turnRandom(721), style=botStyle(game.active);
+  const random=turnRandom(3121), style=botStyle(game.active);
   const t=current(), target=botTarget(style);
   t.dir=target.x<t.x?-1:1;
   const obstacles=game.tanks.filter(p=>p.health && p!==t && p!==target && canHit(p));
-  const distance=Math.abs(target.x-t.x);
-  const distant=distantDuel(t,target);
-  // A mixed pilot can range the first reply using the previous shot in
-  // unchanged wind. Hidden volley orders and rerolled winds give no hint.
-  const observed=game.turn===1 && target.lastPower && game.rules.wind!=='shot' && game.rules.objective!=='volley';
-  const spread={sniper:26,engineer:85,hunter:68,gambler:300,mixed:observed?110:game.turn<3?325:185};
-  // Difficulty changes the pilot's range estimate and search effort. Keep
-  // the same random draws, equipment, charge curve and weather for everyone.
-  const rookie=game.rules.difficulty==='rookie', veteran=game.rules.difficulty==='veteran';
-  const scatter=rookie?280+spread[style]*.75:veteran?spread[style]*.45:spread[style];
-  const aimX=target.x+(random()-.5)*Math.min(scatter,distance*(rookie?.85:.65));
+  const tactic=fieldShot(t,target,style);
+  const distance=Math.abs((tactic?.x??target.x)-t.x);
+  const distant=!tactic && distantDuel(t,target);
+  const {difficulty}=game.rules;
+  const rookie=difficulty==='rookie', veteran=difficulty==='veteran'||difficulty==='nightmare';
+  const estimate=estimateShot(t,target,style);
+  const aimX=tactic?tactic.x+clamp(estimate.bias,-25,25):target.x+estimate.bias;
+  const aimY=tactic?ground(tactic.x):target.y-25+estimate.slope;
   const plumes=game.hazards.vents.some(v=>v.active);
   const {drag,walls,ceiling}=game.rules;
   const feature=game.hazards.feature;
   const stepped=plumes || game.environment?.flow || drag>0 || walls!=='open' || ceiling!=='open' ||
     feature?.kind==='forge' || feature?.kind==='pinball' || game.wrecks.length>0;
-  const budget={steps:rookie?16000:veteran?48000:32000};
+  const budget={steps:botSkills[difficulty].steps};
   let angle=plumes?20+Math.floor(random()*23):40+Math.floor(random()*17);
   if(style==='hunter') angle=24;
   if(style==='gambler') angle=50+Math.floor(random()*28);
@@ -170,6 +232,7 @@ function planTurn(canAdvance=false) {
   let power=Math.min(76,maxPower), best=Infinity;
   const minPower=Math.min(maxPower,distance<500?8:distance<850?20:36);
   const elevations=[angle,38,33,49,56,60,64,68,24,15,76];
+  if(tactic?.weapon===6) elevations.unshift(62);
   if(distant) elevations.splice(1,0,43,30);
   // A low arc can thread the hammer opening. A tall arc can clear the press.
   if(feature?.kind==='forge') elevations.unshift(15,10,19,66,73);
@@ -180,8 +243,9 @@ function planTurn(canAdvance=false) {
       // Very short charges can skip individual percentages at 120 Hz.
       if(chargePower(Math.ceil((n-5)*chargeTicks()/95))!==n) return;
       const p=launch(t,elevation,n);
-      const error=stepped?traceError(p,aimX,target.y-25,obstacles,budget):
-        arcError(p,aimX,target,obstacles,best);
+      p.ax*=estimate.windRead;
+      const error=stepped?traceError(p,aimX,aimY,obstacles,budget):
+        arcError(p,aimX,aimY,target,obstacles,best);
       if(error<best) { best=error; power=n; angle=elevation; }
     };
     // At long range the most useful shots are near full charge. Stepping
@@ -203,8 +267,16 @@ function planTurn(canAdvance=false) {
     game.plan={travel,dir:t.dir,style,target:target.seat};
     return;
   }
-  game.plan={start:game.clock,angle,power,startAngle:t.angle,style,target:target.seat};
-  t.weapon=distant && shortfall>350 && safeBlink(t,target,angle,power)?17:botWeapon(t,target,style,best,random);
+  const blink=distant && shortfall>350 && safeBlink(t,target,angle,power);
+  t.weapon=tactic?.weapon??(blink?17:botWeapon(t,target,style,best,random));
+  // A late release or a low barrel can clip the ridge in front of the
+  // shooter. Do not retry the solver after the handling mistake.
+  if(t.weapon!==17) {
+    power=Math.min(maxPower,power+estimate.extraPower);
+    if(angle<=38 && estimate.extraPower) angle=Math.max(2,angle-estimate.extraPower);
+  }
+  game.plan={start:game.clock,angle,power,startAngle:t.angle,style,target:target.seat,
+    focus:estimate.focus,bias:estimate.bias,utility:!!tactic};
 }
 
 function cpuShop(seat=1) {
@@ -214,7 +286,8 @@ function cpuShop(seat=1) {
   // pilot should not keep stocking a teleport it will never launch.
   const preferred={
     sniper:[14,5,3], engineer:[2,13,12,15,5,11,8,3], hunter:[3,9,8,1,5],
-    mixed:[2,3,4,5,1,8,9,15,16,11,13], gambler:weapons.map((_,i)=>i).slice(1)
+    mixed:[2,3,4,5,1,8,9,15,16,11,13], gambler:[4,8,5,13,9,10,11,12,15,16,1,17],
+    survivor:[6,14,15,5], rookie:[1,3,4,8,11,12,15,16]
   }[style];
   if(game.rules.objective==='boss' && !preferred.includes(14)) preferred.unshift(14);
   if(game.rules.objective==='hill' && !preferred.includes(15)) preferred.unshift(15);
@@ -259,7 +332,7 @@ function supplyTravel(t,crate) {
 
 function prepareCPU() {
   const t=current(), rand=turnRandom(351), style=botStyle(game.active);
-  if(!t.used && (t.health<t.maxHealth-15 || t.ability!==0)) useAbility();
+  if(!t.used && (t.health<t.maxHealth-(style==='survivor'?8:15) || t.ability!==0)) useAbility();
   const lava=touchesPool('lava',t.x,t.y), target=botTarget(style);
   const timeToDrive=!game.rules.turnSeconds || remainingTicks()>chargeTicks()+1.6*TICK_RATE;
   if(timeToDrive && t.fuel>10 && hammerThreat(t.x,t.y)) {
@@ -277,12 +350,15 @@ function prepareCPU() {
     return;
   }
   if(timeToDrive && t.fuel && !lava && game.rules.objective!=='hill' && game.supplies.length) {
-    let best=Infinity, dir;
+    let best=Infinity, dir, priority=false;
     for(const crate of game.supplies) {
       if(!supplyUseful(crate,t)) continue;
       if(warning?.remaining===1 && warning.kind!=='current' && Math.abs(crate.x-warning.x)<80+SUPPLY_REACH) continue;
       const travel=supplyTravel(t,crate);
-      if(travel<best) { best=travel; dir=Math.sign(crate.x-t.x); }
+      const repair=style==='survivor' && crate.kind==='repair';
+      if(Number.isFinite(travel) && (repair===priority?travel<best:repair)) {
+        priority=repair; best=travel; dir=Math.sign(crate.x-t.x);
+      }
     }
     if(best===0) return planTurn();
     if(best<Infinity) {
@@ -292,11 +368,15 @@ function prepareCPU() {
   }
   const approach=style==='hunter' && Math.abs(target.x-t.x)>300;
   if(distantDuel(t,target) && !lava && !approach) return planTurn(timeToDrive && t.fuel>10);
-  const reposition=style!=='sniper' && (game.turn>1 || game.wind>9);
-  if(timeToDrive && t.fuel>10 && (lava || approach || reposition)) {
+  const retreat=style==='survivor' && (t.health<t.maxHealth || Math.abs(target.x-t.x)<430);
+  // Hold a useful firing position after a miss. This also gives a human
+  // player time to adjust a shot before Rust changes position.
+  const adjusting=style==='mixed' && !t.lastAim?.hit && ranging(t,target).focus>.4;
+  const reposition=!adjusting && style!=='sniper' && style!=='survivor' && (game.turn>1 || game.wind>9);
+  if(timeToDrive && t.fuel>10 && (lava || approach || retreat || reposition)) {
     const toward=target.x<t.x?-1:1;
-    const travel=lava ? 1 : approach ? .65 : .32+rand()*.45;
-    const dir=approach || rand()<.8?toward:-toward;
+    const travel=lava ? 1 : approach || retreat ? .65 : .32+rand()*.45;
+    const dir=retreat && !lava?-toward:approach || rand()<.8?toward:-toward;
     game.plan={travel,dir,style,target:target.seat};
   } else planTurn();
 }
@@ -318,5 +398,9 @@ function stepCPU(dt,expired) {
   t.angle=Math.round(a.startAngle+(a.angle-a.startAngle)*Math.min(1,elapsed/aimTicks));
   if(elapsed<aimTicks) return;
   t.power=chargePower(elapsed-aimTicks);
-  if(t.power>=a.power || expired) fire();
+  if(t.power>=a.power || expired) {
+    // Volley plans are locked on different ticks but launch together.
+    t.pendingAim={target:a.target,bias:a.bias,focus:a.focus,utility:a.utility};
+    fire();
+  }
 }

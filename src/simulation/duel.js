@@ -58,13 +58,21 @@ function updateWind() {
 }
 
 function freshRoster(previous=[],rules=CASUAL) {
-  return seatNames.slice(0,rules.seats).map((name,i)=>{
+  const players=seatNames.slice(0,rules.seats).map((name,i)=>{
     const p=previous[i];
     const ammo=weapons.map((_,j)=>!allowedWeapon(rules,j)?0:
       j===0 || rules.ammunition==='unlimited' ? -1 : rules.stock);
     return {name,ammo,credits:shopOpen(rules)?rules.credits:0,chassis:p?.chassis??0,gear:p?.gear??0,
       ability:!rules.fuel && p?.ability===1?0:p?.ability??0,paint:p?.paint??i};
   });
+  // First request wins. Reserve every other requested colour before
+  // reassigning duplicates, so a clash only changes the affected seats.
+  const taken=new Set();
+  for(const p of players) {
+    if(taken.has(p.paint)) p.paint=paints.findIndex((_,i)=>!players.some(other=>other.paint===i));
+    taken.add(p.paint);
+  }
+  return players;
 }
 function changeStock(player,index,delta,owned=0) {
   const weapon=weapons[index];
@@ -98,7 +106,7 @@ function nextRound(players) {
 }
 function startRound(seed) {
   lastShot=null;
-  if(game.rules.mode==='casual') game.rules=casualRules(game.seed,game.round);
+  if(game.rules.mode==='casual') game.rules=casualRules(game.seed,game.round,game.rules.difficulty);
   const map=makeMap(seed,game.rules);
   const opener=game.rules.starter;
   Object.assign(game,{
@@ -228,6 +236,7 @@ function launchGun(t) {
   if(t.ammo[t.weapon]>0) t.ammo[t.weapon]--;
   game.drive=0;
   t.lastPower=t.power;
+  beginAimRecord(t);
   t.recoil=1;
   game.phase='flight';
   game.shake=3;

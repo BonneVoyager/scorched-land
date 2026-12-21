@@ -5,7 +5,7 @@
 #titleProfile svg {width:1.18em;shape-rendering:crispEdges}
 #profiles {
   width:47em;
-  font-size:clamp(12px,min(1.85vw,3.2dvh),26px);
+  font-size:clamp(11px,min(1.85vw,2.9dvh),26px);
   overscroll-behavior:contain;
 }
 #profiles button {font:inherit;touch-action:manipulation}
@@ -46,10 +46,10 @@
   content:"";width:.9em;height:.72em;background:#21192c;
   clip-path:polygon(0 37%,17% 37%,17% 50%,31% 50%,31% 66%,44% 66%,44% 48%,56% 48%,56% 32%,69% 32%,69% 16%,82% 16%,82% 0,100% 0,100% 34%,86% 34%,86% 50%,73% 50%,73% 66%,60% 66%,60% 83%,47% 83%,47% 100%,28% 100%,28% 84%,14% 84%,14% 68%,0 68%);
 }
-#profiles .profile-build {display:grid;grid-template-rows:repeat(3,1fr)}
+#profiles .profile-build {display:grid;grid-template-rows:repeat(4,1fr)}
 #profiles [data-option] {
   display:grid;grid-template-columns:2em 1fr 2em;align-items:center;
-  text-align:center;gap:.25em;padding-block:.32em;min-height:4.15em;
+  text-align:center;gap:.25em;padding-block:.26em;min-height:3.85em;
 }
 #profiles [data-option]+[data-option] {border-top:1px solid #67485e}
 #profiles [data-change] {padding:0;font-size:1.45em;min-height:1.65em;line-height:1}
@@ -72,12 +72,12 @@
   #title #titleProfile {max-width:20cqw;font-size:2.6cqw;min-height:6cqw}
   #titleProfile svg {flex:none}
   #titleProfile span {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-  #profiles {font-size:clamp(12px,min(3.8vw,1.94dvh),22px);width:29em;padding:.95em}
+  #profiles {font-size:clamp(12px,min(3.8vw,1.78dvh),22px);width:29em;padding:.95em}
   #profiles .profile-layout {grid-template-columns:1fr;gap:.8em}
   #profiles aside {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}
   #profiles .profile-list {grid-auto-flow:column;grid-auto-columns:max-content;max-height:initial}
   #profiles .profile-tank {gap:.6em}
-  #profiles .profile-build {grid-template-rows:repeat(3,auto)}
+  #profiles .profile-build {grid-template-rows:repeat(4,auto)}
   #profiles [data-option] {grid-template-columns:2.5em 1fr 2.5em;min-height:3.3em}
   #profiles strong {display:inline;margin-left:.4em}
   #profiles [data-paint] {min-height:2.35em}
@@ -91,7 +91,7 @@
   #profiles header {margin-bottom:.55em;padding-bottom:.45em}
   #profiles header h2 {font-size:1.35em}
   #profiles .profile-tank {gap:.45em}
-  #profiles [data-option] {min-height:3.7em;padding-block:.15em}
+  #profiles [data-option] {min-height:3.5em;padding-block:.15em}
   #profiles dl {margin-top:.6em;padding:.45em .25em}
   #profiles footer {margin-top:.55em;padding-top:.55em}
 }
@@ -101,5 +101,6 @@
   #profiles .profile-layout {gap:.4em}
   #profiles .profile-tank {gap:.36em}
   #profiles [data-option] {min-height:3.1em;padding-block:.22em}
+  #profiles dl {padding-block:.32em;row-gap:.22em}
   #profiles footer {margin-top:.42em;gap:.42em}
 }

@@ -53,5 +53,35 @@ function drawHazards(ctx) {
       drawFlame(ctx,x,y,15+i%13,game.time,game.wind);
     }
   }
+  drawRunoff(ctx);
   ctx.restore();
+}
+
+// The signed volume still crossing each bank gives the direction of a
+// spill, even where individual columns are too shallow to draw a pool.
+function drawRunoff(ctx) {
+  const {depth,runoff,steps}=game.hazards;
+  if(!runoff?.length || steps>RUNOFF_START) return;
+  const frame=Math.floor(game.time*60);
+  let pending=0;
+  for(let n=0;n<runoff.length-1;n++) {
+    const [i,goal]=runoff[n], [j,next]=runoff[n+1];
+    pending+=depth[i]-goal;
+    if(!pending || Math.max(goal,depth[i])<=0 || Math.max(next,depth[j])<=0) continue;
+    const dir=Math.sign(pending),from=dir>0?i:j,to=dir>0?j:i;
+    const rate=Math.abs(pending)/(steps-RUNOFF_END+1);
+    const thickness=Math.min(5,1+Math.floor(Math.sqrt(rate)));
+    for(let k=from;k!==to;k+=dir) {
+      const x=(k+dir)*CELL;
+      const y=game.land[k+dir]-depth[k+dir], prev=game.land[k]-depth[k];
+      if(depth[k]<0 || depth[k+dir]<0 || y<prev || (depth[k+dir]>6 && y-prev<6)) continue;
+      const shine=(k*dir-frame)&7;
+      ctx.fillStyle=shine<2?'#a2f6ec':'#52bccf';
+      ctx.fillRect(x,prev-thickness,CELL,y-prev+thickness);
+      if(y-prev>10) {
+        ctx.fillStyle='#cefdf2';
+        ctx.fillRect(x,prev+Math.floor((y-prev-5)*((frame+k)&7)**2/64),CELL,5);
+      }
+    }
+  }
 }

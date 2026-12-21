@@ -53,6 +53,12 @@ function pauseScores() {
 function pauseOpponent() {
   $('mode').textContent=game.rules.seats>2 || game.rules.bots?'Players · '+game.rules.seats+' ›':
     game.cpu?'Opponent · CPU':'Local · 2P';
+  const skill=$('p-skill');
+  skill.hidden=!!game.daily || game.phase==='over';
+  const select=skill.querySelector('select');
+  select.value=game.rules.difficulty;
+  select.disabled=!game.cpu && !game.rules.bots;
+  pauseChoices.sync();
 }
 
 // Read the current cumulative records. This panel never advances a turn.
@@ -145,7 +151,12 @@ function showMenu() {
   pausePage('pauseRoot','resume');
 }
 
+let pauseChoices;
 function initPauseMenu() {
+  const skill=$('p-skill').querySelector('select');
+  for(const key of ruleFields.difficulty.choices) skill.add(new Option(cpuLevels[key],key));
+  pauseChoices=createChoices(menu);
+  skill.oninput=()=>session.setDifficulty(skill.value);
   const options=()=>pausePage('p-more','p-back');
   const back=()=>pausePage('pauseRoot','p-match');
   $('p-match').onclick=options;
@@ -196,13 +207,13 @@ function initPauseMenu() {
   }
   confirmChange('reset','Restart match?','Your score and progress will reset. You’ll replay the same match from round one.',restartMatch);
   confirmChange('newMap','New terrain?','This ends the current match and starts a fresh one on a different map.',()=>{
-    if(game.rules.mode==='casual') return newMatch(newCasualSeed(),CASUAL);
+    if(game.rules.mode==='casual') return newMatch(newCasualSeed(),profiles.casual());
     newMatch(newSeed(),normalizeRules({...game.rules,battlefield:'',
       terrain:game.rules.terrain==='classic'?'random':game.rules.terrain}));
   });
   confirmChange('classic','Use classic terrain?','This ends the current match and starts a fresh one on the classic ridge.',()=>{
     const desert=game.rules.world==='desert';
-    newMatch(desert?0:game.seed,desert && game.rules.mode==='casual'?CASUAL:
+    newMatch(desert?0:game.seed,desert && game.rules.mode==='casual'?profiles.casual():
       normalizeRules({...game.rules,mode:'sandbox',terrain:'classic',battlefield:''}));
   });
 

@@ -18,6 +18,8 @@ You can play immediately as Mica. Select the pilot name in the top right of the 
 
 The game tracks matches, wins, shots, hit rate, damage and knockouts for each pilot. Only completed matches count. Daily duels, practice and replays leave these totals alone. The browser stores up to eight profiles locally. If storage is unavailable, you can still play as a guest and edit profiles for this tab.
 
+**Casual CPU** starts at Rookie. Use the arrows in your profile to pick a different level and see your Casual wins and completed matches at that skill. Changing the opponent or skill after Rust has started playing keeps the match in your lifetime totals and excludes it from the per-level record.
+
 ## Game modes
 
 Open **Game modes**, choose a battlefield and pick **CPU** or **Local players**. The preview uses the same seed as the game. Choose **Customize** to change the rules or take the objective to another world. The four quick matches each take one round to win.
@@ -61,6 +63,8 @@ Try a shot in calm air. Set **Wind** between −24 and +24 m/s and **Gravity** b
 | Replay the last shot | Esc or Space skips playback | Choose **Replay last shot** from the pause menu after a shot settles |
 
 Each tank remembers its angle and last shot power during the round. Aim from 2° to 88° in either direction. Turning costs no fuel. When a tank runs out of fuel or tries to drive on empty, the fuel indicator flashes twice. Reduced motion uses a steady highlight.
+
+The **Last shot guide** marks your previous impact on your next turn. For HE, Cluster and Salvo on open maps, it estimates how many tank lengths short or long you were, using the target's position when you fired. Watch for **Wind changed** before reusing the previous power. The firing range shows distance in pixels. Toggle the guide in **Settings → Audio & visuals**.
 
 Open **Options** from the title or **Esc → Settings & controls** in play. Music and world ambience have independent switches. Sound starts after the first interaction. Each world has its own score and ambient sounds. The score reacts to danger, weather and combat. The cinematic camera tracks shots and pulls back for volleys, then returns to your aiming zoom on the next tank. Reduced motion starts with the cinematic camera off and freezes the title animation. Manual zoom and pan still work. Preferences persist when the browser allows storage.
 
@@ -125,7 +129,7 @@ The bright seam under the tracks marks the playable surface. Each world suggests
 - **Rock and sand** change crater depth on generated maps. Rock resists blasts. Sand gives way more easily and costs 40% extra fuel to cross without Cleats. Loose slopes can slide into a crater after impact.
 - **Falls** can hurt when a shot destroys your footing or you drive over a cliff. At standard gravity, drops under 40 map pixels are safe. A 100-pixel fall deals 16 damage before defenses. Lower gravity softens the landing. The orange FALL label distinguishes landing damage from the blast.
 - **Amber gas pockets** explode when breached. Aim a Drill at a buried pocket to trigger a second blast.
-- **Water and lava** run downhill, settle in pools and spill over a ridge only when the basin fills. They quench each other in equal amounts. Craters can release finite underground springs. On the classic desert map the springs start buried.
+- **Water and lava** run downhill, settle in pools and spill over a ridge only when the basin fills. They quench each other in equal amounts. On Monsoon Steps, break the stone lip of a reservoir to watch the water drain into the valley. Craters can release finite underground springs. On the classic desert map the springs start buried.
 - **Lava** deals 10 damage at the end of every turn to each tank touching it, subject to defenses. Animated fire along crater rims is cosmetic.
 - **Wreck cover** lets a destroyed tank block one low shot. Lob a shell over the wreck or drive through to crush it. The flying tracks, flames and ammunition bursts add no extra damage. Turn off **Sandbox → Battlefield → Terrain & hazards → Wreck cover** to keep the route clear.
 
@@ -205,21 +209,28 @@ Under **Players**, set **Opponents** to **CPU** to automate every seat except Mi
 
 Winning the objective or eliminating the other side earns a round point. A draw awards no points. The menu shows the score. In Casual, the squares beside the health bars track wins. Each new round restores health, fuel and equipment. By default the first turn rotates and the seed generates another battlefield.
 
-**Sandbox → Players → CPU skill** sets the difficulty for every bot. Combine it with any **CPU style**. For example, a Rookie Hunter still tries to close the gap, while a Veteran Hunter checks more angles before firing.
+Choose **CPU skill** in Casual setup or **Sandbox → Players**. To change it during a local match, use **Esc → Match options → CPU skill**. A shot already lined up stays intact. The change applies when the CPU plans again. Casual remembers your choice per profile. Daily duels use a fixed level.
+
+The CPU estimates range, wind and elevation. It learns from its own impacts and gets more accurate over two follow-up shots. Driving about one tank length forces it to find the range again. A new target, strong wind shift or a new round can also spoil its aim.
 
 | CPU skill | How it plays |
 | --- | --- |
-| Rookie | Estimates range less precisely and tries fewer firing angles. |
-| Standard | Uses the original aiming and weapon choices. This is the default. |
-| Veteran | Checks more trajectories, budgets charge time against the turn timer and saves special ammunition when an HE hit should finish the target. |
+| Rookie | Casual default. Tries fewer angles, sometimes charges too long and tends to underestimate strong wind. |
+| Regular | Sandbox default. Checks more angles and makes smaller range errors. |
+| Veteran | Budgets charge time against the turn timer and saves special ammunition when an HE hit should finish the target. |
+| Nightmare | Tests the most trajectories in complex conditions and rarely mistimes the release. |
+
+**CPU style** in Sandbox sets tactics independently of skill. A Rookie-level Daredevil still closes the gap. A Veteran-level Daredevil takes the same risks with better aim.
 
 | CPU style | Behavior |
 | --- | --- |
-| Mixed | In a duel, Rust varies shots after the opening turns. In larger matches the styles below repeat in seat order starting with Rust, even if a human takes one of those seats. |
-| Sniper | Favors vulnerable enemies, aims precisely and uses EMP against shields. |
-| Engineer | Undermines ledges, floods basins to set up Arc and uses Shockwave against tanks on ice. Avoids electrifying a pool shared with a vulnerable ally. |
-| Hunter | Closes on nearby enemies and favors Salvo, Harpoon, Roller and Cluster. |
-| Gambler | Picks a random enemy, tries high arcs and varies both weapon and aim. |
+| All-rounder | Rust adjusts after misses and varies weapons in a duel. In larger matches the six styles below repeat in seat order starting with Rust. |
+| Sniper | Holds position, follows vulnerable targets and uses EMP against shields. |
+| Demolitionist | Undermines ledges, floods basins to set up Arc and uses Shockwave against tanks on ice. |
+| Daredevil | Closes on nearby enemies and favors Salvo, Harpoon, Roller and Cluster. |
+| Trickster | Banks shots, targets gas pockets and tries to electrify water. |
+| Survivor | Seeks repair crates, backs away from threats and builds cover with Berm when damaged. |
+| Rookie | Tries unfamiliar weapons and switches targets, with an extra chance of overcharging. |
 
 Bots use the same fuel, stock, costs and charge rate as humans. They can drive, collect nearby supplies, activate an ability and restock between rounds. Their decisions use seeded random streams. The [balance report](BALANCE.md) covers the paired bot benchmark, targeting changes and six price adjustments.
 
@@ -227,7 +238,9 @@ Bots use the same fuel, stock, costs and charge rate as humans. They can drive, 
 
 Open **Garage & shop** before your first shot. After the opening turn, **Match options → Garage** lets you start over with new equipment. Between rounds, **Shop & next round** lets you change equipment and spend credits while keeping your score. Switch between human tank names to edit each build. With the shop closed, **Next round** goes straight to the battlefield.
 
-Changing a build is free. Choose one chassis, one passive gear item, one ability and one of eight paints. Tables use the same zero-based indices as the [room API](#real-time-room-host).
+Changing a build is free. Choose one chassis, one passive gear item, one ability and one of eight paints. Your profile gets first pick of paint when a match starts. Each tank has a different colour. Choosing another tank’s colour in the Garage swaps the two paints for this match.
+
+Tables use the same zero-based indices as the [room API](#real-time-room-host).
 
 | Index | Chassis | HP | Fuel | Speed in map pixels/s | Class power |
 | --- | --- | ---: | ---: | ---: | --- |
@@ -325,6 +338,8 @@ From the main menu, a transport can call `attachRoom(seat, send, snapshot)` with
 
 [replays.js](src/client/replays.js) plays a versioned starting roster, seed and rules, followed by ordered commands at simulation ticks. The round event contains the committed roster before CPU purchases. Playback rebuilds up to 64 in-memory checkpoints and discards them on exit. Saved recordings and profiles use separate local storage keys.
 
+Recording version 2 includes skill changes and uses the new CPU and water simulation. Earlier recordings stay in their original browser storage and require the previous build to play. The rules and preset format stays at version 1.
+
 Run `node tools/snapshots.mjs` to measure the JSON and gzip sizes of an opening, a flight and the resulting field. At seed 54521, the opening snapshot measured 10,391 bytes for two tanks on Standard desert and 21,578 bytes for eight on Massive jungle. The gzip column estimates compression for comparison. No transport is active.
 
 ### Real-time room host
@@ -353,8 +368,8 @@ console.log(room.snapshot().state.tanks[0].lastPower) // 52
 - `worldEffects` defaults to true. Set it to false to remove the folding crease, honey cells, hammer, bumpers or ice faults on the selected world. Weather, lava, plumes and resonance have their own settings.
 - `mapSize` accepts `compact`, `standard`, `wide` or `massive`. Older presets without the setting use Standard. A nonempty `battlefield` must be a valid editor code matching the selected world and width.
 - `weather` accepts `off`, `dynamic`, `storm`, `current` or `eruption`. Use `forecastInterval` for spacing. `reactions` and `classPowers` are independent booleans.
-- `supplies` accepts `off`, `standard` (default) or `frequent`. The boolean `wrecks` defaults to true. Set `difficulty` to `rookie`, `standard` (default) or `veteran` independently of `personality`.
-- `seats` defaults to 2. `teams` accepts `'ffa'` or `'sides'`. `personality` accepts `'mixed'`, `'sniper'`, `'engineer'`, `'hunter'` or `'gambler'`.
+- `supplies` accepts `off`, `standard` (default) or `frequent`. The boolean `wrecks` defaults to true. Set `difficulty` to `rookie` (Casual default), `standard` (Regular, Sandbox default), `veteran` or `nightmare` independently of `personality`.
+- `seats` defaults to 2. `teams` accepts `'ffa'` or `'sides'`. In the order of the style table, the `personality` keys are `mixed`, `sniper`, `engineer`, `hunter`, `gambler`, `survivor` and `rookie`.
 - `bots` is a bit mask with bit `1 << seat` set for each CPU. Zero requests all human seats except for the reserved cooperative enemy. Seat 0 must be human and bits above the last seat are invalid. In the example, 10 assigns Rust and Nova to the CPU, leaving Mica and Jade human. Crossfire uses 14 for all three other seats.
 - `weapons` uses `1 << index` from the weapons table. HE at bit 0 is mandatory. Use 1 for HE alone or 262143 for all 18.
 - The optional `builds` array must contain one object per seat. Only `chassis`, `gear`, `ability` and `paint` indices are accepted. An empty object gives Medium, Shield, Repair and the seat's default paint. The engine derives health, fuel, credits and inventory.
@@ -405,6 +420,7 @@ node tests/weather.cjs
 node tests/dimensions-terrain.cjs
 node tests/dimensions-cpu.cjs
 node tests/difficulty.cjs
+node tests/accuracy.cjs
 node tests/wrecks.cjs
 node tests/field-play.cjs
 ```
@@ -417,6 +433,8 @@ node tests/charge.cjs
 node tests/facing.cjs
 node tests/match.cjs
 node tests/profiles.cjs
+node tests/casual-skill.cjs
+node tests/shot-guide.cjs
 node tests/replays.cjs
 node tests/sessions.cjs
 node tests/synchronization.cjs

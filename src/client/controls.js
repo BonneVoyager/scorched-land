@@ -71,7 +71,7 @@ function refresh() {
   const t=current();
   $('status').textContent=game.phase==='over'?game.result:
     t.name+(auto()?' (CPU)':'')+' · '+(game.charge?'Charging':game.phase)+(t.fuel?'':' · Out of fuel')+
-    ' · '+game.tanks.map(p=>p.name+' ('+controlLabel(p.seat)+') '+p.health+' HP').join(', ');
+    ' · '+game.tanks.map(p=>p.name+' ('+controlLabel(p.seat)+') '+p.health+' HP').join(', ')+shotGuide.description();
   readout();
 }
 
@@ -406,7 +406,7 @@ function start() {
   if(Object.hasOwn(WORLD_NAMES,world)) settings.world=world;
   if(Object.hasOwn(mapSizes,size)) Object.assign(settings,{mode:'sandbox',mapSize:size});
   session.start(/^\d{1,6}$/.test(seed) ? Number(seed) : newSeed(),
-    Object.keys(settings).length?settings:CASUAL);
+    Object.keys(settings).length?settings:profiles.casual());
   lastPhase=game.phase;
   lastTurn=game.turn;
   refresh();

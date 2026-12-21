@@ -69,8 +69,10 @@ async function run(){
     await settle();
     assert.deepEqual(await targets(),initial);
     assert.match(await page.innerText('.range-score'),/1 \/ 1 hits/i);
+    assert.match(await get('shotGuide.description()'),/direct hit/i);
 
     await page.fill('#rangeWind','-24');
+    assert.match(await get('shotGuide.description()'),/wind changed/i);
     await page.fill('#rangeGravity','140');
     await press('4');
     await shoot();
@@ -78,6 +80,7 @@ async function run(){
     await settle();
     assert.match(await page.innerText('.range-score'),/\/ 2 hits/i);
     await press('r');
+    assert.equal(await get('shotGuide.description()'),'');
     assert.deepEqual(await get('[game.wind,game.rules.gravity,current().weapon]'),[-24,140,3]);
     assert.match(await page.innerText('.range-score'),/0 \/ 0 hits/i);
     for(const [width,height] of [[320,568],[568,320],[390,844],[844,390],[1254,706]]) {

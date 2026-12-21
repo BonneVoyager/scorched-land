@@ -40,6 +40,18 @@ assert.equal(hillOwner(),0);
 endTurn();
 assert.equal(game.result,'Sun wins!');
 
+// With all paints occupied, enemy skins must never copy a crew member.
+for(const objective of ['boss','survival']) {
+  startMode(objective,{seats:8});
+  const colors=game.tanks.map(t=>t.color);
+  assert.equal(new Set(colors).size,8);
+  if(objective==='survival') for(let wave=2;wave<=3;wave++) {
+    game.objective.wave=wave;
+    setupEnemy();
+    assert.deepEqual(game.tanks.map(t=>t.color),colors);
+  }
+}
+
 startMode('survival',{waves:3,seats:3});
 const raider=game.tanks[1];
 assert.ok(isBot(1) && !isBot(2));

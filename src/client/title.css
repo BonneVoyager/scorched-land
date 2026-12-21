@@ -57,7 +57,8 @@
 .book footer label {margin-right:auto;display:flex;gap:.5em;align-items:center;font-size:.92em}
 #modeBook .choice {width:10.4em}
 #preferences {width:21em}
-#preferences button[data-setting] {justify-content:space-between;width:100%;margin-bottom:.55em}
+#preferences button[data-setting] {justify-content:space-between;width:100%}
+#preferences button[data-setting]+button {margin-top:.4em}
 #preferences button[data-setting] b {color:#b6a1ae}
 #preferences button[aria-pressed=true] b {color:#85f3bd}
 #preferences .sun {width:100%;margin-top:.95em}

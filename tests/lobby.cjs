@@ -195,6 +195,7 @@ async function run() {
     await tap('[data-commit]');
     assert.deepEqual(await get('[game.players[7].paint,game.tanks[7].deflect,game.players[7].credits,game.tanks[7].ammo[17]]'),
       [6,true,40,2]);
+    assert.deepEqual(await get('game.players.map(p=>p.paint)'),[0,1,2,3,4,5,7,6]);
     assert(await get('game.players.slice(0,7).every(p=>p.credits===100 && p.ammo[17]===1)'));
 
     // All eight local players need access to the shop between rounds.

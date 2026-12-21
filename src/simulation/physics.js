@@ -24,7 +24,36 @@ function launch(t, angle=t.angle, power=t.power) {
     current:t.anchored?0:game.environment?.flow||0};
 }
 
+// One observation per trigger pull. The intended target is frozen at launch
+// so driving after a miss cannot change what the shot taught the shooter.
+function beginAimRecord(t) {
+  const plan=t.pendingAim;
+  delete t.pendingAim;
+  let target=plan && game.tanks[plan.target];
+  if(!target) for(const other of game.tanks) {
+    if(!other.health || other.team===t.team || (other.x-t.x)*t.dir<=0) continue;
+    if(!target || Math.abs(other.x-t.x)<Math.abs(target.x-t.x)) target=other;
+  }
+  t.lastAim={originX:t.x,originY:t.y,dir:t.dir,wind:game.wind,weapon:t.weapon,
+    target:target?.seat??null,targetX:target?.x??null,targetY:target?.y??null,
+    x:null,y:null,hit:false,...plan};
+}
+
+function recordImpact(p,direct) {
+  const t=game.tanks[p.owner], aim=t?.lastAim;
+  if(!aim || aim.hit || p.mortar || p.returned) return;
+  const hit=!!direct && direct.team!==t.team;
+  // Salvo and Cluster can make several craters. Prefer a direct hit,
+  // otherwise keep the point closest to the tank we were aiming for.
+  if(!hit && aim.x!==null && (aim.targetX===null ||
+    Math.abs(aim.x-aim.targetX)<=Math.abs(p.x-aim.targetX))) return;
+  aim.x=p.x;
+  aim.y=p.y;
+  aim.hit=hit;
+}
+
 function impact(p, direct) {
+  recordImpact(p,direct);
   if(direct) recordDirectHit(p,direct);
   if(p.mortar) return explode(p.x,p.y,62,24,direct,'mortar',p.owner);
   const w = weapons[p.weapon];

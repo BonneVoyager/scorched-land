@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const vm=require('node:vm');
 
 const engine=require('../src/simulation/source.cjs');
-const {start,crater,hit,settle}=vm.runInNewContext(engine+`
+const {start,crater,hit,settle,breach,step}=vm.runInNewContext(engine+`
 ({
   start(seed,settings) {
     game.cpu=false;
@@ -12,6 +12,12 @@ const {start,crater,hit,settle}=vm.runInNewContext(engine+`
   },
   crater(i,r) { onCrater(i*CELL,game.land[i],r); },
   hit(x) { explode(x,ground(x),weapons[0].radius,weapons[0].damage); },
+  breach() {
+    Object.assign(current(),{angle:30,power:20});
+    fire();
+    for(let i=0;i<1200 && !game.hazards.reservoirs[0].broken;i++) tick();
+  },
+  step() {tick();tick();},
   settle() {
     game.phase='settle';
     for(let delay=1.22;delay>0;delay-=STEP) {
@@ -106,6 +112,51 @@ test('a level lake drains across its floor into a fresh crater',()=>{
   drain(basin,258,48);
   checkPool(depth,150,96,0);
   checkPool(depth,246,24,50);
+});
+
+test('a breached reservoir starts filling the lower basin promptly, without a final jump',()=>{
+  const game=start(123,{world:'jungle',wind:'off'});
+  const {depth,reservoirs}=game.hazards;
+  const total=volume(depth), lower=()=>volume(depth.slice(132,278));
+  const before=lower();
+  breach();
+  assert(reservoirs[0].broken);
+  let prev=depth.slice(),last=lower(),peak=0;
+  for(let frame=1;frame<=60;frame++) {
+    step();
+    assert.equal(volume(depth),total,'signed volume at frame '+frame);
+    const now=lower();
+    assert(now>=last,'water moved back uphill');
+    peak=Math.max(peak,now-last);
+    if(frame===24) assert(now>before+64,'still waiting for the first trickle after 400 ms');
+    if(frame>40) assert.deepEqual(depth,prev,'fluid moved after the settling window');
+    last=now;
+    prev=depth.slice();
+  }
+  assert(last>before+400,'breach failed to drain');
+  assert(peak<(last-before)/8,'too much water transferred in a single frame');
+});
+
+test('a new crater interrupts a draining lake without losing water',()=>{
+  const game=start(0,{gas:false,slides:false,water:false,lava:false});
+  const {land,hazards:{depth}}=game;
+  land.fill(360);
+  land.fill(560,150,270);
+  depth.fill(10,150,270);
+  land.fill(680,246,270);
+  const total=volume(depth);
+  crater(258,48);
+  game.phase='settle';
+  game.delay=1.22;
+  for(let i=0;i<24;i++) step();
+  const received=volume(depth.slice(246,270));
+  assert(received>total/3 && received<total,'the lake should be draining gradually');
+  land.fill(760,222,246);
+  crater(234,48);
+  settle();
+  assert.equal(volume(depth),total);
+  checkPool(depth,222,24,50);
+  checkPool(depth,246,24,0);
 });
 
 for(const overflow of [false,true]) {

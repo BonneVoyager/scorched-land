@@ -40,8 +40,8 @@ const ruleFields=Object.freeze({
   teams:      {value:'ffa',choices:['ffa','sides']},
   friendlyFire:{value:true},
   bots:       {value:0,min:0,max:254,step:2},
-  personality:{value:'mixed',choices:['mixed','sniper','engineer','hunter','gambler']},
-  difficulty: {value:'standard',choices:['rookie','standard','veteran']},
+  personality:{value:'mixed',choices:['mixed','sniper','engineer','hunter','gambler','survivor','rookie']},
+  difficulty: {value:'standard',choices:['rookie','standard','veteran','nightmare']},
   wins:       {value:3,min:1,max:5},
   starter:    {value:'alternate',choices:['alternate','first','second']},
   turnSeconds:{value:0,min:0,max:300}, // Zero disables the turn timer.
@@ -77,14 +77,15 @@ const ruleFields=Object.freeze({
   water:      {value:true},
   lava:       {value:true}
 });
-const CASUAL=Object.freeze({version:RULE_VERSION,mode:'casual',
+const sandboxDefaults=Object.freeze({version:RULE_VERSION,mode:'sandbox',
   ...Object.fromEntries(Object.entries(ruleFields).map(([k,s])=>[k,s.value]))});
+const CASUAL=Object.freeze({...sandboxDefaults,mode:'casual',difficulty:'rookie'});
 const casualWorlds=Object.fromEntries(Object.entries(WORLD_DEFAULTS).map(([world,defaults])=>
   [world,Object.freeze({...CASUAL,...defaults,world})]));
 
 // Use a dedicated stream so shooting, shopping and weather never affect the
 // rotation. Each world occurs once per shuffle, even in matches with draws.
-function casualRules(seed,round=1) {
+function casualRules(seed,round=1,difficulty=CASUAL.difficulty) {
   const worlds=Object.keys(casualWorlds);
   const random=randomStream(Math.imul(seed+1,0x9e3779b1));
   const first=seed===0?1:0; // Seed zero always opens on the illustrated desert.
@@ -92,7 +93,8 @@ function casualRules(seed,round=1) {
     const j=first+Math.floor(random()*(i+1-first));
     [worlds[i],worlds[j]]=[worlds[j],worlds[i]];
   }
-  return casualWorlds[worlds[(round-1)%worlds.length]];
+  const rules=casualWorlds[worlds[(round-1)%worlds.length]];
+  return difficulty===rules.difficulty?rules:Object.freeze({...rules,difficulty});
 }
 
 function normalizeRules(input={}) {
@@ -102,9 +104,9 @@ function normalizeRules(input={}) {
     throw new RangeError('Invalid setting for world');
   // Casual snapshots carry the exact defaults of their current world. A
   // caller explicitly choosing a world or size pins it in Sandbox.
+  if(input.mode===undefined && !Object.keys(input).length) return CASUAL;
   const casual=input.mode==='casual';
-  const r={...CASUAL,...(casual?{}:WORLD_DEFAULTS[input.world]),...input};
-  if(input.mode===undefined && (Object.hasOwn(input,'world') || Object.hasOwn(input,'mapSize'))) r.mode='sandbox';
+  const r=casual?{...CASUAL,...input}:{...sandboxDefaults,...WORLD_DEFAULTS[input.world],...input};
   // Earlier version 1 Casual saves used all six original weapon slots.
   if(input.mode==='casual' && r.weapons===63) r.weapons=ALL_WEAPONS;
   if(r.version!==RULE_VERSION) throw new Error('Unsupported settings version');
@@ -116,8 +118,7 @@ function normalizeRules(input={}) {
       : typeof field.value==='boolean' ? typeof n==='boolean'
       : Number.isInteger(n) && n>=field.min && n<=field.max && (n-field.min)%(field.step||1)===0;
     if(!valid) throw new RangeError('Invalid setting for '+key);
-    if(casual && n!==casualWorlds[r.world][key]) throw new Error('Casual rules are fixed');
-    if(!casual && n!==field.value) r.mode='sandbox';
+    if(casual && key!=='difficulty' && n!==casualWorlds[r.world][key]) throw new Error('Casual rules are fixed');
   }
   if(r.bots>=1<<r.seats) throw new RangeError('Bot assigned to a missing seat');
   if(isCoop(r)) {

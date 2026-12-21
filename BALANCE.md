@@ -1,5 +1,47 @@
 # Duel balance
 
+## Casual accuracy
+
+The old all-round opponent could get a range bonus as soon as the player
+fired. In 500 Casual openings it hit the tank directly on 460 replies
+(92%) and removed health or shield points on 493 (98.6%). The player
+stayed put and charged a basic shell for one second at the starting angle.
+
+Casual now starts on Rookie. Rust learns from its own shots. Moving
+the target, moving the gun or changing the wind reduces the value of
+the last observation. Both players still use the same live ballistics.
+
+| Skill | Target direct hits | First reply, seeds 1–500 | All shots, seeds 1–500 | All shots, seeds 501–1,000 |
+| --- | ---: | ---: | ---: | ---: |
+| Rookie | 20–35% | 21.2% | 28.5% | 28.8% |
+| Regular | 40–55% | 40.8% | 50.6% | 51.3% |
+| Veteran | 60–75% | 63.4% | 70.0% | 69.6% |
+| Nightmare | 80–95% | 91.0% | 90.3% | 90.8% |
+
+Run `node tools/accuracy.cjs 500` for the tuning sample and
+`node tools/accuracy.cjs 500 501` for the held-out sample. The script
+repeats the same player input for up to six CPU replies or until the
+round ends. Each sample covers all ten worlds. A direct hit counts
+once per trigger pull, including multi-shell weapons. Loss counts
+any decrease in HP plus shields over a CPU turn, including indirect
+effects. The new Rookie opening loss rate was 41.6% on seeds 1–500.
+
+### Human playtest
+
+The target for returning players is **60–70% of completed Casual matches
+won on Rookie**. A stationary scripted target cannot measure that outcome.
+After a practice match, record each returning player's start and end totals
+under **Profile → Casual CPU → Rookie**. Divide the sum of wins gained by
+the sum of matches gained. Report the player and match counts alongside
+the result. The game keeps these totals locally and excludes changes of
+skill or opponent after the CPU's first turn begins. Also ask players if
+they could recover after an early miss and if moving helped them survive.
+
+## Earlier bot-versus-bot tuning
+
+The comparison below predates the new aiming model and used the original
+five worlds. Its first-reply bonus has since been removed.
+
 Two mixed CPU pilots played the same ridge twice, swapping who fired first.
 Across 400 seeds and five worlds the opener won 2,027 of 4,000 rounds after
 tuning, down from 2,341. This measures one pair of bot policies. Human play,
@@ -21,7 +63,7 @@ runs. On the separate seeds 201–400 the opener won 1,065 of 2,000 rounds
 (53.25%), down from 1,176 (58.8%). Some first-shot advantage remains
 on that sample.
 
-## What changed
+### What changed
 
 * The mixed pilot can range its first reply more accurately after seeing
   the opening shot in the same wind. Its long-range aim error narrows
@@ -39,7 +81,7 @@ on that sample.
   six. Other pilot types have their own lists. Human loadouts remain
   unrestricted within the chosen match rules.
 
-## Prices
+### Prices
 
 | Payload | Before | After | Reason |
 | --- | ---: | ---: | --- |
@@ -57,11 +99,12 @@ misses later effects such as a mine denying a route. The shop sample
 measures spending only. Purchased ammunition does not carry into the next
 seed, so price changes cannot explain the change in opener wins.
 
-## Repeat the comparison
+### Repeat the comparison
 
 Run from the repository root with Node and Git. The script executes a
 local simulation module, so only pass a checkout you trust. Without
-arguments, `node tools/balance.cjs` prints JSON for 20 seeds, or 200 rounds.
+arguments, `node tools/balance.cjs` prints JSON for 20 seeds across the
+worlds available in the checkout. The current game has ten worlds.
 
 ```sh
 original=$(mktemp -d)

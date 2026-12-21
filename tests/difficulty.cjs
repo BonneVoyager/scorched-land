@@ -3,7 +3,8 @@ const vm=require('node:vm');
 const source=require('../src/simulation/source.cjs');
 
 vm.runInNewContext(source+`
-assert.equal(normalizeRules({}).difficulty,'standard');
+assert.equal(normalizeRules({}).difficulty,'rookie');
+assert.equal(normalizeRules({mode:'sandbox'}).difficulty,'standard');
 assert.throws(()=>normalizeRules({difficulty:'unfair'}),/difficulty/);
 
 // Keep the field and equipment identical. Each pilot has to charge and
@@ -33,10 +34,10 @@ function firstShot(seed,options) {
   return {angle:plan.angle,planned:plan.power,power:bot.lastPower,damage:opponent.maxHealth-opponent.health};
 }
 
-for(const personality of ['mixed','sniper','engineer','hunter','gambler']) {
+for(const personality of ruleFields.personality.choices) {
   const usual=firstShot(123,{personality});
   assert.deepEqual(firstShot(123,{personality,difficulty:'standard'}),usual);
-  for(const difficulty of ['rookie','veteran']) {
+  for(const difficulty of ['rookie','veteran','nightmare']) {
     const options={personality,difficulty};
     assert.deepEqual(firstShot(123,options),firstShot(123,options));
   }
@@ -45,6 +46,69 @@ const totals={rookie:0,standard:0,veteran:0};
 for(let seed=1;seed<=24;seed++) for(const difficulty of Object.keys(totals))
   totals[difficulty]+=firstShot(seed,{difficulty}).damage;
 assert(totals.rookie<totals.standard && totals.standard<totals.veteran);
+
+// Skill persists through the Casual rotation while ranging resets on a
+// fresh field. A player's first shot doesn't grant Rust a free sighting.
+for(const difficulty of ruleFields.difficulty.choices) {
+  game.cpu=false;
+  resetGame(93,undefined,'',{...CASUAL,difficulty});
+  endTurn();
+  planTurn();
+  const first=structuredClone(game.plan);
+  game.tanks[0].lastPower=71;
+  planTurn();
+  assert.deepEqual(structuredClone(game.plan),first);
+  current().lastAim={bias:40};
+  dealDamage(game.tanks[0],999);endTurn();
+  nextRound(game.players);
+  assert.equal(game.rules.difficulty,difficulty);
+  assert.equal(game.rules.world,casualRules(93,2).world);
+  assert(!current().lastAim);
+}
+
+// Use the last real point of contact, not a prediction or a launch alone.
+const sighted=plain(12,{difficulty:'rookie'});
+prepareCPU();
+for(let i=0;i<1800 && !game.turn;i++) tick();
+const mark=sighted.lastAim, human=current();
+assert.equal(mark.target,human.seat);
+assert(Number.isFinite(mark.x) && Number.isFinite(mark.y));
+assert.equal(mark.focus,0);
+human.y=mark.targetY;
+assert.equal(ranging(sighted,human).focus,1);
+mark.focus=1;
+assert.equal(ranging(sighted,human).focus,2);
+game.wind+=12;
+assert.equal(ranging(sighted,human).focus,1);
+human.x+=92;
+assert.equal(ranging(sighted,human).focus,0);
+human.x-=92;
+game.wind=mark.wind;
+mark.hit=false;
+mark.x=mark.targetX+80;
+mark.bias=0;
+assert(ranging(sighted,human).correction<0);
+mark.x=mark.targetX-80;
+assert(ranging(sighted,human).correction>0);
+mark.target=3;
+assert.equal(ranging(sighted,human).focus,0);
+
+// Defending a damaged tank and detonating a gas pocket are targeted
+// terrain actions. Neither is evidence for aiming the next hull shot.
+const survivor=plain(123,{personality:'survivor',weapons:ALL_WEAPONS});
+survivor.health=31;
+survivor.used=true;
+prepareCPU();
+assert.equal(survivor.weapon,6);
+assert(game.plan.utility);
+for(let i=0;i<1800 && !game.turn;i++) tick();
+assert(game.hazards.cover.some(layer=>layer?.kind==='soil'));
+assert.equal(ranging(survivor,current()).focus,0);
+const trickster=plain(234,{personality:'gambler',weapons:ALL_WEAPONS});
+game.hazards.gas.push({x:game.tanks[0].x+105,y:590,spent:false});
+prepareCPU();
+assert.equal(trickster.weapon,5);
+assert(game.plan.utility);
 
 // A veteran budgets the remaining time before picking an angle, but the
 // actual shot obeys exactly the same aim delay and charging rate.
@@ -57,7 +121,7 @@ assert.equal(quick.power,normal.power);
 
 // An engineer likes terrain shots, but a veteran saves one for a harder
 // target. A reflector still calls for a Salvo on either setting.
-for(const difficulty of ['standard','veteran']) {
+for(const difficulty of ['standard','veteran','nightmare']) {
   const bot=plain(12,{weapons:ALL_WEAPONS,personality:'engineer',difficulty});
   const target=game.tanks[0];
   target.health=20;

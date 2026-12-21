@@ -99,7 +99,7 @@ const firingRange=(()=>{
 
   // A fixed ridge, three distances and identical tank builds make repeated
   // shots comparable. Keep the gunner's aim and weapon when reloading.
-  function reload() {
+  function reload(keepImpact=false) {
     const previous=game.practice && game.tanks[0];
     const rules=normalizeRules({world:'desert',terrain:'canyon',relief:75,seats:4,starter:'first',
       ammunition:'unlimited',gear:false,shop:false,supplies:'off',gas:false,water:false,lava:false,
@@ -113,6 +113,7 @@ const firingRange=(()=>{
     if(previous) {
       const {weapon,dir,angle,lastPower}=previous;
       Object.assign(current(),{weapon,dir,angle,lastPower,power:lastPower||0});
+      if(keepImpact) current().lastAim=previous.lastAim;
     }
     shotCamera.reset();
   }
@@ -160,7 +161,7 @@ const firingRange=(()=>{
     if(roundDone() || (game.phase==='aim' && game.active!==0)) {
       if(roundDone() || !game.tanks[0].health || $('freshTargets').getAttribute('aria-pressed')==='true') {
         for(const key of Object.keys(totals)) totals[key]+=game.stats[0][key];
-        reload();
+        reload(true);
       } else {
         game.active=0;
         current().fuel=tankStats(current(),game.rules).fuel;

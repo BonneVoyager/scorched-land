@@ -1,19 +1,21 @@
 // The controls submit intentions. Only a local session advances the engine.
 // A hosted session consumes authoritative snapshots supplied by its transport.
+const RECORDING_VERSION=2;
 function createLocalSession() {
-  let owner,log,elapsed,finished;
+  let owner,log,elapsed,finished,consistent;
   function start(seed,rules,{players,daily='',cpu=game.cpu,retainBuilds=true}={}) {
     const previous=players?game:null;
     if(!daily && !players) {
       rules=normalizeRules(rules);
-      players=profiles.roster(freshRoster(retainBuilds?game.players:[],rules),rules);
+      players=profiles.roster(retainBuilds?game.players:[],rules);
     }
     game.cpu=cpu;
     resetGame(seed,players,daily,rules);
     owner=game;
     elapsed=0;
     finished=false;
-    log={version:1,seed,rules:game.rules,cpu:game.cpu,daily,players:structuredClone(game.initial),
+    consistent=true;
+    log={version:RECORDING_VERSION,seed,rules:game.rules,cpu:game.cpu,daily,players:structuredClone(game.initial),
       revision:game.revision-1,events:[],duration:0};
     profiles.bind(game,previous);
   }
@@ -26,7 +28,7 @@ function createLocalSession() {
     if(game!==owner || finished || game.phase!=='over') return;
     finished=true;
     log.duration=elapsed+game.clock;
-    if(!game.daily) profiles.record(game);
+    if(!game.daily) profiles.record(game,consistent);
     matchReplays.save(log,game);
   }
   return {
@@ -51,8 +53,16 @@ function createLocalSession() {
     complete,
     pause(value){game.paused=value;},
     setCPU(cpu) {
+      if(game.turn || game.round>1) consistent=false;
       record(null,{type:'opponent',cpu});
       switchOpponent(cpu);
+    },
+    setDifficulty(difficulty) {
+      if(game!==owner || finished || game.daily || difficulty===game.rules.difficulty) return;
+      if(game.turn || game.round>1) consistent=false;
+      switchDifficulty(difficulty);
+      record(null,{type:'difficulty',difficulty});
+      if(game.rules.mode==='casual') profiles.rememberSkill(difficulty,game);
     },
     next(players) {
       if(game.phase!=='round') return;
@@ -68,6 +78,12 @@ function createLocalSession() {
 function switchOpponent(cpu) {
   game.cpu=cpu;
   if(auto() && game.phase==='aim') prepareCPU();
+}
+
+// Keep a shot already being aimed intact. The pilot uses the new skill on
+// the next plan. Playback calls this without changing the viewer's profile.
+function switchDifficulty(difficulty) {
+  game.rules=normalizeRules({...game.rules,difficulty});
 }
 
 // send(packet) is provided by the caller. The host binds the seat outside

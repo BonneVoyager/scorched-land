@@ -90,6 +90,7 @@
 #setup .s-info {border-top:1px solid var(--line);cursor:default;color:var(--gold);min-height:2.16em}
 #setup .s-info span {color:#ffefbc}
 #setup .s-fields p {text-transform:none;color:var(--soft);line-height:1.26}
+#setup[data-section=casual] .s-fields p {margin-block:.4em}
 #setup .s-custom {margin-top:.55em;color:var(--gold);border-color:var(--gold)}
 #setup .s-row > span {width:9.5em;flex-shrink:0}
 #setup .s-row .choice {color:var(--gold);background:#37263e;flex:1;min-width:0}
@@ -262,6 +263,7 @@
   #setup header {padding-bottom:.35em}
   #setup footer {padding-top:.4em}
   #setup .s-slots {margin-block:.2em}
+  #setup .s-info {min-height:1.9em}
   #setup .s-recipes {font-size:.9em}
   #setup .s-option .s-row {min-height:2.6em}
   #setup .s-hint {font-size:.95em;min-height:4.7em}
@@ -280,7 +282,9 @@
   #setup .s-panel {gap:.25em}
   #setup .s-fields p {margin-block:.25em}
   #setup .s-info {min-height:1.75em}
-  #setup .s-custom {margin-top:.2em}
+  #setup .s-custom {display:none}
+  #setup[data-section=players] .s-fields {grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr)}
+  #setup[data-section=players] .choice {font-size:.92em;gap:.22em}
   #setup aside canvas {display:none}
   #setup[data-section=players] .s-row {min-height:2.3em}
   #setup[data-section=land] .s-row {min-height:2.18em}

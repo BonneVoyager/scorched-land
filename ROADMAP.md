@@ -6,7 +6,7 @@ The [main menu](concepts/main-menu.png) opens on an animated battlefield. Choose
 
 King of the Hill rewards control of the central ridge. Survival and the Kiln boss battle let a crew fight a common enemy. Simultaneous volleys use sequential planning and a shared launch tick. Each chassis has a tactical power. Optional forecasts, electrical conduction, collapsing towers and spreading fires change the cost of holding ground. The camera, music and world ambience have independent switches.
 
-The [first balance pass](BALANCE.md) covers CPU targeting, shopping and weapon prices. The opening tank won 50.68% of 4,000 mirrored CPU duels overall and 53.25% on held-out seeds. Human play and the new objectives need separate testing.
+The [Casual balance report](BALANCE.md) compares direct hits across four CPU levels and ten worlds. The earlier mirrored duel tests cover targeting, shopping and weapon prices.
 
 The Node room host validates live commands, timestamps input, enforces turn deadlines and coordinates purchases across all seats. Local and hosted simulations use the same fixed time step, bot decisions and team rotation. Browser tests replay a full Crossfire rotation against a room created from the exported preset. The browser can now switch between local simulation and a host snapshot feed. Tests connect the two through an in-memory transport. The playable game is still offline.
 
@@ -18,7 +18,7 @@ The Node room host validates live commands, timestamps input, enforces turn dead
 - [Wreck cover](README.md#terrain-and-hazards) stops one low shot. Tanks can crush the wrecks to open a firing lane.
 - [Supply drops](README.md#supply-drops) put fuel, repairs and ammunition up for grabs. Harpoon retrieves a crate, Shockwave pushes it and a blast can deny it to both sides.
 - [Weapon combinations](README.md#weapons) let Frost suppress mines, Shockwave break frozen pools and Arc detonate mines through connected water.
-- [CPU skill](README.md#teams-and-bots) offers Rookie, Standard and Veteran with any pilot style. Bots can weigh a supply run against fuel, hazards and time left.
+- [CPU skill](README.md#teams-and-bots) offers Rookie, Regular, Veteran and Nightmare with seven style choices. Bots adjust from their own shots. Players can use the optional last-impact marker and wind change reminder.
 - [Match statistics](README.md#match-statistics) track direct hits, damage, eliminations and tactical contributions across rounds.
 
 ### Multiplayer preparation
@@ -39,7 +39,7 @@ The first online mode keeps alternating turns. For concurrent planning in online
 
 ## Next playtest
 
-- Compare Rookie, Standard and Veteran on the same seeds and pilot styles. Check whether a tight turn clock changes the angles each pilot attempts.
+- Measure returning players' Casual match wins against the 60–70% Rookie goal using [per-profile totals](BALANCE.md#human-playtest). Check how often a player can recover from a miss and whether moving breaks an opponent's aim.
 - Compare supply drops off, standard and frequent. Check whether reaching the first crate decides the match on Compact maps or becomes too costly on Massive maps.
 - Try a low shot and a high arc past the same wreck. Check whether both players can tell when the cover breaks.
 - Repeat a shot in the firing range with and without automatic restoration. Check how a multi-shell hit counts in practice and in **Stats** after a live match.

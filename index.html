@@ -62,6 +62,7 @@
   <script defer src="src/rendering/environment-art.js"></script>
   <script defer src="src/rendering/mode-art.js"></script>
   <script defer src="src/rendering/camera.js"></script>
+  <script defer src="src/rendering/shot-guide.js"></script>
   <script defer src="src/rendering/art.js"></script>
   <script defer src="src/client/choices.js"></script>
   <script defer src="src/client/garage.js"></script>
@@ -187,7 +188,7 @@
     <dialog id="preferences" class="book" aria-labelledby="optionName">
       <header><h2 id="optionName">Settings</h2><button data-close aria-label="Close settings">×</button></header>
       <div class="p-pages">
-        <button id="p-audio" aria-controls="p-toggles">Audio &amp; camera</button>
+        <button id="p-audio" aria-controls="p-toggles">Audio &amp; visuals</button>
         <button id="p-keys" aria-controls="guide">Controls</button>
       </div>
       <div id="p-toggles">
@@ -195,6 +196,7 @@
         <button data-setting="music">Music <b></b></button>
         <button data-setting="ambience">World ambience <b></b></button>
         <button data-setting="camera">Cinematic camera <b></b></button>
+        <button data-setting="shotGuide">Last shot guide <b></b></button>
       </div>
       <div id="guide" inert>
         <p></p>
@@ -308,6 +310,7 @@
         <header><h2 id="p-header">Match options</h2><button id="p-back">Back</button></header>
         <div id="p-meta"></div>
         <button id="mode"></button>
+        <label id="p-skill"><span>CPU skill</span><select name="difficulty"></select></label>
         <button id="reset">Restart match</button>
         <h3>New match</h3>
         <div id="p-new">

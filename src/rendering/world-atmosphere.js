@@ -99,7 +99,7 @@ function drawWorldAtmosphere(ctx) {
     // Short, broken trickle, distinct from the flood after a breach.
     const drop=Math.min(94,surface(out+dir*8)-cap-15);
     for(let k=0;k<8 && drop>8;k++) {
-      const t=(time*1.42+k/8)%1;
+      const t=(time*2.7+k/8)%1;
       const x=out+dir*t*9+wind*t*t*.46;
       const y=cap+6+t*t*drop;
       if(y+5<surface(x)) block(k%2?'#55dacf':'#c3fff4',x,y,3,5,1-t*.58);

@@ -68,6 +68,7 @@ function openEditor(onPlay,onBack) {
   const zoom=el('[data-zoom]'), pan=el('[data-pan]'), g=canvas.getContext('2d');
   const undo=[], redo=[];
   const settings=game.rules;
+  const players=profiles.roster(game.players,settings);
   let tool='draw', cursor=null, finger=null, dragStart=null, previous=null, frame;
   let pads, markers, picture, zoomed=false, resizeBase;
   function fresh(world,seed,mapSize) {
@@ -142,7 +143,7 @@ function openEditor(onPlay,onBack) {
         setView();
       }
       game={map,rules:{...r,weather:'off'},land:map.ridge.slice(),time:0,turn:0,round:1,
-        active:0,phase:'aim',scars:[],score:live.score.slice(),tanks:live.players.map((p,i)=>({
+        active:0,phase:'aim',scars:[],score:live.score.slice(),tanks:players.map((p,i)=>({
           seat:i,color:paints[p.paint],health:1,x:spawnX(map,i),dir:i%2?-1:1,
           chassis:p.chassis,angle:i%2?33:56
         }))};

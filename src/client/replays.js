@@ -3,7 +3,7 @@
 // Store the small command log. Only the open viewer retains seek checkpoints.
 function createPlayback(log) {
   const {events,duration}=log;
-  if(log.version!==1 || !Number.isSafeInteger(duration) || duration<0 || !Array.isArray(events))
+  if(log.version!==RECORDING_VERSION || !Number.isSafeInteger(duration) || duration<0 || !Array.isArray(events))
     throw Error('Unsupported recording');
   let position=0,cursor=0;
   const points=[];
@@ -14,6 +14,7 @@ function createPlayback(log) {
       const {seat,action}=events[cursor++];
       if(action.type==='round' && game.phase==='round') nextRound(action.players);
       else if(action.type==='opponent') switchOpponent(action.cpu);
+      else if(action.type==='difficulty') switchDifficulty(action.difficulty);
       else if(!applyInput(seat,action)) throw Error('Invalid event at tick '+position);
     }
     if(position===duration && cursor!==events.length) throw Error('Recording is incomplete');
@@ -55,7 +56,8 @@ function createPlayback(log) {
 }
 
 const matchReplays=(()=>{
-  const storageKey='scorched-land.replays.1';
+  // Keep the old archive intact. Its commands depend on earlier bot and fluid physics.
+  const storageKey='scorched-land.replays.'+RECORDING_VERSION;
   const speeds=[.5,1,2,4];
   let saved=[],volatile=false,live,player,book,bar,slider,playing,speed,previous,fraction,target;
   const format=ticks=>{
@@ -209,7 +211,7 @@ const matchReplays=(()=>{
     slider=$('replaySeek');
     try {
       const entries=JSON.parse(localStorage.getItem(storageKey));
-      if(Array.isArray(entries)) saved=entries.filter(item=>item?.version===1 && item.rules &&
+      if(Array.isArray(entries)) saved=entries.filter(item=>item?.version===RECORDING_VERSION && item.rules &&
         Array.isArray(item.score) && Array.isArray(item.events) && Number.isSafeInteger(item.duration)).slice(0,5);
     } catch {}
     $('titleReplays').onclick=browse;

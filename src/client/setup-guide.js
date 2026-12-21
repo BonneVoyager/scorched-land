@@ -42,10 +42,12 @@ function settingTip(key,r,bots) {
       'Destroyed tanks leave no cover. Shells pass through the debris.';
     case 'supplies': return n==='off'?'No supply crates. Rely on starting gear and the shop.':
       'A crate drops at the start and every '+(n==='frequent'?2:3)+' '+unit+'s. Drive over it or reel it in with Harpoon.';
-    case 'difficulty': return !bots?'Assign a CPU tank to choose its skill.':{
-      rookie:'Checks fewer angles and makes wider misses. A forgiving opponent for practice.',
-      standard:'Uses normal aim and movement. CPU style sets its tactics.',
-      veteran:'Checks more arcs, watches the clock and saves ammo on finishing shots.'
+    case 'difficulty': return !bots?(r.mode==='casual'?'Take turns on this device. Choose CPU below to play against Rust.':
+      'Assign a CPU tank to choose its skill.'):{
+      rookie:'The CPU often misjudges the first shot. Move after a near miss to throw off the next one.',
+      standard:'Learns from misses. Moving or a change in wind can spoil the next shot.',
+      veteran:'Finds angles around cover and corrects misses quickly. Keep moving.',
+      nightmare:'Pinpoint aim even in tricky wind. Use cover and break up the terrain.'
     }[n];
     case 'weather': return {
       off:'No weather events. Your wind and field reaction settings still apply.',
@@ -64,10 +66,12 @@ function settingTip(key,r,bots) {
       n?'Your weapons can hit allies. Check the blast radius before firing.':'Shots pass through allies. You can still hit yourself or cause a fall.';
     case 'personality': return !bots?'Assign a CPU tank below to choose its tactics.':{
       mixed:r.seats>2?'CPU tanks use different styles based on their seat.':'Rust changes weapons and tactics as the duel develops.',
-      sniper:'Picks vulnerable targets and takes careful shots. Uses EMP against shields.',
-      engineer:'Undermines high ground and can flood a basin to set up an Arc shot.',
-      hunter:'Closes the gap and favors close-range attacks and Harpoon.',
-      gambler:'Picks a random enemy and tries unpredictable weapons and high arcs.'
+      sniper:'Holds position and ranges in on vulnerable targets. Uses EMP against shields.',
+      engineer:'Destroys high ground with Quake and can flood a basin to set up an Arc shot.',
+      hunter:'Rushes into close range and takes risky shots. Watch for Harpoon.',
+      gambler:'Changes targets and tries unusual weapons and high arcs.',
+      survivor:'Seeks shelter, repairs damage and collects supplies to outlast rivals.',
+      rookie:'Experiments with shots and weapons. CPU skill still sets aiming accuracy.'
     }[n];
     case 'bots': return coop?'The enemy is always CPU. Tap a crewmate to change who controls that tank.':
       profiles.current().name+' is yours. Tap another tank to switch it between a local player and CPU.';
@@ -222,7 +226,7 @@ function setupGuide(dialog,labels,recipes,{drawWorld,showPreview},state) {
     }
   }
   function show(topic,changed=false) {
-    if(!topic || dialog.dataset.section==='casual') return;
+    if(!topic || (dialog.dataset.section==='casual' && topic!=='difficulty')) return;
     if(topic!==key) {
       key=topic;
       start=performance.now();
@@ -232,7 +236,7 @@ function setupGuide(dialog,labels,recipes,{drawWorld,showPreview},state) {
   // Keep the draft and the selected value intact while browsing the list.
   // Closing the list removes the override and restores the committed hint.
   function previewChoice(select,option) {
-    if(dialog.dataset.section==='casual' || !fields.contains(select)) return;
+    if(!fields.contains(select)) return;
     choice=option;
     show(select.name);
     return copy.textContent;
@@ -265,6 +269,7 @@ function setupGuide(dialog,labels,recipes,{drawWorld,showPreview},state) {
       if(recipe) heading=recipes[i][0];
       if(key==='worldEffects') heading=featureLabels[r.world];
       if(choice) heading+=' · '+choice.label;
+      if(r.mode==='casual') heading=bots?cpuLevels[r.difficulty]:'Local duel';
       detail=settingTip(key,r,bots);
     }
     if(invalid) detail=invalid.name==='turnSeconds'?'Set a whole number from 0 to 300 seconds.':'Choose a seed from 1 to 999999.';
@@ -274,8 +279,8 @@ function setupGuide(dialog,labels,recipes,{drawWorld,showPreview},state) {
     active?.removeAttribute('data-active');
     active=dialog.querySelector('[data-topic="'+key+'"]');
     if(active) active.setAttribute('data-active','');
-    canvas.hidden=world;
-    if(world) return;
+    canvas.hidden=world || (r.mode==='casual' && !bots);
+    if(canvas.hidden) return;
     const terrain=['mapSize','terrain','relief','seed'].includes(key);
     // A different terrain preset replaces a drawing. Changing width keeps
     // its contours and scales the span of the diagram instead.
@@ -391,7 +396,7 @@ function drawSetting(g,{key,r,seed,speed,bots,ridge,drawWorld},time) {
     return;
   }
   if(key==='difficulty') {
-    const spread={rookie:21,standard:11,veteran:4}[r.difficulty];
+    const spread={rookie:21,standard:13,veteran:7,nightmare:3}[r.difficulty];
     platform(0,58,160);
     tank(22,58);tank(133,58,1);
     for(let i=0;i<3;i++) {

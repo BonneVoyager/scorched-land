@@ -29,8 +29,15 @@ function initObjective() {
   }
 }
 
+// A boss or reinforcement can change its livery only if the crew isn't using it.
+function enemyColor(kind,wave,colors) {
+  const preferred=paints[kind==='boss'?6:[1,3,6][(wave-1)%3]];
+  return colors.some((color,i)=>i!==1 && color===preferred)?colors[1]:preferred;
+}
+
 function setupEnemy() {
   const o=game.objective, t=game.tanks[1];
+  delete t.lastAim;
   const boss=o.kind==='boss';
   const base=boss?o.crew*(105+13*(o.crew-1)):(32+o.wave*16)*(o.crew+.1*(o.crew-1)**2);
   const chassisId=boss?2:[1,0,2][(o.wave-1)%3];
@@ -41,7 +48,7 @@ function setupEnemy() {
     shield:0,disabled:false,used:true,boosted:false,anchored:false,
     fall:0,slide:0,dropFrom:null,recoil:0,weapon:0,dir:-1,angle:33,
     fuel:boss?0:Math.round(chassis[chassisId].fuel*game.rules.fuel/100),
-    color:boss?paints[6]:paints[[1,3,6][(o.wave-1)%3]]
+    color:enemyColor(o.kind,o.wave,game.tanks.map(tank=>tank.color))
   });
   // Each reinforcement enters with a fresh magazine and no spent passives.
   if(!boss && o.wave>1) {

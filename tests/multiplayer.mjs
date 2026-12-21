@@ -24,6 +24,14 @@ for(let seats=2;seats<=8;seats++) {
   assert.equal(room.snapshot().state.active,0);
 }
 
+// Duplicate requests keep the earliest seat and leave other paints intact.
+for(let paint=0;paint<8;paint++) {
+  const builds=Array.from({length:8},(_,i)=>({paint:i||paint}));
+  const {state}=createRoom(55,{seats:8},builds).snapshot();
+  assert.equal(state.players[0].paint,paint);
+  assert.equal(new Set(state.tanks.map(t=>t.color)).size,8);
+}
+
 // Facing does not require fuel and cannot be changed while charging.
 const room=createRoom(55,{seats:4,fuel:0},[{gear:3},{gear:4},{gear:5},{paint:7}]);
 const tanks=room.snapshot().state.tanks;

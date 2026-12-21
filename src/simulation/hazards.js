@@ -308,6 +308,42 @@ function settlePools(land,depth) {
   } while(changed);
 }
 
+// The soil clock counts down at 60 Hz. From 34 through 11 we have up to
+// 24 steps (400 ms) to spread the remaining flow across connected basins.
+const RUNOFF_START=34, RUNOFF_END=11;
+function flowPools(land,h,landChanged) {
+  const {depth,steps}=h;
+  // Start with a fast travelling front while slopes are still falling.
+  // Blasts and collapsing shelves restart the timer at 48 and 36 respectively.
+  if(steps>RUNOFF_START || landChanged) {
+    if(h.runoff) delete h.runoff;
+    if(depth.some(Boolean)) {
+      for(let i=0;i<5;i++) flowPairs(land,depth,(h.direction+i)%2);
+    }
+    return;
+  }
+  if(steps<RUNOFF_END) return;
+  // Only changed columns need to travel with snapshots during a spill.
+  if(!h.runoff) {
+    if(!depth.some(Boolean)) return;
+    const target=depth.slice();
+    settlePools(land,target);
+    h.runoff=[];
+    for(let i=0;i<target.length;i++) if(target[i]!==depth[i]) h.runoff.push([i,target[i]]);
+  }
+  // Carry fractional transfers to the next column. Each connected basin
+  // has zero net change, so the carry clears without losing a pixel of water.
+  const remaining=steps-RUNOFF_END+1;
+  let carry=0;
+  for(const [i,target] of h.runoff) {
+    carry+=target-depth[i];
+    const flow=Math.round(carry/remaining);
+    depth[i]+=flow;
+    carry-=flow*remaining;
+  }
+  if(steps===RUNOFF_END) delete h.runoff;
+}
+
 function stepHazards(dt) {
   const h=game.hazards;
   if(game.phase!=='flight' && game.phase!=='settle') return;
@@ -334,12 +370,7 @@ function stepHazards(dt) {
         changed=true;
       }
     }
-    if(h.depth.some(Boolean)) {
-      flowPairs(land,h.depth,h.direction);
-      flowPairs(land,h.depth,1-h.direction);
-      flowPairs(land,h.depth,h.direction);
-      if(!h.steps) settlePools(land,h.depth);
-    }
+    flowPools(land,h,changed);
     if(changed) {
       checkSources();
       game.revision++;

@@ -1,13 +1,16 @@
 // Local P1 preferences stay separate from the simulation, shared presets and
 // replay files. A match keeps its owner when a different profile is selected.
+const cpuLevels={rookie:'Rookie',standard:'Regular',veteran:'Veteran',nightmare:'Nightmare'};
 const profiles=(()=>{
   const key='scorched-land.profiles.v1';
   const builds=[['chassis','Chassis',chassis],['gear','Gear',gear],['ability','Ability',abilities]];
+  const skills=ruleFields.difficulty.choices;
   const owners=new WeakMap(), recorded=new WeakSet();
   const validName=name=>typeof name==='string' && name.trim()===name &&
     /^[\p{L}\p{N} _.-]{1,8}$/u.test(name);
   function fresh(name='',paint=0) {
-    return {name,paint,chassis:0,gear:0,ability:0,preferred:false,
+    return {name,paint,chassis:0,gear:0,ability:0,preferred:false,difficulty:CASUAL.difficulty,
+      casualStats:Object.fromEntries(skills.map(skill=>[skill,{matches:0,wins:0}])),
       stats:{matches:0,wins:0,shots:0,hits:0,damage:0,kills:0}};
   }
 
@@ -21,6 +24,12 @@ const profiles=(()=>{
         if(!validName(row?.name) || !Number.isInteger(row.paint) || !paints[row.paint]) return;
         const p=fresh(row.name,row.paint);
         p.preferred=row.preferred===true;
+        if(skills.includes(row.difficulty)) p.difficulty=row.difficulty;
+        for(const skill of skills) {
+          const {matches,wins}=row.casualStats?.[skill]||{};
+          if(Number.isSafeInteger(matches) && Number.isSafeInteger(wins) && wins>=0 && wins<=matches)
+            p.casualStats[skill]={matches,wins};
+        }
         for(const [key,,values] of builds) {
           if(!Number.isInteger(row[key]) || !values[row[key]]) return;
           p[key]=row[key];
@@ -50,26 +59,39 @@ const profiles=(()=>{
     button.title='Player profiles · '+active.name;
   }
 
-  function roster(players,rules) {
-    // Keep an untouched guest's previous Garage choices when changing maps.
-    if(!active.preferred) return players;
-    const result=players.slice();
-    const {name,paint,chassis,gear,ability}=active;
-    result[0]={...players[0],name,paint,chassis,gear,ability:!rules.fuel && ability===1?0:ability};
-    return result;
+  function roster(previous=[],rules) {
+    // Apply the profile before the simulation assigns paint and validates fuel.
+    // Untouched guests keep their Garage choices when changing maps.
+    const builds=previous.slice();
+    if(active.preferred) builds[0]=active;
+    const players=freshRoster(builds,rules);
+    if(active.preferred) players[0].name=active.name;
+    return players;
   }
   function bind(match,previous) {
     if(match.practice || match.daily || match.replaying) return;
     owners.set(match,previous?owners.get(previous):active);
   }
-  function record(match) {
+  function rememberSkill(difficulty,match) {
+    const player=match?owners.get(match):active;
+    if(!players.includes(player) || player.difficulty===difficulty || !skills.includes(difficulty)) return;
+    player.difficulty=difficulty;
+    persist();
+  }
+  function record(match,consistent) {
     const owner=owners.get(match);
     if(!owner || !players.includes(owner) || match.phase!=='over' || match.replaying ||
        match.practice || match.daily || recorded.has(match)) return;
     recorded.add(match);
     const totals=owner.stats, stats=match.stats[0];
     totals.matches++;
-    if(match.score[match.tanks[0].team]>=match.rules.wins) totals.wins++;
+    const won=match.score[match.tanks[0].team]>=match.rules.wins;
+    if(won) totals.wins++;
+    if(consistent && match.cpu && match.rules.mode==='casual') {
+      const results=owner.casualStats[match.rules.difficulty];
+      results.matches++;
+      if(won) results.wins++;
+    }
     for(const k of ['shots','hits','damage','kills']) totals[k]+=stats[k];
     persist();
   }
@@ -93,7 +115,7 @@ const profiles=(()=>{
           <div class="profile-paint" role="group" aria-label="Paint">${paints.map((color,i)=>
             '<button data-paint="'+i+'" style="--paint:'+color+'" aria-label="'+paintNames[i]+' paint"></button>').join('')}</div>
         </div>
-        <div class="profile-build">${builds.map(([key,label])=>`
+        <div class="profile-build">${[...builds,['difficulty','Casual CPU']].map(([key,label])=>`
           <div data-option="${key}">
             <button data-change="-1" aria-label="Previous ${label}">‹</button>
             <div><small>${label}</small><strong></strong><p></p></div>
@@ -128,6 +150,11 @@ const profiles=(()=>{
         row.querySelector('strong').textContent=value.name;
         row.querySelector('p').textContent=key==='chassis'?value.health+' HP · '+value.fuel+' fuel':value.hint;
       }
+      const skill=find('[data-option=difficulty]');
+      const {wins,matches}=draft.casualStats[draft.difficulty];
+      skill.querySelector('strong').textContent=cpuLevels[draft.difficulty];
+      skill.querySelector('p').textContent=matches?
+        wins+' '+(wins===1?'win':'wins')+' in '+matches+' '+(matches===1?'match':'matches'):'No matches yet';
     }
     function select(player) {
       selected=player;
@@ -214,8 +241,9 @@ const profiles=(()=>{
       if('paint' in d) draft.paint=+d.paint;
       if(d.change) {
         const key=b.parentElement.dataset.option;
-        const count=builds.find(([k])=>k===key)[2].length;
-        draft[key]=(draft[key]+Number(d.change)+count)%count;
+        const cycle=(index,count)=>(index+Number(d.change)+count)%count;
+        if(key==='difficulty') draft.difficulty=skills[cycle(skills.indexOf(draft.difficulty),skills.length)];
+        else draft[key]=cycle(draft[key],builds.find(([k])=>k===key)[2].length);
       }
       preview();
     };
@@ -235,5 +263,5 @@ const profiles=(()=>{
     load();
     showActive();
   }
-  return {init,roster,bind,record,current:()=>active};
+  return {init,roster,bind,record,rememberSkill,current:()=>active,casual:()=>({...CASUAL,difficulty:active.difficulty})};
 })();

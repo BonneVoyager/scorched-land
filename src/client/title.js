@@ -4,11 +4,11 @@ let titleScene, titleOpen=false, titleCanResume=false, titleEpoch=0;
 const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)');
 // Render a preview from the same seed and spawn rules as the actual round.
 // Suppress the round-start effects and keep both the match and its replay.
-function previewScene(seed,rules=CASUAL,players=game.players) {
+function previewScene(seed,rules=CASUAL,players=profiles.roster(game.players,rules)) {
   const saved={game,lastShot,liveMatch,emit};
   try {
     emit=()=>{};
-    resetGame(seed,freshRoster(players,rules),'',rules);
+    resetGame(seed,players,'',rules);
     return game;
   } finally { ({game,lastShot,liveMatch,emit}=saved); }
 }
@@ -151,7 +151,7 @@ function showPreferences() {
   $('preferences').showModal();
 }
 function syncPreferences() {
-  const prefs={camera:shotCamera.enabled,sound:!sfx.muted,music:sfx.music,ambience:sfx.ambience};
+  const prefs={camera:shotCamera.enabled,shotGuide:shotGuide.enabled,sound:!sfx.muted,music:sfx.music,ambience:sfx.ambience};
   for(const b of $('preferences').querySelectorAll('[data-setting]')) {
     const on=!!prefs[b.dataset.setting];
     b.setAttribute('aria-pressed',on);
@@ -159,7 +159,7 @@ function syncPreferences() {
   }
 }
 function initTitle() {
-  titleScene=previewScene(0);
+  titleScene=previewScene(0,CASUAL,[]);
   firingRange.init();
   const book=$('modeBook');
   createChoices(book);
@@ -193,7 +193,7 @@ function initTitle() {
   };
   $('titleResume').onclick=resume;
   $('quick').onclick=()=>{
-    session.start(newSeed(),CASUAL,{cpu:true,retainBuilds:false});
+    session.start(newSeed(),profiles.casual(),{cpu:true,retainBuilds:false});
     resume();
   };
   $('titleModes').onclick=()=>{bookSeed=newSeed();showBook();};
@@ -210,6 +210,7 @@ function initTitle() {
   $('p-keys').onclick=()=>preferencePage(true);
   for(const b of $('preferences').querySelectorAll('[data-setting]')) b.onclick=()=>{
     if(b.dataset.setting==='camera') shotCamera.toggle();
+    if(b.dataset.setting==='shotGuide') shotGuide.toggle();
     if(b.dataset.setting==='music') sfx.toggleMusic();
     if(b.dataset.setting==='ambience') sfx.toggleAmbience();
     if(b.dataset.setting==='sound') sfx.toggle();

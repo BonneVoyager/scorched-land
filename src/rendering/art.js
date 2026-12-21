@@ -505,6 +505,7 @@ function render() {
   });
   for(const p of game.shots) shell(p);
   ctx.restore();
+  shotGuide.draw(view);
   hud();
   drawModeHUD(ctx);
   drawWeatherHUD(ctx);
