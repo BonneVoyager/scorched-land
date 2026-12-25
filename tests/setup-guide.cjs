@@ -73,6 +73,24 @@ async function run(){
     assert.match(await hint.textContent(),/Two teams/);
     await setup.locator('[data-bot="1"]').focus();
     assert.equal(await key(),'bots');
+    // The tiny roster should show each tank in the paint listed in Players.
+    await field('seats').fill('8');
+    await topic('bots').hover();
+    assert(await hint.locator('canvas').evaluate(canvas=>{
+      const g=canvas.getContext('2d');
+      return [...document.querySelectorAll('#setup [data-bot]')].every((button,i)=>{
+        const paint=parseInt(button.style.getPropertyValue('--paint').slice(1),16);
+        const pixels=g.getImageData(i%4*40,i<4?0:35,40,22).data;
+        return pixels.some((_,k)=>k%4===0 && (pixels[k]<<16|pixels[k+1]<<8|pixels[k+2])===paint);
+      });
+    }),'roster paint');
+    for(const viewport of [{width:490,height:380},{width:600,height:500}]) {
+      await page.setViewportSize(viewport);
+      assert(await setup.locator('.choice span').evaluateAll(labels=>labels.every(el=>el.scrollWidth<=el.clientWidth)),
+        'Player choices are readable at '+viewport.width);
+    }
+    await page.setViewportSize({width:1254,height:706});
+    await field('seats').fill('2');
     await tab('presets');
     const draft=await field('code').inputValue();
     await setup.locator('[data-recipe="1"]').focus();
@@ -111,6 +129,21 @@ async function run(){
     await neutral();
     assert(await field('credits').isHidden());
     await tab('tanks');
+    for(const viewport of [{width:568,height:320},{width:844,height:390}]) {
+      await page.setViewportSize(viewport);
+      assert(await setup.locator('.s-fields').evaluate(el=>el.scrollHeight===el.clientHeight),
+        'Tank settings fit above the hint at '+viewport.width);
+    }
+    await page.setViewportSize({width:1254,height:706});
+    for(const id of ['gear','classPowers','abilities','fallDamage']) {
+      await topic(id).hover();
+      const enabled=await picture();
+      await topic(id).locator('label').tap();
+      assert.notEqual(await picture(),enabled,id+' off should change the illustration');
+      await topic(id).locator('label').tap();
+      assert.equal(await picture(),enabled);
+    }
+    // Holding the same label after changing it should leave the hint open.
     await hold(topic('fallDamage').locator('.s-row > span'));
     assert.equal(await key(),'fallDamage');
     assert(await field('fallDamage').isChecked());

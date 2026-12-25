@@ -179,9 +179,8 @@ const firingRange=(()=>{
     if(score.lastChild.textContent!==loss) score.lastChild.textContent=loss;
   }
 
-  function target(t) {
+  function target(t,x,y) {
     const distance=Math.round(Math.abs(t.x-game.tanks[0].x));
-    const x=clamp(Math.round(t.x),70,fieldWidth()-70),y=Math.round(t.y)-135;
     ctx.fillStyle='#1b1529ed';
     ctx.fillRect(x-65,y,130,38);
     ctx.drawImage(bullseye,x-62,y+2,30,30);

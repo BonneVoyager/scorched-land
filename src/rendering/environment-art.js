@@ -1,6 +1,6 @@
 // Cosmetic details are indexed by position and simulation time. The editor
 // can render the same silhouettes into a separate canvas without advancing a turn.
-function drawEnvironment(g) {
+function drawEnvironment(g,mortars=[]) {
   const {environment:e,time,wind,hazards,land}=game;
   if(!e) return;
   const field=fieldWidth();
@@ -37,10 +37,13 @@ function drawEnvironment(g) {
     // brightest in the fastest band and dissipate close to the ridge.
     const storm=f.kind==='storm', lava=f.kind==='eruption';
     const color=lava?'#ff8b3c':storm?'#6478c5':'#3be5ea';
-    const shade=g.createLinearGradient(0,weatherTop+4,0,365);
-    shade.addColorStop(0,color+(storm?'56':'26'));
+    // A high shot can expose the upper edge of the weather layer.
+    const start=weatherTop-144;
+    const shade=g.createLinearGradient(0,start,0,365);
+    shade.addColorStop(0,color+'00');
+    shade.addColorStop((weatherTop-start)/(365-start),color+(storm?'56':'26'));
     shade.addColorStop(1,color+'00');
-    rect(shade,0,weatherTop,field,365-weatherTop);
+    rect(shade,0,start,field,365-start);
     const particles=lava?weatherSpecks:fieldSpecks[field];
     const height=835-weatherTop;
     for(const {u,v,s,phase} of particles) {
@@ -55,11 +58,12 @@ function drawEnvironment(g) {
         const drift=storm?sample*wind*.012:time*e.flow*(1.2+s);
         const x=((u*field+drift)%field+field)%field;
         if(sample>=ground(x)) continue;
+        const visibility=clamp((sample-weatherTop-18)/64,0,1);
         if(storm) {
           const length=8+s*14;
-          line('#abdbff',x,sample,x-wind*.012*length,sample-length,3,.14+.24*s);
+          line('#abdbff',x,sample,x-wind*.012*length,sample-length,3,(.14+.24*s)*visibility);
         } else if(s>.57) {
-          const strength=clamp((418-sample)/150,0,1)*s, dir=Math.sign(e.flow);
+          const strength=clamp((418-sample)/150,0,1)*s*visibility, dir=Math.sign(e.flow);
           rect('#befbff',x,sample,20+s*34,3,.37*strength);
           const tip=x+(dir>0?20+s*34:0);
           rect('#e8fffe',tip,sample-1,5,5,.7*strength);
@@ -158,17 +162,26 @@ function drawEnvironment(g) {
       const px=clamp(x+dx,0,field-1);
       rect(c,px,ground(px)-7,7,5,pulse);
     }
-    const ly=Math.max(174,y-191);
+    const ly=Math.max(160,y-(game.tanks.length>2?211:191));
+    // The Kiln and a storm can target the same tank. Offset just the
+    // weather badge and connect it to the original strike line.
+    let badge=x;
+    const mortar=mortars.find(m=>Math.abs(m.x-x)<46 && Math.abs(m.top-ly)<54);
+    if(mortar) {
+      const left=mortar.x>field-70 || (mortar.x>=70 && x<=mortar.x);
+      badge=mortar.x+(left?-48:48);
+      line(c,badge,ly+12,x,y-170,3,pulse);
+    }
     for(let j=-5;j<=5;j++) {
       const width=40-6*Math.abs(j);
-      rect('#21162e',x-width/2,ly+j*4,width,5);
-      if(width>9) rect(c,x-width/2+4,ly+j*4,width-8,5);
+      rect('#21162e',badge-width/2,ly+j*4,width,5);
+      if(width>9) rect(c,badge-width/2+4,ly+j*4,width-8,5);
     }
     if(storm) {
-      for(let j=0;j<6;j++) rect('#2e1d53',x+(j<3?2-j*2:8-j*2)-4,ly-10+j*4,7,4);
+      for(let j=0;j<6;j++) rect('#2e1d53',badge+(j<3?2-j*2:8-j*2)-4,ly-10+j*4,7,4);
     } else {
-      rect('#662537',x-3,ly-10,6,12);
-      rect('#662537',x-3,ly+5,6,5);
+      rect('#662537',badge-3,ly-10,6,12);
+      rect('#662537',badge-3,ly+5,6,5);
     }
   }
   if(e.strike) {
@@ -198,7 +211,7 @@ function drawEnvironment(g) {
   g.restore();
 }
 
-function drawWeatherHUD(g) {
+function drawWeatherHUD(g,stacked) {
   const e=game.environment,f=e?.forecast;
   if(!f) return;
   const {kind,remaining}=f;
@@ -207,6 +220,7 @@ function drawWeatherHUD(g) {
   const label=kind==='current'?'CURRENT '+air+' · SHIFT '+remaining:
     kind==='storm'?'STORM '+air+' · '+delay:'ERUPTION · '+delay;
   const color=kind==='eruption'?'#ffaf6f':'#a2edff';
+  if(stacked) return portraitNotice(g,label,color,true);
   g.save();
   g.fillStyle='#151026df';
   g.fillRect(1064,109,365,31);

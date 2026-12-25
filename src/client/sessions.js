@@ -10,13 +10,15 @@ function createLocalSession() {
       players=profiles.roster(retainBuilds?game.players:[],rules);
     }
     game.cpu=cpu;
+    // Playback repeats all setup edits, including the placement of towers.
+    const revision=game.revision||0;
     resetGame(seed,players,daily,rules);
     owner=game;
     elapsed=0;
     finished=false;
     consistent=true;
     log={version:RECORDING_VERSION,seed,rules:game.rules,cpu:game.cpu,daily,players:structuredClone(game.initial),
-      revision:game.revision-1,events:[],duration:0};
+      revision,events:[],duration:0};
     profiles.bind(game,previous);
   }
   function record(seat,action) {

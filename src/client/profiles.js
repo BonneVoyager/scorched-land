@@ -134,10 +134,19 @@ const profiles=(()=>{
     const add=find('[data-new]'),list=find('.profile-list');
     let selected,draft,confirming;
 
+    // The profile list scrolls horizontally in portrait and vertically in landscape.
+    function revealSelected() {
+      list.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest',inline:'nearest'});
+    }
+
     function resetPrompt() {
       confirming=false;
       remove.textContent='Delete';
-      status.textContent=saved?'Player 1 · Saved on this device':'Storage unavailable · This tab only';
+      const changed=!selected || name.value.trim()!==selected.name ||
+        ['paint','chassis','gear','ability','difficulty'].some(key=>draft[key]!==selected[key]);
+      if(!saved) status.textContent='Storage unavailable · This tab only';
+      else if(changed) status.textContent='Player 1 · Unsaved changes';
+      else status.textContent=selected===active?'Player 1 · Current profile':'Save & use to switch profiles';
       name.removeAttribute('aria-invalid');
     }
     function preview() {
@@ -172,7 +181,7 @@ const profiles=(()=>{
         b.setAttribute('aria-pressed',p===player);
         list.append(b);
       }
-      if(dialog.open) list.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest',inline:'nearest'});
+      if(dialog.open) revealSelected();
       const dl=find('dl'),s=draft.stats;
       dl.replaceChildren();
       const accuracy=s.shots?Math.round(s.hits/s.shots*100)+'%':'—';
@@ -188,6 +197,7 @@ const profiles=(()=>{
       preview();
     }
     function commit() {
+      resetPrompt();
       draft.name=name.value.trim();
       const duplicate=players.some(p=>p!==selected && p.name.toUpperCase()===draft.name.toUpperCase());
       if(!validName(draft.name) || duplicate) {
@@ -217,7 +227,10 @@ const profiles=(()=>{
       persist();
       select(active);
     }
-    dialog.onclose=()=>dialog.remove();
+    dialog.onclose=()=>{
+      window.removeEventListener('resize',revealSelected);
+      dialog.remove();
+    };
     name.oninput=resetPrompt;
     dialog.onkeydown=e=>{
       e.stopPropagation();
@@ -230,7 +243,6 @@ const profiles=(()=>{
       const d=b.dataset;
       if('close' in d) return dialog.close();
       if('remove' in d) return discard();
-      resetPrompt();
       if('save' in d) return commit();
       if('new' in d) {select(null);name.focus();return;}
       if('profile' in d) {
@@ -245,11 +257,13 @@ const profiles=(()=>{
         if(key==='difficulty') draft.difficulty=skills[cycle(skills.indexOf(draft.difficulty),skills.length)];
         else draft[key]=cycle(draft[key],builds.find(([k])=>k===key)[2].length);
       }
+      resetPrompt();
       preview();
     };
     select(active);
     dialog.showModal();
-    list.querySelector('[aria-pressed=true]').scrollIntoView({block:'nearest',inline:'nearest'});
+    revealSelected();
+    window.addEventListener('resize',revealSelected);
   }
   function init() {
     const button=document.createElement('button');

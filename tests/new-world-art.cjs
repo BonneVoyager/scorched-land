@@ -97,6 +97,23 @@ async function run() {
         if(world==='glacier') for(const fault of f.faults) fault.brokenAt=game.time;
         expect(changed(pixels(f)),'unchanged after trigger');
       }
+      // Following a high shot exposes the area above the Compact illustration.
+      // Cover the stretched sky there, but leave a player-built bank visible.
+      resetGame(123,undefined,'',{world:'glacier',mapSize:'compact',weather:'storm'});
+      render();
+      const strip=new OffscreenCanvas(fieldWidth(),240).getContext('2d',{willReadFrequently:true});
+      game.land.fill(160,0,10);
+      highSky(strip,strip.getTransform());
+      const alpha=x=>strip.getImageData(x,184,1,1).data[3];
+      expect(alpha(180)===255 && alpha(16)===0,'compact sky or covered bank');
+      // Average across the field so an individual raindrop cannot fail the check.
+      strip.clearRect(0,0,fieldWidth(),240);
+      drawEnvironment(strip);
+      const data=strip.getImageData(0,84,fieldWidth(),2).data;
+      let jump=0;
+      for(let i=3;i<data.length/2;i+=4) jump+=data[i+data.length/2]-data[i];
+      expect(Math.abs(jump)/fieldWidth()<5,'visible storm boundary');
+
       // A transparent sky exposes gaps in a post. The bright ridge must
       // also remain visible when a bank rises through a bumper cap.
       for(const mapSize of Object.keys(mapSizes)) {

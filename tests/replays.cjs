@@ -56,6 +56,19 @@ async function run(){
     assert.equal(await get('game.clock'),0);
     await seek(round+250);
     assert.equal(await state(),flight);
+    // Rotation should redraw the score even on a paused frame, without
+    // advancing the replay or showing the live firing controls.
+    const wide=page.viewportSize();
+    await page.setViewportSize({width:320,height:568});
+    await page.locator('#portraitScores').waitFor({state:'visible'});
+    // CSS can reveal the canvas before the browser delivers the media
+    // query change event. Wait for painted pixels with the clock frozen.
+    await page.waitForFunction(()=>$('portraitScores').getContext('2d').getImageData(0,0,1,1).data[3]===255);
+    assert(await page.isHidden('#fire'));
+    assert((await page.locator('#replayPlay').boundingBox()).height>=44);
+    await page.setViewportSize(wide);
+    await page.locator('#portraitScores').waitFor({state:'hidden'});
+    assert.equal(await state(),flight);
     await seek(1200);
     assert.equal(await get('game.clock'),1200);
     await tap('#replayBack');
@@ -105,6 +118,13 @@ async function run(){
       const saved={game,lastShot,liveMatch,emit};
       try {
         emit=()=>{};
+        // Building towers changes the terrain a second time during setup.
+        const towers=createLocalSession();
+        towers.start(5721,{mode:'sandbox',world:'paper',mapSize:'wide',seats:6,reactions:true},{cpu:true});
+        if(!game.environment.towers.length) throw Error('Expected towers on Folded Sky');
+        const start=JSON.stringify(game);
+        createPlayback(structuredClone(towers.recording));
+        if(JSON.stringify(game)!==start) throw Error('Replay changed the starting battlefield');
         for(const objective of Object.keys(objectiveNames)) {
           const rules={mode:'sandbox',objective,seats:4,turnSeconds:2,bots:14,hull:200,
             world:objective==='classic'?'jungle':'glacier',mapSize:'massive',weather:'dynamic'};

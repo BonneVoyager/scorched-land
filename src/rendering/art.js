@@ -4,26 +4,12 @@ const atlas = document.querySelector('#atlas');
 const canvas = document.querySelector('canvas');
 const ctx = canvas.getContext('2d',{alpha:false});
 const cream = '#fff1be', ink = '#27212c';
-const sprites = [
-  {
-    x:225,y:557,
-    body:'M177 529H180V524H185V521H199V511H202V504H206V500H217V495H239L250 503L257 510V518H254V521H269V525H273V531H275V548L266 557H185L177 548Z',
-    gun:'M237 501L247 491L274 459L275 456L282 450L294 460L287 469L257 505L258 511L250 516Z',
-    bodyPatch:[177,495,98,62], gunPatch:[236,449,60,67]
-  },{
-    x:1419,y:493,
-    body:'M1373 467H1377V461H1389V453L1396 441H1406V436H1430V440H1435V443H1441V447H1445V460H1459V464H1463V470H1465V485L1455 493H1382L1373 484Z',
-    gun:'M1355 425L1356 419L1363 411L1372 417L1374 420L1395 435L1398 433L1407 441L1396 457L1387 450L1389 446Z',
-    bodyPatch:[1373,436,92,57], gunPatch:[1354,410,55,50]
-  }
-];
 const aimDots = [[304,431],[325,407],[343,386],[361,371],[386,352],[413,333],[442,317],
   [457,312],[472,304],[492,298]];
-const markerPath = 'M208 456L211 452H241L244 457L225 478Z';
 
-function layer(width=W) {
+function layer(width=W,height=H) {
   const c=document.createElement('canvas');
-  c.width=width; c.height=H;
+  c.width=width; c.height=height;
   const g=c.getContext('2d');
   g.imageSmoothingEnabled=false;
   return g;
@@ -63,8 +49,11 @@ function prepareArt() {
   sky(1122,516,13,41,1105);
   scene.fillStyle='#160f23';
   scene.fillRect(0,828,W,H-828);
-  scene.fillStyle='#41317a';
-  scene.fillRect(0,0,W,90);
+  const skyTop=scene.createLinearGradient(0,90,0,122);
+  skyTop.addColorStop(0,'#41317a');
+  skyTop.addColorStop(1,'#41317a00');
+  scene.fillStyle=skyTop;
+  scene.fillRect(0,0,W,122);
 
   // Distant ridges that become visible behind newly excavated earth.
   valley.fillStyle='#b05a83';
@@ -143,8 +132,9 @@ function terrain(view) {
   if(map.world) drawWorldAtmosphere(ctx);
   else drawAtmosphere(ctx);
   drawTactics(ctx);
-  drawEnvironment(ctx);
-  drawObjective(ctx);
+  const mortars=mortarWarnings();
+  drawEnvironment(ctx,mortars);
+  drawObjective(ctx,mortars);
 }
 
 // A slide changes a few columns at 60 Hz. Keep the unaltered rock in
@@ -211,38 +201,6 @@ function paintDesert(map,first=0,end=game.land.length) {
   paintRim(land,game.land,game.scars,!map.seed && !map.formation,first,end);
 }
 
-// Recolor only the tank ink. Preserve the atlas shadows and bright glints.
-// For local file URLs where canvas pixels cannot be read, use a hue filter.
-const paintCache=new Map();
-function tankSheet(t,index) {
-  if(t.color===paints[index]) return atlas;
-  const key=index+t.color;
-  if(paintCache.has(key)) return paintCache.get(key);
-  const g=layer();
-  const regions=index?[[1562,17,94,69],[1352,408,116,88]]:[[20,19,97,69],[174,448,124,111]];
-  const rgb=t.color.match(/[a-f0-9]{2}/gi).map(hex=>parseInt(hex,16));
-  for (const [x,y,w,h] of regions) {
-    g.drawImage(atlas,x,y,w,h,x,y,w,h);
-    try {
-      const strip=g.getImageData(x,y,w,h), data=strip.data;
-      for(let i=0;i<data.length;i+=4) {
-        const [r,green,b]=[data[i],data[i+1],data[i+2]];
-        if(r-b<33 || (index ? r-green<40 : green<r*.57)) continue;
-        const light=Math.max(0,b-65);
-        for(let j=0;j<3;j++) data[i+j]=rgb[j]*(r-light)/255+light;
-      }
-      g.putImageData(strip,x,y);
-    } catch {
-      const hue=[48,4,185,257,105,326,24,160][paints.indexOf(t.color)];
-      g.filter='hue-rotate('+(hue-(index?4:48))+'deg)';
-      g.drawImage(atlas,x,y,w,h,x,y,w,h);
-      g.filter='none';
-    }
-  }
-  paintCache.set(key,g.canvas);
-  return g.canvas;
-}
-
 function tank(t) {
   if(!t.health) return;
   if(t.boss) drawKiln(ctx,t,false);
@@ -271,51 +229,28 @@ function tank(t) {
   }
 }
 
-// The atlas contains two different illustrations for the score portraits.
-// On the field, mirror one painted model around the centre of its tracks.
-function drawTankModel(g,t) {
-  const s=sprites[0], sheet=tankSheet(t,0);
-  g.save();
-  g.scale(t.dir,1);
-  g.save();
-  g.translate(gunMount.x,gunMount.y);
-  g.rotate(barrel(t).rotation);
-  if(t.recoil) g.translate(-Math.round(9*t.recoil),Math.round(8*t.recoil));
-  g.translate(-s.x-gunMount.x,-s.y-gunMount.y);
-  cut(g,s.gun,()=>g.drawImage(sheet,...s.gunPatch,...s.gunPatch));
-  g.restore();
-  g.scale(t.boss?1.27:[1,.85,1.14][t.chassis],1);
-  g.translate(-s.x,-s.y);
-  cut(g,s.body,()=>{
-    g.drawImage(sheet,...s.bodyPatch,...s.bodyPatch);
-    if(t.gear===1) {
-      for(let j=-38;j<=35;j+=13){
-        g.fillStyle='#82718b';g.fillRect(s.x+j,s.y-34,11,11);
-        g.fillStyle='#ecc692';g.fillRect(s.x+j,s.y-34,11,3);
-      }
-    }
-    const offset=Math.floor(t.x/2)%9;
-    g.fillStyle=t.gear===2?'#f2c56a':'#a3988d';
-    for(let j=-44;j<=35;j+=9) g.fillRect(s.x+j+offset,s.y-5,5,3);
-  });
-  g.restore();
-}
-
-function guide(t) {
+function guide(t,view) {
   if(game.tanks.length===2) {
-    ctx.save();
-    const bob=Math.round(Math.sin(Math.max(0,game.time-.6)*4)*2);
-    ctx.translate(t.x-225,Math.round(t.y)-557+bob);
-    if(t.angle>71) ctx.translate(-t.dir*39,0);
-    cut(ctx,markerPath,()=>ctx.drawImage(atlas,207,451,39,29,207,451,39,29));
-    ctx.restore();
+    const bob=reduceMotion.matches?0:Math.round(Math.sin(Math.max(0,game.time-.6)*4)*2);
+    const x=Math.round(t.x-t.dir*clamp((t.angle-65)*2,0,39)), y=Math.round(t.y)-104+bob;
+    ctx.fillStyle='#1b1225';
+    ctx.fillRect(x-16,y,32,4);
+    for(let i=0;i<6;i++) {
+      ctx.fillStyle='#1b1225';ctx.fillRect(x-18+i*3,y+3+i*3,36-i*6,6);
+      ctx.fillStyle=i===0?'#fff5b4':i<4?'#ffcd21':'#f99132';
+      ctx.fillRect(x-15+i*3,y+3+i*3,30-i*6,3);
+    }
   }
   // Match the trajectory to the same acceleration used by the shot.
   const p=launch(t,t.angle,t.power||76);
   const outline=worldMaterials[game.map.world]?.haze?'#18172ce6':'#18172c88';
+  // Fit several samples between a steep barrel and the scoreboard. Never
+  // extend the preview beyond the usual first 450 ms of flight.
+  const headroom=p.y-(96-view.f)/view.d;
+  const interval=p.vy<0?clamp(headroom/(-5*p.vy),2/TICK_RATE,.045):.045;
   let ticks=0;
   dots: for(let i=0;i<10;i++) {
-    const until=Math.round((i+1)*.045*TICK_RATE);
+    const until=Math.round((i+1)*interval*TICK_RATE);
     while(ticks<until) {
       if(stepBallistic(p)) break dots;
       ticks++;
@@ -323,27 +258,26 @@ function guide(t) {
     }
     const x=Math.round(p.x), y=Math.round(p.y), size=i<7?7:5;
     ctx.globalAlpha=1-i*.05;
-    if(game.map.world) {
-      ctx.fillStyle=outline;
-      ctx.fillRect(x-5,y-5,size+4,size+4);
-    }
+    ctx.fillStyle=outline;
+    ctx.fillRect(x-5,y-5,size+4,size+4);
     ctx.fillStyle=cream;
     ctx.fillRect(x-3,y-3,size,size);
   }
   ctx.globalAlpha=1;
 }
 
-function text(value,x,y,size,color=cream,stroke=false,maxWidth=W) {
-  ctx.font='700 '+size+'px Pixelify,monospace';
-  ctx.textAlign='center';
-  ctx.textBaseline='middle';
+function text(...args) { drawText(ctx,...args); }
+function drawText(g,value,x,y,size,color=cream,stroke=false,maxWidth=W) {
+  g.font='700 '+size+'px Pixelify,monospace';
+  g.textAlign='center';
+  g.textBaseline='middle';
   if(stroke) {
-    ctx.strokeStyle=ink;
-    ctx.lineWidth=7;
-    ctx.strokeText(value,x,y,maxWidth);
+    g.strokeStyle=ink;
+    g.lineWidth=7;
+    g.strokeText(value,x,y,maxWidth);
   }
-  ctx.fillStyle=color;
-  ctx.fillText(value,x,y,maxWidth);
+  g.fillStyle=color;
+  g.fillText(value,x,y,maxWidth);
 }
 
 function shell(p) {
@@ -366,80 +300,118 @@ function shell(p) {
   ctx.restore();
 }
 
-function hud() {
-  // Keep the status strip and controls steady during recoil.
-  const many=game.tanks.length>2 || isCoop(game.rules);
-  const atlasHUD=!game.map.world && fieldWidth()===W && game.tanks.every((t,i)=>t.name===seatNames[i]);
-  if(many) rosterHUD(ctx);
-  else if(!atlasHUD) worldHUD(ctx);
-  else ctx.drawImage(atlas,0,0,W,90,0,0,W,90);
-  ctx.drawImage(atlas,0,828,W,H-828,0,828,W,H-828);
-  if(!many && atlasHUD && game.wind!==8) {
-    ctx.drawImage(atlas,951,15,174,43,724,15,222,43);
-    if(game.wind===0) {
-      text('CALM',836,39,40);
-    } else {
-      ctx.save();
-      if(game.wind<0) {ctx.translate(1528,0);ctx.scale(-1,1);}
-      ctx.drawImage(atlas,727,18,74,40,727,18,74,40);
-      ctx.restore();
-      text(Math.abs(game.wind)+' m/s',885,39,40);
-    }
+// A stepped frame follows the existing control hit areas. Keep scenery out
+// of the strip so a zoom or world change never exposes the desert atlas.
+function controlStrip(t,action) {
+  const fade=ctx.createLinearGradient(0,772,0,828);
+  fade.addColorStop(0,'#1c162700');
+  fade.addColorStop(1,'#1c1627');
+  ctx.fillStyle=fade;
+  ctx.fillRect(0,772,W,H-772);
+  function frame(x,y,w,h,color) {
+    ctx.fillStyle=color;
+    ctx.fillRect(x+8,y,w-16,h);
+    ctx.fillRect(x+4,y+4,w-8,h-8);
+    ctx.fillRect(x,y+8,w,h-16);
   }
-  const {wins,turnSeconds}=game.rules;
-  // Clear the atlas star that sits between the last two score boxes.
-  if(!many && atlasHUD && wins>=3) ctx.drawImage(atlas,410,24,16,16,392,24,16,16);
-  if(!many && turnSeconds>0 && game.phase==='aim') {
-    const seconds=Math.ceil(remainingTicks()/TICK_RATE);
-    text('TURN  '+seconds+'s',1100,78,23,seconds<=5?'#ff965f':'#ffd341',true);
+  frame(284,831,1104,85,'#110e1a');
+  frame(287,833,1098,79,cream);
+  frame(290,836,1092,73,ink);
+  ctx.fillStyle=cream;
+  for(const x of [562,746,1146]) ctx.fillRect(x,847,3,51);
+
+  drawWeaponIcon(ctx,t.weapon,305,845,56);
+  const label=weapons[t.weapon].name.toUpperCase(), stock=t.ammo[t.weapon];
+  text(label,434,874,31,cream,false,144);
+  text(stock<0?'∞':'×'+stock,530,874,stock<0?30:23,'#ffd341',false,44);
+
+  // Show the barrel elevation next to the exact angle.
+  ctx.fillStyle=cream;
+  ctx.fillRect(594,883,44,4);
+  const a=t.angle*RAD;
+  for(let i=0;i<13;i++) {
+    const x=596+3*Math.round(i*Math.cos(a)), y=881-3*Math.round(i*Math.sin(a));
+    ctx.fillRect(x,y,5,5);
   }
-  if(!many) game.tanks.forEach((t,i)=>{
-    controlBadge(ctx,i,i?1398:278);
+  text(t.angle+'°',687,873,37);
+
+  const cpu=action==='CPU', inactive=game.phase!=='aim';
+  frame(1182,844,176,57,'#110e1a');
+  frame(1185,847,170,51,cpu || inactive?'#382942':game.charge && t.power===100?'#ff8b38':'#ffce21');
+  ctx.fillStyle=cpu || inactive?'#503952':'#ffed82';ctx.fillRect(1193,847,154,4);
+  ctx.fillStyle=cpu || inactive?'#211a2d':'#de7c22';ctx.fillRect(1193,894,154,4);
+  text(action,1270,873,action.length>4?29:39,cpu?'#ffb566':inactive?'#c5aebb':'#161021');
+}
+
+function duelScores(g,wins) {
+  worldHUD(g);
+  game.tanks.forEach((t,i)=>{
+    g.save();
+    if(i) g.translate(g.canvas.width-W,0);
+    controlBadge(g,i,i?1398:278);
     const x=i?1367:136, stop=Math.round(175*t.health/t.maxHealth);
-    ctx.fillStyle='#130e20';
-    ctx.fillRect(x-2,58,178,24);
+    g.fillStyle='#130e20';
+    g.fillRect(x-2,58,178,24);
     for(let j=0;j<7;j++) {
       const width=clamp(stop-j*25,0,22);
-      ctx.fillStyle='#555354';
-      ctx.fillRect(x+j*25,61,22,18);
-      ctx.fillStyle=t.color;
-      ctx.fillRect(x+j*25,61,width,18);
+      g.fillStyle='#555354';
+      g.fillRect(x+j*25,61,22,18);
+      g.fillStyle=t.color;
+      g.fillRect(x+j*25,61,width,18);
     }
     const sx=i?1267:342;
     const firstBox=sx+30-(wins-1)*11-8;
     for(let k=0;k<wins;k++) {
       const box=firstBox+22*k;
-      ctx.fillStyle=game.score[i]>k?t.color:'#211b46';
-      ctx.fillRect(box,28,16,16);
-      ctx.strokeStyle=cream;ctx.lineWidth=2;ctx.strokeRect(box,28,16,16);
+      g.fillStyle=game.score[i]>k?t.color:'#211b46';
+      g.fillRect(box,28,16,16);
+      g.strokeStyle=cream;g.lineWidth=2;g.strokeRect(box,28,16,16);
     }
-    text(t.health+' HP'+(t.shield?' +'+t.shield:''),sx+30,70,21,t.shield?'#a0f4ff':cream);
-    if(atlasHUD && t.color!==paints[i]) {
-      const left=i?1562:20;
-      ctx.drawImage(tankSheet(t,i),left,19,94,67,left,19,94,67);
-    }
+    drawText(g,t.health+' HP'+(t.shield?' +'+t.shield:''),sx+30,70,21,t.shield?'#a0f4ff':cream);
+    g.restore();
     const warn=touchesPool('lava',t.x,t.y)?'LAVA  -10':touchesPool('water',t.x,t.y)?(hasClass(t,1)?'WATER':'WATER  2X FUEL'):'';
-    if(warn && t.health) text(warn,i?1445:218,109,23,warn[0]==='L'?'#ff9850':'#9ce7ff',true);
+    if(warn && t.health) {
+      const y=g===ctx?109:game.environment?.forecast || game.objective.kind!=='classic'?180:120;
+      text(warn,i?1445:218,y,g===ctx?23:38,warn[0]==='L'?'#ff9850':'#9ce7ff',true);
+    }
   });
-  const clock=many && turnSeconds && game.phase==='aim' ? '  ·  '+Math.ceil(remainingTicks()/TICK_RATE)+'s' : '';
-  text('ROUND '+game.round+'   ·   FIRST TO '+wins+clock,836,79,22,cream,true);
-  const t=current();
-  if (t.weapon) {
-    ctx.fillStyle=ink;
-    ctx.fillRect(305,843,248,58);
-    drawWeaponIcon(ctx,t.weapon,305,845,53);
-    const label=weapons[t.weapon].name.toUpperCase();
-    text(label,434,873,Math.min(31,235/label.length));
-    const stock=t.ammo[t.weapon];
-    text(stock<0?'∞':'×'+stock,530,873,stock<0?30:23,'#ffd341');
+}
+
+function scores(g,many) {
+  const {wins,turnSeconds}=game.rules;
+  const seconds=turnSeconds && game.phase==='aim'?Math.ceil(remainingTicks()/TICK_RATE):0;
+  const urgent=seconds>0 && seconds<=5;
+  if(many) rosterHUD(g);
+  else duelScores(g,wins);
+  const inline=many || g!==ctx;
+  if(seconds && !inline) {
+    drawText(g,'TURN  '+seconds+'s',1100,78,23,urgent?'#ff965f':'#ffd341',true);
   }
-  if(t.angle!==56) {
-    ctx.fillStyle=ink;ctx.fillRect(648,847,82,47);
-    text(t.angle+'°',687,873,37);
+  const clock=inline && seconds?'  ·  '+seconds+'s':'';
+  const round='ROUND '+game.round+'   ·   FIRST TO '+wins+clock;
+  if(g===ctx) {
+    worldWind(g,836,39);
+    text(round,836,79,22,inline && urgent?'#ff965f':cream,true);
+  } else {
+    const {width,height}=g.canvas;
+    const y=height-(many?24:33);
+    worldWind(g,Math.round(width*.21),y);
+    drawText(g,round,width*.68,y,many?25:32,urgent?'#ff965f':cream,false,width*.59);
   }
+}
+
+function hud(stacked=portraitLayout.matches) {
+  // Keep the status strip and controls steady during recoil.
+  const many=game.tanks.length>2 || isCoop(game.rules);
+  if(!game.practice) scores(stacked?portraitBoard(many):ctx,many);
+  if(stacked && matchReplays.active) return;
+  const t=current(), cpu=game.phase==='aim' && auto();
+  const lock=game.objective.kind==='volley' && canAim();
+  const action=cpu?'CPU':game.charge?'RELEASE':lock?'LOCK IN':'FIRE';
+  if(stacked) return portraitControls(t,action);
+  controlStrip(t,action);
   if(game.charge) {
     // Expand the meter while held. The white notch marks this tank's last shot.
-    ctx.fillStyle=ink; ctx.fillRect(764,842,371,60);
     ctx.fillStyle='#504652';ctx.fillRect(781,858,250,27);
     ctx.fillStyle=t.power===100?cream:'#ffcf0a';
     ctx.fillRect(781,858,Math.round(t.power*2.5),27);
@@ -453,11 +425,8 @@ function hud() {
       ctx.fillRect(x,849,4,44);
     }
     text(t.power+'%',1089,874,33);
-    ctx.fillStyle=t.power===100?'#ff8b38':'#ffce21';
-    ctx.fillRect(1191,851,158,42);
-    text('RELEASE',1270,872,29,'#161021');
-  } else if(t.power!==76) {
-    ctx.fillStyle=ink;ctx.fillRect(897,845,240,54);
+  } else {
+    text('POWER',832,874,31);
     for(let i=0;i<4;i++){
       const x=903+i*35, filled=Math.round(31*clamp(t.power/25-i,0,1));
       ctx.fillStyle='#0f0b15';ctx.fillRect(x-3,856,37,32);
@@ -467,17 +436,16 @@ function hud() {
     }
     text(t.power,1089,874,37);
   }
-  if(game.objective.kind==='volley' && canAim()) {
-    ctx.fillStyle='#ffce21';ctx.fillRect(1191,851,158,42);
-    text('LOCK IN',1270,872,29,'#161021');
-  }
-  if (game.phase!=='aim' || auto()) {
-    ctx.fillStyle='#261d35ad';ctx.fillRect(1184,846,172,51);
-    if(auto() && game.phase==='aim') {
-      ctx.fillStyle='#211a2d';ctx.fillRect(1190,850,160,43);
-      text('CPU',1270,870,35,'#ffb566');
-    }
-  }
+}
+
+// In portrait both notices fit side by side under the wind and round.
+function portraitNotice(g,label,color,right) {
+  const width=W/2, x=right?width:0;
+  g.fillStyle='#151026ec';
+  g.fillRect(x,89,width,62);
+  g.fillStyle=color;
+  g.fillRect(x,147,width,4);
+  drawText(g,label,x+width/2,120,43,color,false,width-48);
 }
 
 function render() {
@@ -485,37 +453,57 @@ function render() {
   shotCamera.apply(ctx);
   if(game.shake>0 && !reduceMotion.matches) {
     const shake=()=>Math.round((Math.random()*2-1)*game.shake);
-    ctx.translate(shake(),shake());
+    // At the map edges, shaking past the last column exposes the previous frame.
+    const {tx,z}=shotCamera.view;
+    ctx.translate(clamp(shake(),(W-tx)/z-fieldWidth(),-tx/z),shake());
   }
   const view=ctx.getTransform();
   terrain(view);
   drawWrecks(ctx);
-  drawSupplies(ctx);
+  drawSupplies(ctx,view);
   game.tanks.forEach(tank);
+  if(game.phase==='aim') guide(current(),view);
   if(game.tanks.length>2) for(const t of game.tanks) if(t.health) tankTag(t);
   game.tanks.forEach(classFeedback);
-  if(game.phase==='aim') guide(current());
   fx.draw(ctx,game.wind);
-  drawNotices(ctx);
-  game.labels.forEach((l,i)=>{
-    ctx.globalAlpha=clamp((1.32-l.age)*3,0,1);
-    const fall=l.cause==='fall', label=(fall?'FALL  ':'')+(l.loss?'−'+l.loss:'BLOCK');
-    text(label,fall?clamp(l.x,100,fieldWidth()-100):l.x,l.y-66*l.age-32*i,fall?32:38,
-      !l.loss?'#97eeff':fall?'#ffab69':'#ffe363',true);
-  });
+  const stacked=portraitLayout.matches;
+  drawNotices(ctx,view,stacked);
   for(const p of game.shots) shell(p);
   ctx.restore();
-  shotGuide.draw(view);
-  hud();
-  drawModeHUD(ctx);
-  drawWeatherHUD(ctx);
+  hud(stacked);
+  shotGuide.draw(view,stacked);
+  drawModeHUD(ctx,stacked);
+  drawWeatherHUD(ctx,stacked);
   drawNavigator();
+  if(game.shots.length) highShots(view,stacked);
+}
+
+function highShots(view,stacked) {
+  const edge=game.environment?.forecast || game.objective.kind!=='classic'?154:94;
+  const size=stacked?36:21, spacing=4*size, labels=[];
   for(const p of game.shots) {
     const x=clamp(Math.round(view.a*p.x+view.e),36,W-36), y=view.d*p.y+view.f;
-    const edge=game.environment?.forecast || game.objective.kind!=='classic'?150:94;
-    if(y>=edge+8) continue;
-    ctx.fillStyle=cream;
-    for(let i=0;i<4;i++) ctx.fillRect(x-i*4,edge+i*4,i*8+4,4);
-    if(p.y<0) text(Math.ceil(-p.y/10)+' M',x,edge+34,21,cream,true);
+    const above=y<edge+8;
+    if(above) {
+      ctx.fillStyle=cream;
+      for(let i=0;i<4;i++) ctx.fillRect(x-i*4,edge+i*4,i*8+4,4);
+    }
+    // Keep an altitude reference once the horizon leaves the shot.
+    if(p.y<0 && (above || p.y<-460)) {
+      labels.push({x:clamp(x,spacing/2,W-spacing/2),height:Math.ceil(-p.y/10),
+        y:Math.round(Math.max(edge+23+size/2,y-22-size)),above});
+    }
+  }
+  // Keep each arrow, but share the peak altitude until the shells spread out.
+  labels.sort((a,b)=>a.x-b.x);
+  for(let i=0;i<labels.length;i++) {
+    const first=labels[i].x;
+    let peak=labels[i];
+    while(i+1<labels.length && labels[i+1].x-labels[i].x<spacing) {
+      if(labels[++i].height>peak.height) peak=labels[i];
+    }
+    ctx.globalAlpha=peak.above?1:clamp((peak.height-46)/14,0,1);
+    text(peak.height+' M',Math.round((first+labels[i].x)/2),peak.y,size,cream,true,spacing-12);
+    ctx.globalAlpha=1;
   }
 }

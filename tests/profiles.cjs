@@ -33,12 +33,19 @@ async function run() {
     await page.reload();
     await profile();
     assert.equal(await page.inputValue('#profiles input'),'Voyager');
+    const status=()=>page.textContent('#profiles [role=status]');
+    const clean=await status();
+    await tap('#profiles [data-paint="1"]');
+    assert.match(await status(),/unsaved/i);
+    await tap('#profiles [data-paint="5"]');
+    assert.equal(await status(),clean);
     for(const [width,height] of [[320,568],[568,320],[390,844],[844,390],[640,920],[1254,706]]) {
       await page.setViewportSize({width,height});
       assert(await page.locator('#profiles').evaluate(el=>
         el.clientHeight===el.scrollHeight && el.clientWidth===el.scrollWidth),'Profiles overflow at '+width);
     }
     await name('Canceled');
+    assert.match(await status(),/unsaved/i);
     await esc();
     await tap('#titleSandbox');
     assert.equal(await page.textContent('[name=starter] [value=first]'),'Voyager');

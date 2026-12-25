@@ -1,5 +1,12 @@
 // World-space markers stay attached to the live surface as it erodes.
-function drawObjective(g) {
+function mortarWarnings() {
+  const o=game.objective;
+  if(o.kind!=='boss' || game.phase!=='aim' || !game.tanks[1].health || game.tanks[1].disabled) return [];
+  const lift=game.tanks.length>2?216:174;
+  return o.targets.map(x=>({x,y:ground(x),top:ground(x)-lift}));
+}
+
+function drawObjective(g,mortars=[]) {
   const o=game.objective;
   if(o.kind==='hill') {
     const owner=hillOwner(), color=owner===null?'#ffe5a0':
@@ -26,21 +33,18 @@ function drawObjective(g) {
     }
     g.restore();
   }
-  if(o.kind==='boss' && game.tanks[1].health && !game.tanks[1].disabled && game.phase==='aim') {
-    for(const x of o.targets) {
-      const y=ground(x);
-      g.fillStyle='#ff3e552b';g.fillRect(x-43,y-85,86,85);
-      for(let j=0;j<9;j++) {
-        g.fillStyle=j%2?'#ff365a':'#ffe6c3';
-        g.fillRect(x-45+j*10,ground(x-45+j*10)-5,10,5);
-      }
-      const top=y-174+Math.round(5*Math.sin(game.time*6));
-      for(let j=0;j<5;j++) {
-        g.fillStyle='#39162d';g.fillRect(x-21+j*4,top+j*4,42-j*8,6);
-        g.fillStyle='#ff5865';g.fillRect(x-17+j*4,top+j*4,34-j*8,4);
-      }
-      text('!',x,top-12,31,'#ff616c',true);
+  for(const {x,y,top} of mortars) {
+    g.fillStyle='#ff3e552b';g.fillRect(x-43,y-85,86,85);
+    for(let j=0;j<9;j++) {
+      g.fillStyle=j%2?'#ff365a':'#ffe6c3';
+      g.fillRect(x-45+j*10,ground(x-45+j*10)-5,10,5);
     }
+    const tip=top+(reduceMotion.matches?0:Math.round(5*Math.sin(game.time*6)));
+    for(let j=0;j<5;j++) {
+      g.fillStyle='#39162d';g.fillRect(x-21+j*4,tip+j*4,42-j*8,6);
+      g.fillStyle='#ff5865';g.fillRect(x-17+j*4,tip+j*4,34-j*8,4);
+    }
+    text('!',x,tip-12,31,'#ff616c',true);
   }
 }
 
@@ -102,16 +106,17 @@ function classHardware(g,t,active) {
 }
 function classFeedback(t) {
   if(!t.health) return;
+  const y=t.y-(game.tanks.length>2?188:165);
   if(t.classEvent && game.time-t.classAt<1) {
     const life=game.time-t.classAt;
-    text(t.classEvent,clamp(t.x,96,fieldWidth()-96),t.y-165-life*44,23,'#9bffd5',true);
+    text(t.classEvent,clamp(t.x,96,fieldWidth()-96),y-life*44,23,'#9bffd5',true);
   }
   if(game.objective.kind==='volley' && !game.objective.firing &&
      game.objective.locks.some(p=>p.seat===t.seat && !p.pass)) {
-    text('LOCKED',t.x,t.y-162,21,'#ffd341',true);
+    text('LOCKED',t.x,y,21,'#ffd341',true);
   }
 }
-function drawModeHUD(g) {
+function drawModeHUD(g,stacked) {
   const o=game.objective;
   let label='',color='#ffda47';
   if(o.kind==='hill') {
@@ -127,6 +132,7 @@ function drawModeHUD(g) {
     label=boss.disabled?'KILN   ·   JAMMED':'KILN   ·   '+(boss.health*2>boss.maxHealth?'MORTAR':'OVERDRIVE');
   }
   if(label) {
+    if(stacked) return portraitNotice(g,label,color,false);
     const width=Math.max(200,15*label.length+36);
     g.fillStyle='#190f27ef';g.fillRect(W/2-width/2,102,width,38);
     g.fillStyle=color;g.fillRect(W/2-width/2,138,width,3);

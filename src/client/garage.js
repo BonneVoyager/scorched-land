@@ -10,11 +10,9 @@ const {openGarage,drawGarageTank,paintNames} = (() => {
       g.fillStyle=color;
       g.fillRect(x,y,w,h);
     };
-    const edge='#1a1223', steel='#675569', body=paints[player.paint];
-    const scout=player.chassis===1, siege=player.chassis===2;
-    const left=scout?68:siege?58:63, width=scout?40:siege?61:50;
+    const edge='#1a1223';
     g.drawImage(document.getElementById('atlas'),512,208,810,258,0,0,180,57);
-    // Sandstone, track shadow and individually sprung road wheels.
+    // Sandstone and track shadow.
     for(let i=0;i<180;i+=2) {
       const y=Math.round(44+Math.sin(i*.08)+Math.sin(i*.16)+Math.cos(i*.51));
       rect(i,y,2,58-y,'#ffb142');
@@ -23,48 +21,6 @@ const {openGarage,drawGarageTank,paintNames} = (() => {
       rect(i,y+8+Math.round(Math.cos(i*.23)*2),2,7,'#451d32');
     }
     rect(60,44,69,2,'#712234');
-    rect(left,34,width,8,edge);
-    rect(left+3,32,width-6,13,edge);
-    rect(left+2,35,width-4,6,steel);
-    const wheels=player.chassis===2?6:scout?4:5;
-    for(let i=0;i<wheels;i++){
-      const x=left+2+Math.floor((width-5)*i/wheels);
-      rect(x,35,8,6,edge);
-      rect(x+1,34,6,8,edge);
-      rect(x+2,36,4,4,'#a7827c');
-      rect(x+3,37,2,2,'#432838');
-    }
-    for(let i=0;i<width-7;i+=4) rect(left+4+i,42,3,2,rules.gear && player.gear===2?'#f8cb7d':steel);
-    rect(left,29,width,5,edge);
-    rect(left+3,27,width-6,4,edge);
-    rect(left+2,30,width-4,2,body);
-    rect(left+4,28,width-8,3,body);
-    if(rules.gear && player.gear===1) {
-      for(let x=left+5;x<left+width-6;x+=8) {
-        rect(x,29,6,4,steel);
-        rect(x,29,6,1,'#e4b7a3');
-      }
-    }
-    const y=scout?22:siege?16:19;
-    const barrel=siege?8:scout?4:6;
-    for(let i=0;i<27;i++) {
-      const b=y+1-Math.floor(i*.38);
-      rect(95+i,b,2,barrel,edge);
-      if(i<26) rect(95+i,b+1,1,barrel-2,body);
-    }
-    rect(117,y-10,6,barrel+2,edge);
-    rect(118,y-9,3,barrel,body);
-    rect(79,y-4,10,5,edge);
-    rect(80,y-3,8,1,body);
-    rect(74,y,25,28-y,edge);
-    rect(71,y+3,31,25-y,edge);
-    rect(75,y+1,23,26-y,body);
-    rect(73,y+4,27,23-y,body);
-    rect(76,y+1,17,1,'#fff2bb');
-    rect(73,25,27,2,'#370e234d');
-    g.save();g.translate(88,44);g.scale(.5,.5);
-    classHardware(g,player,rules.classPowers);
-    g.restore();
     if(rules.gear && player.gear===0) {
       for(let step=0;step<99;step++) {
         const a=step*Math.PI/98;
@@ -72,12 +28,13 @@ const {openGarage,drawGarageTank,paintNames} = (() => {
       }
     } else if(rules.gear && player.gear===3) {
       // Striped canopy and shrouds on the rear deck.
+      const left=[63,67,60][player.chassis];
       for(let dx=-17;dx<=17;dx++) {
         const top=5+Math.round(.031*dx*dx);
-        rect(56+dx,top,1,16-top,edge);
-        rect(56+dx,top+1,1,14-top,Math.abs(dx)<4 || Math.abs(dx)>10?'#ff6339':'#ffe6a9');
+        rect(49+dx,top,1,16-top,edge);
+        rect(49+dx,top+1,1,14-top,Math.abs(dx)<4 || Math.abs(dx)>10?'#ff6339':'#ffe6a9');
       }
-      for(const x of [39,51,62,73]) for(let i=0;i<14;i++) {
+      for(const x of [32,44,55,66]) for(let i=0;i<14;i++) {
         rect(x+Math.round((left+3-x)*i/14),15+i,1,1,edge);
       }
     } else if(rules.gear && (player.gear===4 || player.gear===5)) {
@@ -89,12 +46,22 @@ const {openGarage,drawGarageTank,paintNames} = (() => {
         rect(x+1,16+i,4,1,color);
         rect(x+4,16+i,1,1,'#fffde1');
       }
-      for(let i=0;i<10;i++) rect(143+i,28-(reflect?0:i),2,2,color);
-      for(let i=0;i<5;i++) {
-        rect(153-i,28-(reflect?i:10),2,2,color);
-        rect(153-(reflect?i:0),28-(reflect?-i:10-i),2,2,color);
+      // Outline the small direction arrow against the sunset.
+      for(const d of [1,0]) {
+        const dot=(x,y)=>rect(x-d,y-d,2+2*d,2+2*d,d?edge:color);
+        for(let i=0;i<10;i++) dot(143+i,28-(reflect?0:i));
+        for(let i=0;i<5;i++) {
+          dot(153-i,28-(reflect?i:10));
+          dot(153-(reflect?i:0),28-(reflect?-i:10-i));
+        }
       }
     }
+    // Match the live tank at half scale, with a low angle to show the gear.
+    g.save();g.translate(88,44);g.scale(.5,.5);
+    drawTankModel(g,{x:0,y:0,dir:1,angle:22,color:paints[player.paint],
+      chassis:player.chassis,gear:rules.gear?player.gear:-1});
+    classHardware(g,player,rules.classPowers);
+    g.restore();
   }
 
   function openGarage(between,onCommit,onCancel) {
@@ -113,7 +80,7 @@ const {openGarage,drawGarageTank,paintNames} = (() => {
     const sellable=i=>i && trading && allowed(i);
     if(!rules.fuel) for(const p of players) if(p.ability===1) p.ability=0;
     const pageSize=6;
-    let active=0;
+    let active=0, inspected=0;
     const dialog=document.createElement('dialog');
     dialog.id='garage';
     dialog.setAttribute('aria-labelledby','garageHeading');
@@ -152,11 +119,13 @@ const {openGarage,drawGarageTank,paintNames} = (() => {
               <span><strong>${w.name}</strong><small>${w.hint}</small></span>
             </button>
             <span class="g-stock"></span>
-            ${sellable(i)?`<button data-refund="${i}" aria-label="Refund ${w.name}">−</button>
-                 <button data-buy="${i}" aria-label="Buy ${w.name}">+ ${w.price}</button>`
+            ${sellable(i)?`<button data-refund="${i}" aria-label="Refund ${w.name} for ${w.price} credits">−</button>
+                 <button data-buy="${i}" aria-label="Buy ${w.name} for ${w.price} credits"></button>`
                 :`<small class="g-free">${!allowed(i)?'Off':!i||unlimited?'Unlimited':'Stock only'}</small>`}
           </div>`).join('')}
-          <div class="g-detail" aria-live="polite"><strong></strong><span></span></div>
+          <div class="g-detail" aria-live="polite" aria-atomic="true">
+            <strong></strong> <b></b> <span></span>
+          </div>
         </section>
       </div>
       <footer>
@@ -179,6 +148,7 @@ const {openGarage,drawGarageTank,paintNames} = (() => {
     }
     all('.g-item canvas').forEach((canvas,i)=>drawWeaponIcon(canvas.getContext('2d'),i,0,0,canvas.width));
     function inspect(index) {
+      inspected=index;
       const currentPage=Math.floor(index/pageSize);
       for(const b of all('[data-weapon-page]')) b.setAttribute('aria-pressed',+b.dataset.weaponPage===currentPage);
       all('.g-item').forEach((item,i)=>{
@@ -189,6 +159,13 @@ const {openGarage,drawGarageTank,paintNames} = (() => {
       detail.style.setProperty('--weapon',w.color);
       detail.querySelector('strong').textContent=w.name+' · '+w.family+(w.damage?' · '+w.damage+' DMG':'');
       detail.querySelector('span').textContent=w.detail;
+      const p=players[active], count=p.ammo[index], added=count-initial[active].ammo[index];
+      const status=detail.querySelector('b');
+      status.classList.toggle('g-added',added>0);
+      if(added>0) status.textContent=added+' added';
+      else if(!sellable(index)) status.textContent='';
+      else if(count>=9) status.textContent='Stock full';
+      else status.textContent=p.credits<w.price?(w.price-p.credits)+' credits short':'';
     }
     function refreshGarage() {
       const p=players[active];
@@ -218,7 +195,9 @@ const {openGarage,drawGarageTank,paintNames} = (() => {
         el.querySelector('.g-stock').textContent=!allowed(i)?'–':!i||unlimited?'∞':'×'+count;
         if(!sellable(i)) return;
         el.querySelector('[data-refund]').disabled=count<=initial[active].ammo[i];
-        el.querySelector('[data-buy]').disabled=p.credits<weapons[i].price || count>=9;
+        const buy=el.querySelector('[data-buy]'), price=weapons[i].price;
+        buy.disabled=p.credits<price || count>=9;
+        buy.textContent=count>=9?'Full':'+ '+price;
       });
     }
     function finish(commit) {
@@ -230,14 +209,19 @@ const {openGarage,drawGarageTank,paintNames} = (() => {
     dialog.onkeydown=e=>e.stopPropagation();
     dialog.oncancel=e=>{e.preventDefault();finish(false);};
     dialog.onclick=e=>{
-      const button=e.target.closest('button');
+      // The rest of the row, including a disabled price, explains the item.
+      const row=e.target.closest('.g-item');
+      const button=e.target.closest('button') || row?.querySelector('[data-inspect]');
       if(!button || button.disabled) return;
       const p=players[active], d=button.dataset;
       sfx.play('select');
       if ('commit' in d || 'cancel' in d) return finish('commit' in d);
       if('weaponPage' in d) return inspect(+d.weaponPage*pageSize);
       if('inspect' in d) return inspect(+d.inspect);
-      if (d.player) active=+d.player;
+      if (d.player) {
+        active=+d.player;
+        inspect(inspected);
+      }
       if (d.paint) {
         const other=players.find(player=>player.paint===+d.paint);
         if(other) other.paint=p.paint;
@@ -254,7 +238,10 @@ const {openGarage,drawGarageTank,paintNames} = (() => {
         changeStock(p,i,delta,initial[active].ammo[i]);
         inspect(i);
       }
+      const focused=row && button.matches(':focus-visible');
       refreshGarage();
+      // Keep keyboard focus on the weapon after the last purchase or refund.
+      if(focused && button.disabled) row.querySelector('[data-inspect]').focus();
     };
     for(const button of all('[data-player]')) {
       button.firstElementChild.textContent=players[+button.dataset.player].name;

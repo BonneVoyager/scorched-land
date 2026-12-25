@@ -1,11 +1,25 @@
 // Draw the same cargo symbols in the match and the Sandbox guide.
 const cargoColors={repair:'#73f7b3',fuel:'#ffd44b',ammo:'#d0a1ff'};
+const crateArt=new Map();
 function drawCrate(g,kind,parachute=false) {
+  // Rotate a finished sprite. Rotating individual bands opens seams in
+  // the canopy, especially when a cinematic zoom is applied as well.
+  const key=kind+(parachute?'-chute':'');
+  if(!crateArt.has(key)) {
+    const pic=parachute?layer(88,112):layer(50,36);
+    pic.translate(pic.canvas.width/2,pic.canvas.height);
+    paintCrate(pic,kind,parachute);
+    crateArt.set(key,pic.canvas);
+  }
+  const sprite=crateArt.get(key);
+  g.drawImage(sprite,-sprite.width/2,-sprite.height);
+}
+function paintCrate(g,kind,parachute) {
   const edge='#1a1629', trim=cargoColors[kind];
   const rect=(color,x,y,w,h)=>{g.fillStyle=color;g.fillRect(x,y,w,h);};
   if(parachute) {
     for(const dir of [-1,1]) {
-      for(let i=0;i<16;i++) rect('#f9efcc',dir*(17+i)-1,-34-i*3,2,4);
+      for(let i=0;i<17;i++) rect('#f9efcc',dir*(17+i)-1,-34-i*3,2,4);
     }
     for(let i=-11;i<11;i++) {
       const col=i+11, u=(i+.5)/11, y=-109+Math.round(9*u*u)*3;
@@ -13,6 +27,8 @@ function drawCrate(g,kind,parachute=false) {
       const base=-78+(seam?3:0);
       rect(edge,i*4,y-3,4,base-y+6);
       rect(Math.abs(u)<.23 || Math.abs(u)>.71?trim:'#fff3da',i*4,y,4,base-y);
+      if(seam) rect('#64374642',i*4,y,4,base-y);
+      else rect('#ffffff88',i*4,y,4,4);
       rect(seam?'#684659':'#af7257',i*4,base-5,4,5);
     }
   }
@@ -33,17 +49,29 @@ function drawCrate(g,kind,parachute=false) {
   }
 }
 
-function drawSupplies(g) {
+function drawSupplies(g,view) {
+  if(!game.supplies.length) return;
   g.save();
+  // Keep the parachute behind the score even on a zoomed-in field.
+  g.resetTransform();
+  g.beginPath();g.rect(0,90,W,H-90);g.clip();
+  g.setTransform(view);
   for(const c of game.supplies) {
     const sliding=game.time-c.shift<.35, chute=c.airborne && !sliding;
     const f=sliding?(game.time-c.shift)/.35:1;
     const x=Math.round(sliding?c.from+(c.x-c.from)*f:c.x), y=Math.round(c.y);
     if(c.airborne) {
-      g.fillStyle='#140f248f';
-      g.fillRect(c.x-23,support(c.x)-4,46,6);
-      g.fillStyle=cargoColors[c.kind];
-      for(const dx of [-20,14]) g.fillRect(c.x+dx,support(c.x)-6,6,5);
+      // Trace the slope between the two landing marks. A single flat
+      // shadow can hang in the air when a crate falls onto a peak.
+      for(let i=-6;i<6;i++) {
+        const px=c.x+i*CELL, floor=ground(px);
+        g.fillStyle='#140f2499';
+        g.fillRect(px,floor-3,CELL,6);
+        if(i<-4 || i>=4) {
+          g.fillStyle=cargoColors[c.kind];
+          g.fillRect(px,floor-5,CELL,5);
+        }
+      }
     }
     g.save();
     g.translate(x,y);
@@ -65,13 +93,51 @@ function drawSupplies(g) {
   g.restore();
 }
 
-function drawNotices(g) {
-  if(!game.notices.length) return;
+// Place feedback in screen pixels. Camera zoom shouldn't shrink a hit to
+// a speck or push a second tank's damage behind the scoreboard.
+function drawNotices(g,view,stacked) {
+  if(!game.notices.length && !game.labels.length) return;
   g.save();
+  g.resetTransform();
+  const top=game.objective.kind!=='classic' || game.environment?.forecast?155:122;
+  const taken=[];
+  for(const t of game.tanks) if(t.health) {
+    taken.push({x:t.x*view.a+view.e,y:(t.y-31)*view.d+view.f,
+      w:50*hullScale(t)*view.a,h:31*view.d});
+    if(game.tanks.length<=2) continue;
+    const tag=tagPosition(t);
+    taken.push({x:tag.x*view.a+view.e,y:(tag.top+tag.h/2)*view.d+view.f,
+      w:tag.w*view.a,h:tag.h/2*view.d});
+  }
+  function place(label,color,x,y,size,age,life) {
+    x=Math.round(x*view.a+view.e);
+    y=Math.round(y*view.d+view.f);
+    if(x<0 || x>W || y>H) return;
+    g.font='700 '+size+'px Pixelify,monospace';
+    const w=Math.ceil(g.measureText(label).width/2)+6, h=Math.ceil(size/2)+3;
+    x=clamp(x,w,W-w);
+    y=clamp(y,top+h,822-h);
+    const nearby=taken.filter(b=>Math.abs(x-b.x)<w+b.w);
+    const free=cy=>cy>=top+h && cy<=822-h && nearby.every(b=>Math.abs(cy-b.y)>=h+b.h);
+    if(!free(y)) {
+      // Only stack feedback that would actually touch, closest gap first.
+      const gaps=nearby.flatMap(b=>[Math.floor(b.y-b.h-h),Math.ceil(b.y+b.h+h)]).filter(free);
+      if(gaps.length) y=gaps.sort((a,b)=>Math.abs(a-y)-Math.abs(b-y))[0];
+    }
+    taken.push({x,y,w,h});
+    g.globalAlpha=clamp((life-age)*3,0,1);
+    drawText(g,label,x,y,size,color,true);
+  }
+  for(const l of game.labels) {
+    const fall=l.cause==='fall', label=(fall?'FALL  ':'')+(l.loss?'−'+l.loss:'BLOCK');
+    const color=!l.loss?'#97eeff':fall?'#ffab69':'#ffe363';
+    const lift=(game.tanks.length>2?102:47)+(reduceMotion.matches?0:66*l.age);
+    const size=fall?(stacked?46:32):(stacked?54:38);
+    place(label,color,l.x,l.y-lift,size,l.age,1.32);
+  }
   for(const n of game.notices) {
     const age=game.time-n.at;
-    g.globalAlpha=clamp((1.55-age)*3,0,1);
-    text(n.label,clamp(n.x,128,fieldWidth()-128),Math.max(145,n.y-(reduceMotion.matches?0:age*34)),26,n.color,true);
+    place(n.label,n.color,n.x,n.y-(reduceMotion.matches?0:age*34),stacked?44:26,age,1.55);
   }
   g.restore();
 }

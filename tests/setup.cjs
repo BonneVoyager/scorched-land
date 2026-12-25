@@ -28,21 +28,25 @@ async function run(){
     await page.goto(pathToFileURL(path.resolve(__dirname,'../dist/Scorched-Land.html')).href+'?seed=54521');
     await advance(64);
 
-    // Sample the lower-right gap just above the baseline. The original 2
-    // curls up here like an 8. The replacement keeps the same digit width.
+    // At HUD size, check the open strokes that distinguish 2, 3 and 5
+    // from 8. Switching between them must not move the rest of the text.
     const digits=await page.evaluate(async()=>{
       const font='700 40px Pixelify,monospace';
-      await document.fonts.load(font,'28');
+      await document.fonts.load(font,'2358');
       const g=document.createElement('canvas').getContext('2d');
       g.font=font;
-      return ['2','8'].map(n=>{
+      return ['2','3','5','8'].map(n=>{
         g.clearRect(0,0,40,48);
         g.fillText(n,0,48);
-        return {width:g.measureText(n).width,ink:g.getImageData(19,41,1,1).data[3]};
+        const ink=(x,y)=>g.getImageData(x,y,1,1).data[3];
+        return {width:g.measureText(n).width,lowerRight:ink(19,41),upperLeft:ink(4,30),upperRight:ink(19,30)};
       });
     });
-    assert.equal(digits[0].width,digits[1].width);
-    assert(digits[0].ink<64 && digits[1].ink>192);
+    const [two,three,five,eight]=digits;
+    assert(digits.every(d=>d.width===eight.width));
+    assert(two.lowerRight<64 && eight.lowerRight>192);
+    assert(three.upperLeft<64 && eight.upperLeft>192);
+    assert(five.upperRight<64 && eight.upperRight>192);
 
     // The full status bar is read-only, including all five former shortcuts.
     const board=await find('main > canvas').boundingBox();

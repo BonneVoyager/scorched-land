@@ -128,9 +128,36 @@ async function run() {
     };
     await place('gas',2112);
     await click('zoom');
-    for(const viewport of [{width:320,height:568},{width:568,height:320},screen]) {
+    const view=page.locator('#editor .field-view'), status=page.locator('#editor .field-brush [role=status]');
+    for(const viewport of [{width:320,height:568},{width:568,height:320},{width:390,height:844},
+                           {width:844,height:390},{width:540,height:468},screen]) {
       await page.setViewportSize(viewport);
+      const bounds=await view.boundingBox();
+      await click('save');
+      assert(await status.isVisible(),'Feedback stays visible alongside Pan');
+      assert.match(await status.textContent(),/saved/);
+      await click('tool=water');
+      assert.deepEqual(await view.boundingBox(),bounds,'Brush hints keep the preview in place');
       assert(await page.locator('#editor').evaluate(d=>d.scrollWidth<=d.clientWidth && d.scrollHeight<=d.clientHeight));
+      const sizeLabel=page.locator('#editor .field-size .choice span');
+      assert(await sizeLabel.isVisible(),'Map width must remain visible in landscape');
+      assert.equal(await sizeLabel.textContent(),'massive');
+    }
+    // Dragging into the toolbar must paint only as far as the visible edge.
+    await click('tool=draw');
+    const crop=await view.boundingBox();
+    for(const side of [-1,1]) {
+      const edge=side<0?crop.x:crop.x+crop.width, y=crop.y+crop.height*.34;
+      const stroke=async distance=>{
+        await page.mouse.move(edge-side*42,y);
+        await page.mouse.down();
+        await page.mouse.move(edge+side*distance,y);
+        await page.mouse.up();
+        const code=await read();
+        await click('undo');
+        return code;
+      };
+      assert.equal(await stroke(56),await stroke(-.2),'Pointer capture must respect the zoom window');
     }
     await item('pan').press('End');
     const frame=await page.locator('#editor .field-view').boundingBox();

@@ -23,6 +23,7 @@ function prepareAtmosphere(scene, valley, ridge) {
   scene.restore();
 }
 
+let sockFabric;
 function drawWindsock(ctx, x, time, wind, groundAt=ground) {
   const base=groundAt(x), speed=Math.abs(wind), dir=wind<0?-1:1;
   const taut=1-Math.exp(-speed/4);
@@ -38,9 +39,10 @@ function drawWindsock(ctx, x, time, wind, groundAt=ground) {
   ctx.save();
   ctx.translate(x,base-height);
   ctx.scale(dir,1);
+  let g=ctx;
   function rect(color,x,y,w,h) {
-    ctx.fillStyle=color;
-    ctx.fillRect(x,y,w,h);
+    g.fillStyle=color;
+    g.fillRect(x,y,w,h);
   }
   const iron='#170f20';
   rect(iron,-3,-16,6,height+17);
@@ -55,6 +57,11 @@ function drawWindsock(ctx, x, time, wind, groundAt=ground) {
   rect(iron,10,-12,4,25);
   rect('#ffb15e',11,-9,2,18);
 
+  // Stitch the fabric at native resolution before scaling the whole flag.
+  sockFabric??=layer(96,96);
+  g=sockFabric;
+  g.setTransform(1,0,0,1,0,32);
+  g.clearRect(0,-32,96,96);
   function stripe(col,top,radius,red,glint) {
     rect(red?'#651c2d':'#9b503f',col,top,2,radius*2+2);
     rect(red?'#ae1e24':'#e59659',col,top,2,radius*2-2);
@@ -75,17 +82,18 @@ function drawWindsock(ctx, x, time, wind, groundAt=ground) {
     }
   } else {
     // Still air. Keep the mouth open on its hoop, then hang vertically.
-    ctx.save();
-    ctx.rotate(Math.PI/2);
+    g.save();
+    g.rotate(Math.PI/2);
     for(let i=0;i<58;i+=2) {
       const sway=2*Math.round(i/58*Math.sin(time*1.5));
       const right=38-2*Math.round(10*Math.max(0,1-i/20)**2)+sway;
       const left=13+clamp(i-20,0,6)+Math.round(i/20)+sway;
       stripe(i-10,-right,Math.floor((right-left)/2),Math.floor(i/12)%2===0,i%12===0);
     }
-    ctx.restore();
+    g.restore();
   }
   rect('#fff3bc',13,-10,2,15);
+  ctx.drawImage(g.canvas,0,-32);
   ctx.restore();
 }
 

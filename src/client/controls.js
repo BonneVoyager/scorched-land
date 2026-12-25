@@ -9,6 +9,48 @@ if(location.protocol==='file:') document.querySelector('link[rel=manifest][href$
 let toastTimer, lastPhase, lastTurn, holdSource;
 const input=action=>!matchReplays.active && session.input(action);
 
+// Match portrait.css so the canvas and the buttons change layout together.
+const portraitLayout=matchMedia('(max-aspect-ratio:3/4) and (max-width:860px) and (min-height:540px)');
+portraitLayout.addEventListener('change',()=>{
+  // Paused replay frames don't redraw on their own when the screen rotates.
+  if(matchReplays.active) render();
+});
+
+function portraitBoard(many) {
+  const c=$('portraitScores'), g=c.getContext('2d');
+  const width=many?640:912, height=many?(game.tanks.length>4?212:130):160;
+  if(c.width!==width) c.width=width;
+  if(c.height!==height) c.height=height;
+  g.fillStyle='#171228';
+  g.fillRect(0,0,width,height);
+  return g;
+}
+
+function portraitControls(t,action) {
+  const button=$('weapon'), angle=$('angle'), gauge=$('powerGauge');
+  if(button.dataset.icon!==String(t.weapon)) {
+    const g=button.querySelector('canvas').getContext('2d');
+    g.clearRect(0,0,42,42);
+    drawWeaponIcon(g,t.weapon,0,0,42);
+    button.querySelector('span').textContent=weapons[t.weapon].name;
+    button.dataset.icon=t.weapon;
+  }
+  const stock=t.ammo[t.weapon], count=stock<0?'∞':'×'+stock;
+  if(button.lastElementChild.textContent!==count) button.lastElementChild.textContent=count;
+  if(angle.lastElementChild.textContent!==t.angle+'°') {
+    angle.lastElementChild.textContent=t.angle+'°';
+    angle.querySelector('path:last-child').setAttribute('transform','rotate('+-t.angle+' 4 21)');
+  }
+  const charge=gauge.querySelector('b');
+  if(charge.textContent!==t.power+'%') {
+    charge.textContent=t.power+'%';
+    gauge.style.setProperty('--charge',t.power+'%');
+  }
+  const previous=t.lastPower?t.lastPower+'%':'-20%';
+  if(gauge.style.getPropertyValue('--previous')!==previous) gauge.style.setProperty('--previous',previous);
+  if(fireButton.dataset.action!==action) fireButton.dataset.action=action;
+}
+
 const newSeed=()=>1+Math.floor(Math.random()*999999);
 function newCasualSeed() {
   let seed=newSeed();
@@ -29,7 +71,12 @@ function notify(message) {
 }
 
 function closeTools() {
+  const focus=document.activeElement;
+  const opener=picker.contains(focus)?$('weapon'):adjust.contains(focus)?$('angle'):null;
   picker.hidden=adjust.hidden=true;
+  $('weapon').setAttribute('aria-expanded','false');
+  $('angle').setAttribute('aria-expanded','false');
+  if(opener && canControl()) opener.focus({preventScroll:true});
   main.classList.remove('picking');
   cancelNavigation();
 }
@@ -116,6 +163,13 @@ function cancelHold() {
   refresh();
 }
 
+// Keep native long-press magnification off pointer-driven surfaces. Other
+// buttons need the browser's synthesized click after a tap.
+for(const target of [canvas,$('portraitScores'),$('minimap'),fireButton,...main.querySelectorAll('.drive-target')]) {
+  target.addEventListener('touchstart',e=>e.preventDefault(),{passive:false});
+  target.oncontextmenu=e=>e.preventDefault();
+}
+
 fireButton.onpointerdown=e=>{
   if(e.button!==0 || !canControl()) return;
   e.preventDefault();
@@ -126,7 +180,6 @@ fireButton.onpointerup=e=>endHold(e.pointerId);
 fireButton.onpointercancel=fireButton.onlostpointercapture=e=>{
   if(holdSource===e.pointerId) cancelHold();
 };
-fireButton.oncontextmenu=e=>e.preventDefault();
 window.addEventListener('keyup',e=>{
   if(e.key===' ') endHold('space');
 });
@@ -224,7 +277,6 @@ for(const [id,dir] of [['left',-1],['right',1]]) {
     e.preventDefault();
     if(startDrive(dir)) button.setPointerCapture(e.pointerId);
   };
-  button.oncontextmenu=e=>e.preventDefault();
   button.onpointercancel=button.onpointerup=button.onlostpointercapture=()=>{
     if(session.drivePending || game.drive===dir) input({type:'drive',dir:0});
   };
@@ -239,13 +291,47 @@ $('weapon').onclick=()=>{
   closeTools();
   if(!opening) return;
   picker.hidden=false;
+  $('weapon').setAttribute('aria-expanded','true');
   main.classList.add('picking');
   $('loadout').textContent=current().name+' · '+current().health+' HP';
   showWeaponInfo(current().weapon);
-  $('rack').scrollTop=0;
+  const rack=$('rack'), selected=rack.querySelector('[aria-pressed=true]');
+  rack.scrollTop=0;
+  if(selected) {
+    rack.scrollTop=Math.max(0,selected.getBoundingClientRect().bottom-rack.getBoundingClientRect().bottom);
+    selected.focus({preventScroll:true});
+  }
   sfx.play('select');
 };
 $('closePicker').onclick=closeTools;
+
+// On phones the tools can cover the entire HUD. Keep Tab inside the open
+// controls so Space cannot trigger a hidden ability or another action.
+function tabInTool(panel,backward) {
+  const items=Array.from(panel.querySelectorAll('button:enabled,input:enabled'))
+    .filter(el=>el.getClientRects().length);
+  const i=items.indexOf(document.activeElement);
+  const next=backward?items[i-1] || items.at(-1):items[i+1] || items[0];
+  next?.focus();
+}
+
+// Keep disabled items in their grid cells while skipping them for focus.
+// Hidden weapons take no space and the rack changes column count on phones.
+function browseWeapons(key) {
+  const rack=$('rack');
+  const items=Array.from(rack.children).filter(b=>!b.hidden);
+  const columns=getComputedStyle(rack).gridTemplateColumns.split(' ').length;
+  const step={ArrowLeft:-1,ArrowRight:1,ArrowUp:-columns,ArrowDown:columns,Home:1,End:-1}[key];
+  let i=items.indexOf(document.activeElement);
+  if(key==='Home' || i<0 && step>0) i=-1;
+  if(key==='End' || i<0 && step<0) i=items.length;
+  for(i+=step;i>=0 && i<items.length;i+=step) {
+    if(!items[i].disabled) {
+      items[i].focus();
+      break;
+    }
+  }
+}
 function showWeaponInfo(index) {
   const w=weapons[index];
   $('weaponInfo').innerHTML='<b>'+w.family+(w.damage?' · '+w.damage+' DMG':'')+'</b> '+w.detail;
@@ -263,16 +349,19 @@ weapons.forEach((weapon,i)=>{
   $('rack').append(button);
 });
 
-$('angle').onclick=()=>{
+$('angle').onclick=e=>{
   const opening=adjust.hidden;
   closeTools();
   if(!opening) return;
   adjust.hidden=false;
+  $('angle').setAttribute('aria-expanded','true');
   main.classList.add('picking');
   readout();
+  if(!e.detail) range.focus({preventScroll:true});
   sfx.play('select');
 };
 range.oninput=()=>setAngle(+range.value);
+$('adjustDone').onclick=closeTools;
 $('plus').onclick=()=>setAngle(current().angle+1);
 $('minus').onclick=()=>setAngle(current().angle-1);
 $('face').onclick=()=>{
@@ -298,7 +387,9 @@ window.addEventListener('pointerdown',()=>{
 initNavigation();
 
 window.addEventListener('keydown',e=>{
-  if(main.inert || e.altKey || e.ctrlKey || e.metaKey || !game.tanks) return;
+  if(main.inert || e.ctrlKey || e.metaKey || !game.tanks) return;
+  // Safari uses Option+Tab to reach every control.
+  if(e.altKey && e.key!=='Tab') return;
   sfx.unlock();
   const key=e.key.toLowerCase();
   if(matchReplays.active) return matchReplays.key(e);
@@ -320,6 +411,11 @@ window.addEventListener('keydown',e=>{
     if(key==='m' && !e.repeat) mute();
     return;
   }
+  if(key==='tab' && (!picker.hidden || !adjust.hidden)) {
+    e.preventDefault();
+    tabInTool(picker.hidden?adjust:picker,e.shiftKey);
+    return;
+  }
   if(key==='escape') {
     e.preventDefault();
     if(e.repeat) return;
@@ -329,6 +425,35 @@ window.addEventListener('keydown',e=>{
     return;
   }
   if(key==='m' && !e.repeat) { mute(); return; }
+  if(key==='enter' && e.repeat) {
+    // Holding Enter after choosing an item must not reopen its panel.
+    e.preventDefault();
+    return;
+  }
+  if(!picker.hidden) {
+    if(key.startsWith('arrow') || key==='home' || key==='end') {
+      e.preventDefault();
+      browseWeapons(e.key);
+      return;
+    }
+    // Let Space activate the focused button without also charging a shot.
+    if(key===' ') return;
+  }
+  if(!adjust.hidden) {
+    if(key==='enter' && e.target===range) {
+      e.preventDefault();
+      closeTools();
+      return;
+    }
+    if(key===' ' && adjust.contains(e.target) && e.target!==range) return;
+    if(key.startsWith('arrow')) {
+      if(e.target===range && !e.shiftKey) return;
+      e.preventDefault();
+      const direction=key==='arrowup' || key==='arrowright'?1:-1;
+      setAngle(current().angle+direction*(e.shiftKey?5:1));
+      return;
+    }
+  }
   if(key===' ') {
     e.preventDefault();
     if(!e.repeat) startHold('space');

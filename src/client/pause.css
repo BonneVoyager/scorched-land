@@ -19,7 +19,7 @@
 }
 #menu svg {width:1em;height:1em;flex:none;fill:currentColor;shape-rendering:crispEdges}
 #menu h1 svg {width:.68em;height:.68em}
-#menu .p-end h1 {font-size:1.33em;max-width:10em}
+#menu .p-end h1 {font-size:1.33em;max-width:10em;text-wrap:balance}
 #menu .p-end h1 svg,#menu .p-end kbd {display:none}
 #p-world {display:grid;gap:.16em;font-size:.81em;text-align:right}
 #p-world small {color:var(--muted);font-size:.87em;white-space:pre}
@@ -31,7 +31,7 @@
 #p-scores strong {display:flex;align-items:center;gap:.3em;font-size:2.15em;line-height:1}
 #p-scores i {width:.31em;height:.10em;background:var(--muted)}
 #p-scores small {color:var(--muted);font-size:.75em}
-#p-scores.p-many {grid-template-columns:repeat(4,1fr);gap:.6em 0;min-height:3em;font-size:.93em}
+#p-scores.p-many {grid-template-columns:repeat(4,1fr);gap:.6em .38em;min-height:3em;font-size:.93em;white-space:nowrap}
 
 #menu button {
   display:flex;align-items:center;gap:.8em;width:100%;min-height:2.6em;
@@ -103,7 +103,7 @@
   #pauseRoot {display:grid;grid-template-columns:42% 1fr;align-items:stretch}
   .p-banner {display:flex;flex-direction:column;justify-content:center;padding:.85em}
   .p-banner::before {background:linear-gradient(90deg,#170e25b0,#21152bd0 52%,#21192c)}
-  .p-heading {display:grid;justify-content:center;justify-items:center;gap:.8em}
+  .p-heading {display:grid;justify-content:center;justify-items:center;gap:.8em;text-align:center}
   #p-world {font-size:.92em;text-align:center}
   #p-sky {object-fit:cover}
   #p-scores {margin-top:1.55em;grid-template-columns:1fr 1fr 1fr}
@@ -140,18 +140,22 @@
 }
 #menu #p-stats:is(:hover,:focus-visible) {background:#55364f;border-color:var(--gold)}
 #menu:has(#p-report:not([hidden])) {width:min(94vw,34em)}
-#p-report {padding:1em 1.15em}
+/* Keep Back and the selected tank's details visible as the roster scrolls. */
+#p-report {display:flex;flex-direction:column;max-height:calc(94dvh - .3em);padding:1em 1.15em}
+#report-list {overflow-y:auto;overscroll-behavior:contain}
 #p-report header {display:flex;align-items:center;justify-content:space-between}
 #menu #report-back {font-size:.87em;width:auto;border:2px solid #735062;min-height:2em}
 #report-match {font-size:.84em;color:var(--muted);margin:.42em 0 1em}
 #menu .report-columns {
-  display:grid;grid-template-columns:1.38fr 1fr 1fr 1fr .75fr;align-items:center;
-  text-align:right;gap:.32em;padding:.35em .72em;
+  display:grid;grid-template-columns:2fr 1fr .85fr .85fr .6fr;align-items:center;
+  text-align:right;gap:.32em;padding:.35em .72em;border-left:.22em solid transparent;
 }
-#p-report>.report-columns {color:var(--muted);font-size:.9em}
-#menu .report-columns span:first-child {text-align:left;color:var(--paint)}
+#p-report>.report-columns span {color:var(--muted);font-size:.9em}
+#menu .report-columns span:first-child {
+  text-align:left;color:var(--paint,var(--muted));white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
 #menu button.report-columns {
-  border-left:.22em solid transparent;min-height:2.2em;margin-bottom:.14em;
+  min-height:2.2em;margin-bottom:.14em;
   background:#33253d;line-height:1.05;
 }
 #menu button.report-columns:is([aria-pressed=true],:hover,:focus-visible) {
@@ -166,18 +170,26 @@
 .report-note {text-transform:none;color:var(--muted);font-size:.78em;line-height:1.4;margin:.95em 0 0}
 @media (max-width:560px) {
   #p-report {padding:.85em}
-  #menu .report-columns {font-size:.92em;padding-inline:.46em}
+  #menu .report-columns {grid-template-columns:2.25fr 1fr .85fr .85fr .6fr;font-size:.92em;gap:.22em;padding-inline:.32em}
   #report-detail dl {column-gap:1.05em;font-size:.82em}
+}
+@media (orientation:landscape) and (min-height:536px) {
+  #p-report:has(#report-list>:nth-child(7)) {font-size:clamp(15px,2.38dvh,31px)}
 }
 @media (orientation:landscape) and (max-height:535px) {
   #p-world>div {justify-content:center}
   #menu:has(#p-report:not([hidden])) {width:min(94vw,51em)}
-  #p-report {display:grid;grid-template-columns:1.45fr 1fr;gap:.2em 1.15em;padding:.85em}
-  #p-report header {grid-column:1/-1}
+  #p-report {
+    display:grid;grid-template-columns:58% 1fr auto;grid-template-rows:auto auto auto minmax(0,1fr) auto;
+    gap:.15em .8em;padding:.75em .85em;
+  }
+  #p-report header {display:contents}
+  #report-back {grid-area:1/3}
+  #menu #p-report #watchMatch {grid-area:1/2;justify-self:end;width:auto;margin:0;font-size:.86em;min-height:2em}
   #report-match {grid-column:1/-1;margin:.25em 0 .45em}
   #p-report .report-columns,#report-list {grid-column:1}
-  #report-list {max-height:44dvh;overflow-y:auto}
-  #report-detail {grid-row:3/5;grid-column:2;margin:0;padding:0;border:0}
+  #report-list:has(>:nth-child(7)) button.report-columns {min-height:1.83em}
+  #report-detail {grid-row:3/5;grid-column:2/-1;margin:0;padding:0;border:0}
   #report-detail dl {grid-template-columns:1fr;row-gap:.3em}
   .report-note {grid-column:1/-1;margin:.35em 0 0}
 }

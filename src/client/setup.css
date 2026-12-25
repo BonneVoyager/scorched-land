@@ -257,7 +257,10 @@
   #setup .s-row input[name=seed] {width:6.8em}
 }
 
-@media (max-height:490px) and (orientation:landscape) {
+/* The two-column form also needs compact controls in narrow tablet windows. */
+@media (max-height:490px) and (orientation:landscape),
+       (max-width:740px) and (orientation:landscape),
+       (min-width:661px) and (max-width:740px) {
   #setup {font-size:clamp(11px,min(1.8vw,3.05dvh),15px);padding:.5em 1em .65em;width:min(95vw,58em)}
   #setup .s-grid {margin-block:.45em;grid-template-columns:15em minmax(0,1fr)}
   #setup header {padding-bottom:.35em}
@@ -272,21 +275,26 @@
   #setup [data-world] {grid-template-columns:5.05em 1fr}
   #setup:is([data-section=players],[data-section=land]) .s-fields {row-gap:.1em}
   #setup[data-section=land] .s-option .s-row {min-height:2.28em}
+  #setup[data-section=tanks] .s-option .s-row {min-height:2.4em}
+  #setup[data-section=players] .s-option .s-row {min-height:2.3em}
   #setup[data-section=players] .s-seats {gap:.18em;margin-top:0}
-  #setup[data-section=players] .s-option .choice {padding-inline:.25em}
+  #setup[data-section=players] .s-seats [data-bot] {min-height:1.85em;padding-block:.12em}
+  #setup:is([data-section=players],[data-section=arsenal]) .s-option .choice {padding-inline:.25em}
 }
 
-@media (max-height:350px) and (orientation:landscape) {
+@media (max-height:359px) and (orientation:landscape) {
   #setup {padding-block:.4em .5em}
   #setup .s-grid {margin-block:.4em;grid-template-columns:12.5em minmax(0,1fr);gap:.72em}
   #setup .s-panel {gap:.25em}
   #setup .s-fields p {margin-block:.25em}
   #setup .s-info {min-height:1.75em}
   #setup .s-custom {display:none}
-  #setup[data-section=players] .s-fields {grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr)}
+  #setup[data-section=players] .s-fields {grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);row-gap:0}
   #setup[data-section=players] .choice {font-size:.92em;gap:.22em}
   #setup aside canvas {display:none}
-  #setup[data-section=players] .s-row {min-height:2.3em}
+  #setup:is([data-section=players],[data-section=tanks]) .s-option .s-row {min-height:2em}
+  #setup[data-section=players] .s-seats {row-gap:1px}
+  #setup[data-section=players] .s-seats [data-bot] {min-height:1.55em;padding-block:.1em;border-width:1px}
   #setup[data-section=land] .s-row {min-height:2.18em}
   #setup [data-page=worlds] span {position:static;justify-content:center}
   #setup [data-page=worlds] b {display:none}
@@ -305,7 +313,16 @@
   #setup[data-section=arsenal] .s-weapons {row-gap:.09em}
   #setup[data-section=arsenal] .s-weapons canvas {width:1.5em;height:1.5em}
   #setup[data-section=arsenal] .s-weapons label {min-height:1.65em}
-  #setup[data-section=players] .s-seats [data-bot] {min-height:1.73em}
+}
+
+/* Give the choices priority over secondary navigation text in split view. */
+@media (max-width:599px) and (orientation:landscape) {
+  #setup .s-grid {grid-template-columns:clamp(8.6em,95vw - 36em,12.5em) minmax(0,1fr);gap:.5em}
+  #setup:is([data-section=players],[data-section=arsenal]) .choice {font-size:.9em;gap:.22em}
+}
+@media (max-width:559px) and (orientation:landscape) {
+  #setup nav small,#setup [data-page=worlds] b {display:none}
+  #setup [data-page=worlds] span {justify-content:center}
 }
 
 @media (max-height:600px) and (orientation:portrait) {
@@ -317,11 +334,11 @@
   #setup [data-bot] {min-height:2.1em}
   #setup .s-option .s-row {min-height:2.4em}
   #setup .s-hint {min-height:5.65em;font-size:.85em}
+  #setup[data-section=players] .s-option .s-row {min-height:2.15em}
+  #setup[data-section=players] .s-seats {gap:.15em;margin-top:0}
+  #setup[data-section=players] [data-bot] {min-height:1.9em;padding-block:.1em}
 }
 
-@media (max-height:350px) and (orientation:landscape), (max-height:600px) and (orientation:portrait) {
+@media (max-height:359px) and (orientation:landscape), (max-height:600px) and (orientation:portrait) {
   #setup[data-section=land] .s-option .s-row {min-height:2.06em}
-  #setup[data-section=players] .s-seats {gap:.15em;margin-top:0}
-  #setup[data-section=players] .s-option .s-row {min-height:2.15em}
-  #setup[data-section=players] [data-bot] {min-height:1.9em;padding-block:.1em}
 }

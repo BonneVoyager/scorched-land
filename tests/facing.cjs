@@ -41,7 +41,27 @@ async function run() {
       assert(changed<ink*.02,'Turning changed '+changed+' tank pixels on chassis '+chassis);
       before.gun.forEach((value,i)=>assert(Math.abs(after.gun[i]-value)<1e-9,'Turning changed launch geometry'));
     }
-    console.log('Turning mirrors the tank, paint, pivot and shell launch on all three chassis.');
+    // A file:// atlas cannot be sampled in some browsers. Every paint still
+    // needs to match its scoreboard colour when playing from index.html.
+    await page.goto(pathToFileURL(path.resolve(__dirname,'../index.html')).href+'?seed=123');
+    await page.clock.runFor(64);
+    const colors=await page.evaluate(()=>{
+      const g=document.createElement('canvas').getContext('2d',{willReadFrequently:true});
+      g.translate(100,130);
+      return paints.map(color=>{
+        g.clearRect(-100,-130,200,130);
+        drawTankModel(g,{...current(),color});
+        const pixels=g.getImageData(0,0,200,130).data;
+        const rgb=parseInt(color.slice(1),16);
+        let count=0;
+        for(let i=0;i<pixels.length;i+=4) {
+          if((pixels[i]<<16 | pixels[i+1]<<8 | pixels[i+2])===rgb) count++;
+        }
+        return {color,count};
+      });
+    });
+    for(const {color,count} of colors) assert(count>300,'Missing paint '+color);
+    console.log('Offline paint, mirrored tracks, gun pivot and shell launch passed on all three chassis.');
   } finally {await browser.close();}
 }
 run().catch(error=>{console.error(error);process.exitCode=1;});

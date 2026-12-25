@@ -23,15 +23,17 @@ const weaponMarks=[
 function drawWeaponIcon(g,index,x,y,size) {
   const rows=weaponMarks[index], c=weapons[index].color;
   const w=Math.max(...rows.map(r=>r.length));
-  const unit=size/14, ox=Math.floor((14-w)/2), oy=Math.floor((14-rows.length)/2);
+  const ox=Math.floor((14-w)/2), oy=Math.floor((14-rows.length)/2);
+  // Snap shared edges so fractional tile scales leave no seams between pixels.
+  const edge=n=>Math.round(n*size/14);
   g.save();
   g.translate(x,y);
-  g.scale(unit,unit);
-  for(const outline of [true,false]) rows.forEach((row,j)=>{
+  for(const border of [1,0]) rows.forEach((row,j)=>{
+    const top=edge(j+oy-border), bottom=edge(j+oy+1+border);
     for(let i=0;i<row.length;i++) if(row[i]!==' ') {
-      g.fillStyle=outline?'#171226':row[i]==='+'?'#fff9c8':row[i]==='#'?'#ffde87':c;
-      const d=outline?1:0;
-      g.fillRect(i+ox-d,j+oy-d,1+2*d,1+2*d);
+      const left=edge(i+ox-border), right=edge(i+ox+1+border);
+      g.fillStyle=border?'#171226':row[i]==='+'?'#fff9c8':row[i]==='#'?'#ffde87':c;
+      g.fillRect(left,top,right-left,bottom-top);
     }
   });
   g.restore();
@@ -228,18 +230,29 @@ function controlBadge(g,seat,x) {
   g.fillRect(x-29,16,58,34);
   g.fillStyle=color;
   g.fillRect(x-29,19,58,28);
-  text(controlLabel(seat),x,34,23,'#20162e');
+  drawText(g,controlLabel(seat),x,34,23,'#20162e');
 }
 function rosterHUD(g) {
   // Compact score strips leave the center clear for the shared wind.
   const sides=game.rules.teams==='sides';
-  const shade=g.createLinearGradient(0,0,0,114);
-  shade.addColorStop(.76,'#110e23'); shade.addColorStop(1,'#110e2300');
-  g.fillStyle=shade;g.fillRect(0,0,W,114);
-  worldWind(g);
+  const seats=game.tanks.length, columns=seats>4?Math.ceil(seats/2):seats;
+  if(g===ctx) {
+    const shade=g.createLinearGradient(0,0,0,114);
+    shade.addColorStop(.76,'#110e23'); shade.addColorStop(1,'#110e2300');
+    g.fillStyle=shade;g.fillRect(0,0,W,114);
+  }
   game.tanks.forEach((t,i)=>{
-    const bank=i%2, pos=Math.floor(i/2);
-    const x=bank?W-155-pos*155:10+pos*155;
+    g.save();
+    let x;
+    if(g===ctx) {
+      const offset=Math.floor(i/2)*155;
+      x=i%2?W-155-offset:10+offset;
+    } else {
+      // Centre each row independently, including five- and seven-seat games.
+      const second=i>=columns, count=second?seats-columns:columns;
+      x=Math.round((g.canvas.width+10-count*155)/2)+i%columns*155;
+      if(second) g.translate(0,82);
+    }
     const c=t.health?t.color:'#8b7b92';
     const active=t===current() && t.health;
     g.fillStyle=active?'#4b3549':'#241b37';g.fillRect(x,10,145,67);
@@ -248,31 +261,44 @@ function rosterHUD(g) {
       g.fillRect(x,76,145,3);
       g.fillRect(x,12,3,65);g.fillRect(x+142,12,3,65);
     }
-    text(t.name.toUpperCase(),x+43,31,24,c,false,76);
-    text(t.health?String(t.health):'OUT',x+111,31,23,t.health?cream:c);
+    drawText(g,t.name.toUpperCase(),x+43,31,24,c,false,76);
+    drawText(g,t.health?String(t.health):'OUT',x+111,31,23,t.health?cream:c);
     g.fillStyle='#59475e';g.fillRect(x+10,47,125,7);
     g.fillStyle=c;g.fillRect(x+10,47,Math.ceil(125*t.health/t.maxHealth),7);
     if(t.shield){g.fillStyle='#9ff7ff';g.fillRect(x+10,47,Math.round(t.shield*1.6),7);}
-    if(sides) text(teamName(t.team).toUpperCase(),x+28,65,16,sideColors[t.team]);
-    text(controlLabel(i),x+(sides?67:27),65,16,isBot(i)?'#b4eaff':'#ffdc62');
+    if(sides) drawText(g,teamName(t.team).toUpperCase(),x+28,65,16,sideColors[t.team]);
+    drawText(g,controlLabel(i),x+(sides?67:27),65,16,isBot(i)?'#b4eaff':'#ffdc62');
     for(let n=0;n<game.rules.wins;n++) {
       g.fillStyle=n<game.score[t.team]?(sides?sideColors[t.team]:c):'#6d5973';
       g.fillRect(x+127-n*10,61,7,8);
     }
+    g.restore();
   });
 }
-function tankTag(t) {
-  if(game.practice && t.seat) return firingRange.target(t);
-  const x=Math.round(t.x),y=Math.round(t.y);
-  const c=t.color;
+const activeTagLift=176;
+function tagPosition(t) {
+  const y=Math.round(t.y), x=Math.round(t.x);
+  if(game.practice && t.seat) return {x:clamp(x,70,fieldWidth()-70),top:y-135,w:65,h:38};
   const active=t===current() && game.phase==='aim';
-  const sides=game.rules.teams==='sides';
-  const top=Math.max(104,y-(active?150:133));
-  const tagX=clamp(x,55,fieldWidth()-55);
+  // Ease the active tag behind the barrel on steep shots. Keep its pointer
+  // centred over the hull and leave space for the next gunner's name.
+  let offset=active?clamp((t.angle-68)*2,0,36):0;
+  if(offset) for(const other of game.tanks) {
+    const gap=(x-other.x)*t.dir;
+    if(other.health && gap>0) offset=Math.min(offset,Math.max(0,Math.floor(gap)-99));
+  }
+  const top=Math.max(104,y-(active?activeTagLift:activeTagLift-17));
+  return {x:clamp(x-offset*t.dir,55,fieldWidth()-55),top,w:47,h:active?50:33,active};
+}
+function tankTag(t) {
+  const {x:tagX,top,active}=tagPosition(t);
+  if(game.practice && t.seat) return firingRange.target(t,tagX,top);
+  const c=t.color, sides=game.rules.teams==='sides';
   ctx.fillStyle='#1b1529e6';ctx.fillRect(tagX-47,top,94,29);
   ctx.fillStyle=sides?sideColors[t.team]:c;ctx.fillRect(tagX-47,top+29,94,4);
   text(t.name.toUpperCase(),tagX,top+15,22,c,false,86);
   if(active) {
+    const x=Math.round(t.x);
     ctx.fillStyle='#ffcf32';
     for(let j=0;j<5;j++)ctx.fillRect(x-14+j*3,top+35+j*3,28-j*6,3);
   }

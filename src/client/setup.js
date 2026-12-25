@@ -220,6 +220,11 @@ const openSetup=(()=>{
     let cpu=openingCPU, casualCPU=cpu;
     const opponentMask=()=>(1<<draft.seats)-2;
     const botSeats=()=>cpu?opponentMask():draft.bots|(isCoop(draft)?2:0);
+    function seatPaints(rules) {
+      const colors=profiles.roster(game.players,rules).map(p=>paints[p.paint]);
+      if(isCoop(rules)) colors[1]=enemyColor(rules.objective,1,colors);
+      return colors;
+    }
     function showSeats() {
       const {seats,teams}=draft, bots=botSeats();
       const coop=isCoop(draft);
@@ -236,8 +241,7 @@ const openSetup=(()=>{
       roster.setAttribute('aria-label','Edit players, '+roster.textContent);
       const buttons=all('[data-bot]');
       if(!buttons.length) return;
-      const colors=profiles.roster(game.players,draft).map(p=>paints[p.paint]);
-      if(coop) colors[1]=enemyColor(draft.objective,1,colors);
+      const colors=seatPaints(draft);
       for(const b of buttons) {
         const i=+b.dataset.bot;
         const bot=!!(bots & (1<<i));
@@ -266,7 +270,7 @@ const openSetup=(()=>{
         drawWorld(preview,r.world);
       } else sample.update(seed,r);
     }
-    const guide=setupGuide(dialog,labels,recipes,{drawWorld,showPreview},
+    const guide=setupGuide(dialog,labels,recipes,{drawWorld,showPreview,seatPaints},
       ()=>mode==='casual'?{rules:opening,seed:casualSeed,bots:casualCPU?2:0,speed,previewRules}:
         {rules:draft,seed,bots:botSeats(),speed,previewRules});
     const choices=createChoices(dialog,guide.previewChoice);

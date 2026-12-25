@@ -40,6 +40,52 @@ async function run() {
     await compare();
     await page.keyboard.press('q');
     assert.equal(await page.locator('#rack button:visible').count(),18);
+    // Arrow keys belong to the open panel, and Space selects without
+    // starting a shot. The room must see just the weapon change.
+    const focus=()=>page.evaluate(()=>document.activeElement.id||document.activeElement.dataset.weapon);
+    assert.equal(await focus(),'0');
+    await page.keyboard.press('Shift+Tab');
+    assert.equal(await focus(),'closePicker');
+    await page.keyboard.press('Shift+Tab');
+    assert.equal(await focus(),'17');
+    await page.keyboard.press('Tab');
+    assert.equal(await focus(),'closePicker');
+    await page.keyboard.press('Tab');
+    assert.equal(await focus(),'0');
+    await page.keyboard.down('ArrowRight');
+    assert.equal(await focus(),'1');
+    assert.equal(await page.evaluate(()=>game.drive),0);
+    await page.keyboard.up('ArrowRight');
+    await page.keyboard.press('Space');
+    send({type:'weapon',index:1});
+    assert.equal(await focus(),'weapon');
+    await compare();
+    await page.keyboard.press('q');
+    assert.equal(await focus(),'1');
+    await page.keyboard.press('ArrowDown');
+    assert.equal(await focus(),'4');
+    await page.keyboard.press('Escape');
+    assert.equal(await focus(),'weapon');
+    await page.keyboard.press('Tab');
+    assert.equal(await focus(),'angle');
+    const angle=await page.evaluate(()=>current().angle);
+    await page.keyboard.press('Enter');
+    assert.equal(await focus(),'range');
+    await page.keyboard.press('Shift+Tab');
+    assert.equal(await focus(),'minus');
+    await page.keyboard.press('Shift+Tab');
+    assert.equal(await focus(),'face');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    assert.equal(await focus(),'range');
+    await page.keyboard.press('ArrowRight');
+    send({type:'aim',angle:angle+1});
+    await page.keyboard.press('ArrowLeft');
+    send({type:'aim',angle});
+    await page.keyboard.press('Enter');
+    assert.equal(await focus(),'angle');
+    await compare();
+    await page.keyboard.press('q');
     await page.hover('#rack button[data-weapon="13"]');
     assert.match(await page.textContent('#weaponInfo'),/connected water/);
     await page.click('#rack button[data-weapon="13"]');
@@ -78,6 +124,19 @@ async function run() {
       assert.equal(state.active,next);
       if(next===1) assert.equal(state.hazards.pulse.index,12);
     }
+    // At phone width the rack has two columns. Jump over the depleted
+    // Deluge without changing aim or sending anything to the room.
+    await page.setViewportSize({width:390,height:844});
+    await page.evaluate(()=>refresh());
+    await page.keyboard.press('q');
+    await page.keyboard.press('End');
+    assert.equal(await focus(),'17');
+    await page.keyboard.press('Home');
+    assert.equal(await focus(),'0');
+    for(let i=0;i<6;i++) await page.keyboard.press('ArrowDown');
+    assert.equal(await focus(),'14');
+    await page.keyboard.press('Escape');
+    await compare();
     assert.deepEqual(errors,[]);
     console.log('Offline Crossfire preset, picker, turret, charge and three bot turns agree with the host.');
   } finally {await browser.close();}

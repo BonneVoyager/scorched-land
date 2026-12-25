@@ -56,7 +56,7 @@ function openEditor(onPlay,onBack) {
     <dialog aria-labelledby="share-title" class="field-share">
       <h2 id="share-title">Share map</h2>
       <p>Copy your map or paste a code below. Maps include the world, width, terrain and hazards. Players and match rules stay local.</p>
-      <textarea data-code spellcheck="false" maxlength="${fieldCodeLimit}" aria-label="Map code"></textarea>
+      <textarea data-code spellcheck="false" autocorrect="off" autocapitalize="off" maxlength="${fieldCodeLimit}" aria-label="Map code"></textarea>
       <p role="status"></p>
       <footer><button data-close>Back</button><button data-copy>Copy</button><button data-import>Import map</button></footer>
     </dialog>`;
@@ -88,7 +88,7 @@ function openEditor(onPlay,onBack) {
   const hint=(name=field.world)=>tool==='tower' && name==='pinball' && settings.worldEffects?
     'A tower replaces any bumper beneath it. Erase the tower to restore the bumper.':
     toolList.find(([id])=>id===tool)[2];
-  const say=message=>{status.textContent=message;};
+  const say=message=>{if(status.textContent!==message) status.textContent=message;};
   const radius=()=>Number(slider.value);
   const validMark=x=>canStampField(field.world,field.stamps,pads,tool,x,width());
   function stampHint(x) {
@@ -167,6 +167,7 @@ function openEditor(onPlay,onBack) {
     overlay();
   }
 
+  const centerCursor=()=>({x:CELL*Math.round((zoomed?Number(pan.value)+W/2:width()/2)/CELL),y:520});
   function overlay() {
     g.drawImage(picture.canvas,0,-top);
     g.save();
@@ -180,8 +181,10 @@ function openEditor(onPlay,onBack) {
         g.fillRect(x-14+4*j-d,anchor+4*j-d,28-8*j+2*d,4+2*d);
       }
     }
-    if(cursor) {
-      const {x,y}=cursor, ok=!stamp()||validMark(x);
+    // Show where Space will paint as soon as the keyboard reaches the map.
+    const point=cursor || (canvas.matches(':focus-visible') && centerCursor());
+    if(point) {
+      const {x,y}=point, ok=!stamp()||validMark(x);
       const size=stamp()?20:radius()*CELL;
       g.strokeStyle='#160e23';g.lineWidth=7;
       g.beginPath();g.arc(x,y,size,0,Math.PI*2);g.stroke();
@@ -280,8 +283,11 @@ function openEditor(onPlay,onBack) {
   }
   function locationOf(e) {
     const rect=canvas.getBoundingClientRect();
-    const col=clamp(Math.round((e.clientX-rect.left)/rect.width*width()/CELL),0,width()/CELL-1);
-    return {x:col*CELL,y:clamp(top+Math.round((e.clientY-rect.top)/rect.height*(bottom-top)),top,bottom)};
+    // Pointer capture continues over the toolbars. Keep the brush center
+    // inside the visible columns, even when the canvas extends beyond them.
+    const left=zoomed?Number(pan.value):0, right=zoomed?left+W:width();
+    const x=CELL*Math.round((e.clientX-rect.left)/rect.width*width()/CELL);
+    return {x:clamp(x,left,right-CELL),y:clamp(top+Math.round((e.clientY-rect.top)/rect.height*(bottom-top)),top,bottom)};
   }
   canvas.onpointerdown=e=>{
     if(finger!==null || e.button!==0) return;
@@ -305,7 +311,9 @@ function openEditor(onPlay,onBack) {
     cursor=null;
     overlay();
   };
-  canvas.onpointerleave=()=>{if(finger===null){cursor=null;overlay();}};
+  canvas.onfocus=overlay;
+  canvas.onblur=canvas.onpointerleave=()=>{if(finger===null){cursor=null;overlay();}};
+  canvas.addEventListener('touchstart',e=>e.preventDefault(),{passive:false});
   canvas.oncontextmenu=e=>e.preventDefault();
   slider.oninput=()=>say('Brush width · '+(2*radius()*CELL)+' px');
   slider.onchange=()=>say(hint());
@@ -338,7 +346,7 @@ function openEditor(onPlay,onBack) {
       if(e.shiftKey) restore(redo,undo); else restore(undo,redo);
     } else if(e.target===canvas && (e.key.startsWith('Arrow') || e.key===' ')) {
       e.preventDefault();
-      if(!cursor) cursor={x:CELL*Math.round((zoomed?Number(pan.value)+W/2:width()/2)/CELL),y:520};
+      if(!cursor) cursor=centerCursor();
       const step=e.shiftKey?40:CELL;
       if(e.key==='ArrowLeft') cursor.x=Math.max(0,cursor.x-step);
       if(e.key==='ArrowRight') cursor.x=Math.min(width()-CELL,cursor.x+step);
@@ -359,6 +367,10 @@ function openEditor(onPlay,onBack) {
   };
   share.oncancel=e=>{e.stopPropagation();e.preventDefault();share.close();};
   const feedback=message=>{share.querySelector('[role=status]').textContent=message;};
+  function selectCode() {
+    box.select();
+    box.scrollTop=0; // Keep the map version, world and seed in view.
+  }
   dialog.onclick=async e=>{
     const button=e.target.closest('button');
     if(!button || finger!==null) return;
@@ -384,11 +396,11 @@ function openEditor(onPlay,onBack) {
       box.value=encoded();
       feedback('Paste a code to replace this map. You can undo an import.');
       share.showModal();
-      box.select();
+      selectCode();
     }
     if('copy' in d) {
       box.value=encoded();
-      box.select();
+      selectCode();
       try {await navigator.clipboard.writeText(box.value);feedback('Map code copied.');}
       catch {feedback('Code selected. Use your device’s Copy command.');}
     }

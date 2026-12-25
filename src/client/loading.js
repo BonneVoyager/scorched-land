@@ -87,9 +87,9 @@
   if(typeof masthead==='undefined') return fail();
   screen.querySelector('.load-logo').replaceChildren(masthead);
   document.addEventListener('DOMContentLoaded',advance,{once:true});
-  // Request the two single-glyph faces as well. If a font is unavailable,
+  // Request the two supplemental faces as well. If a font is unavailable,
   // the existing monospace fallback still lets the player enter the game.
-  document.fonts.load('700 16px Pixelify','AC2').then(advance,advance);
+  document.fonts.load('700 16px Pixelify','AC235').then(advance,advance);
   for(const image of art) {
     if(image.complete) {
       if(image.naturalWidth) advance();

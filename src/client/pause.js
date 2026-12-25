@@ -25,15 +25,9 @@ function pauseScores() {
     team.style.setProperty('--paint',tank.color);
     label.textContent=duel?teamName(i):teamName(i)+' '+value;
     if(duel) {
-      // Draw the two portraits facing inward, even if a tank has turned.
-      const icon=document.createElement('canvas'),s=sprites[i],sheet=tankSheet(tank,i);
+      const icon=document.createElement('canvas');
       icon.width=130;icon.height=112;
-      const g=icon.getContext('2d');
-      g.translate((i?74:55)-s.x,110-s.y);
-      for(const part of ['body','gun']) {
-        const patch=s[part+'Patch'];
-        cut(g,s[part],()=>g.drawImage(sheet,...patch,...patch));
-      }
+      tankPortrait(icon.getContext('2d'),tank,i,i?74:56,110,.97);
       team.append(icon);
     }
     team.append(label);
@@ -106,6 +100,7 @@ function showStatistics() {
   }
   inspect(game.active);
   pausePage('p-report','report-back');
+  list.children[game.active].scrollIntoView({block:'nearest'});
 }
 
 function showMenu() {

@@ -158,7 +158,7 @@ function settingTip(key,r,bots) {
 
 // The space for the illustration stays fixed. Only inspecting a control
 // shows its hint, so switching sections doesn't appear to pick an option.
-function setupGuide(dialog,labels,recipes,{drawWorld,showPreview},state) {
+function setupGuide(dialog,labels,recipes,{drawWorld,showPreview,seatPaints},state) {
   const panel=dialog.querySelector('.s-hint'), title=panel.querySelector('strong');
   const copy=panel.querySelector('span'), canvas=panel.querySelector('canvas'), g=canvas.getContext('2d');
   const fields=dialog.querySelector('.s-fields');
@@ -286,9 +286,11 @@ function setupGuide(dialog,labels,recipes,{drawWorld,showPreview},state) {
     // its contours and scales the span of the diagram instead.
     const custom=r.battlefield && r.terrain===draft.terrain;
     const example=recipe?normalizeRules(recipes[i][1]):r;
-    current={key:recipe?['windLimit','gravity','hull','teams'][i]:key,r:example,seed,
+    const diagram=recipe?['windLimit','gravity','hull','teams'][i]:key;
+    const roster=['teams','seats','bots','opponent'].includes(diagram)?seatPaints(example):null;
+    current={key:diagram,r:example,seed,roster,
       bots:recipe?example.bots:bots,speed,drawWorld,
-      static:terrain || arm || ['worldEffects','plumes','resonance','all','he','ammunition','stock'].includes(key),
+      static:!!roster || terrain || arm || ['worldEffects','plumes','resonance','all','he','ammunition','stock'].includes(key),
       ridge:terrain?(custom?decodeBattlefield(r.battlefield):makeMap(seed,r)).ridge:null};
     previous=-Infinity;
     animate(performance.now());
@@ -297,7 +299,9 @@ function setupGuide(dialog,labels,recipes,{drawWorld,showPreview},state) {
     if(!key || canvas.hidden || now-previous<55 || ((current.static || reduceMotion.matches) && previous>=0)) return;
     previous=now;
     g.save();
-    drawSetting(g,current,reduceMotion.matches?1.32:(now-start)/1000);
+    // The fall diagram only shows its outcome once the tank lands.
+    const still=key==='fallDamage'?2:1.32;
+    drawSetting(g,current,reduceMotion.matches?still:(now-start)/1000);
     g.restore();
   }
   function inspect(e) {
@@ -325,6 +329,9 @@ function setupGuide(dialog,labels,recipes,{drawWorld,showPreview},state) {
   fields.addEventListener('pointercancel',()=>{reading=null;});
   fields.addEventListener('click',e=>{
     if(reading && e.pointerType==='touch' && e.timeStamp-reading.timeStamp>=400) {
+      // Releasing on a label can blur its previously focused checkbox.
+      // Keep the hint visible when we suppress that label's click.
+      inspect(e);
       e.preventDefault();
       e.stopPropagation();
     }
@@ -340,7 +347,7 @@ function setupGuide(dialog,labels,recipes,{drawWorld,showPreview},state) {
 
 // Tiny pixel diagrams illustrate one change at a time. They never tick the
 // engine or consume a gameplay random stream.
-function drawSetting(g,{key,r,seed,speed,bots,ridge,drawWorld},time) {
+function drawSetting(g,{key,r,seed,speed,bots,ridge,roster,drawWorld},time) {
   const gold='#ffce26', pale='#fff1be', hot='#ff795b', blue='#69d9ff', green='#71e0aa', dark='#16132a';
   const loop=time%2.6/2.6, phase=Math.min(1,loop*1.3);
   const rect=(c,x,y,w,h)=>{g.fillStyle=c;g.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h));};
@@ -351,17 +358,8 @@ function drawSetting(g,{key,r,seed,speed,bots,ridge,drawWorld},time) {
     g.fillStyle=c;g.fillText(str,x,y,150);
   }
   function tank(x,y,seat=0,s=1) {
-    // Match the HUD sprites even when the paused game uses other paints.
-    const flip=seat%2, sprite=sprites[flip];
-    g.save();
-    g.translate(Math.round(x),Math.round(y));
-    g.scale(.29*s,.29*s);
-    g.translate(-sprite.x,-sprite.y);
-    for(const part of ['body','gun']) {
-      const box=sprite[part+'Patch'];
-      cut(g,sprite[part],()=>g.drawImage(atlas,...box,...box));
-    }
-    g.restore();
+    const side=seat%2;
+    tankPortrait(g,{color:roster?.[seat]??paints[side],chassis:0},side,Math.round(x),Math.round(y),.29*s);
   }
   function platform(x,y,width,c='#f7ac69') {
     rect('#492b48',x,y,width,72-y);rect('#77384b',x,y,width,8);rect(c,x,y,width,3);
@@ -420,6 +418,10 @@ function drawSetting(g,{key,r,seed,speed,bots,ridge,drawWorld},time) {
   }
   if(['worldEffects','plumes','resonance'].includes(key)) {
     drawWorld(g.canvas,r.world,key==='worldEffects'?'landmark':'view');
+    if(!r[key]) {
+      rect('#16132ac9',0,0,160,72);
+      caption('OFF',80,36);
+    }
     return;
   }
   if(key.startsWith('arm-') || ['all','he','ammunition','stock'].includes(key)) {
@@ -521,6 +523,11 @@ function drawSetting(g,{key,r,seed,speed,bots,ridge,drawWorld},time) {
       key==='gear'?'SHIELD':key==='abilities'?'REPAIR':'CLASS';
     platform(0,55,160);
     tank(29,55,0,1.3);
+    if(r[key]===false) {
+      caption('OFF',103,23,pale,16);
+      bar(61,37,83,0,green);
+      return;
+    }
     if(key==='gear') {
       g.strokeStyle=blue;g.lineWidth=2;g.beginPath();g.arc(30,53,25,Math.PI,0);g.stroke();
     }
@@ -528,22 +535,21 @@ function drawSetting(g,{key,r,seed,speed,bots,ridge,drawWorld},time) {
     caption(msg,103,23,pale,16);bar(61,37,83,n,charge?gold:timer?blue:green);
     return;
   }
-  if(['teams','seats','bots','opponent','friendlyFire','starter','personality','wins','waves'].includes(key)) {
-    const roster=['teams','seats','bots','opponent'].includes(key);
-    const count=roster?r.seats:2;
+  if(roster || ['friendlyFire','starter','personality','wins','waves'].includes(key)) {
+    const count=roster?.length??2;
     const starter=r.starter==='alternate'?Math.floor(time/2)%count:Number(r.starter==='second');
+    const labelColor=i=>r.teams==='sides'?sideColors[isCoop(r)?Number(i===1):i%2]:roster?.[i]??paints[i];
     if(count>4) {
       for(let i=0;i<count;i++) {
-        const x=21+39*(i%4), y=i<4?18:53;
-        const color=paints[r.teams==='sides'?i%2:i];
-        tank(x,y,i,.66);
-        caption(bots & (1<<i)?'CPU':'P'+(i+1),x,y+8,color,12);
+        const x=21+39*(i%4), y=i<4?22:57;
+        tank(x,y,i,.62);
+        caption(bots & (1<<i)?'CPU':'P'+(i+1),x,y+8,labelColor(i),12);
       }
       return;
     }
     platform(0,53,160);
     for(let i=0;i<count;i++) {
-      const x=18+124*i/(count-1), color=paints[r.teams==='sides'?i%2:i];
+      const x=18+124*i/(count-1), color=labelColor(i);
       tank(x,53,i,.9);
       rect(color,x-8,56,16,4);
       if(roster) caption(bots & (1<<i)?'CPU':'P'+(i+1),x,15,color,12);
@@ -576,12 +582,13 @@ function drawSetting(g,{key,r,seed,speed,bots,ridge,drawWorld},time) {
     tank(falling?52+Math.min(1,phase*3)*34:48+r.knockback*.41*phase,
       falling?35+28*Math.pow(clamp((phase-.4)*2,0,1),2):phase*r.knockback>80?63:35,1,.86);
     if(!falling)star(24,30,hot);
-    if(falling && phase>.9 && r.fallDamage)caption('−HP',117,39,hot);
+    if(falling && phase>.9) caption(r.fallDamage?'−HP':'SAFE',125,39,r.fallDamage?hot:green);
     return;
   }
   // Material and hazard cross-sections
   const weather=key==='weather'||key==='forecastInterval';
-  const kind=weather?r.weather==='dynamic'?['storm','current','eruption'][Math.floor(time/2)%3]:r.weather:key;
+  const kind=weather?r.weather==='dynamic'?['storm','current','eruption'][Math.floor(time/2)%3]:r.weather:
+    r[key]===false?'off':key;
   const water=kind==='water'||kind==='storm', lava=kind==='lava'||kind==='eruption';
   for(let x=0;x<160;x+=2) {
     const y=31+Math.round(clamp(1-Math.abs(x-80)/48,0,1)*(kind==='slides'?29-phase*16:30));
@@ -601,5 +608,5 @@ function drawSetting(g,{key,r,seed,speed,bots,ridge,drawWorld},time) {
   }
   if(lava) for(let i=0;i<7;i++)rect(gold,70+i*4,45-(kind==='eruption'?40:11)*((time*.68+i/7)%1),3,4);
   if(kind==='current')for(let i=0;i<5;i++)rect(blue,(i*31+time*56)%132+10,7+i%3*7,14,2);
-  if(kind==='off')caption('CLEAR',83,20,blue,16);
+  if(kind==='off')caption(weather?'CLEAR':'OFF',83,20,blue,16);
 }

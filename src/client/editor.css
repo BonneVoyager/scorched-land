@@ -20,7 +20,8 @@
 }
 #editor button:enabled:hover {border-color:var(--ed-gold)}
 #editor button:enabled:active {transform:translateY(.1em)}
-#editor :is(input,button,textarea,canvas):focus-visible {outline:2px solid white;outline-offset:1px}
+#editor :is(input,button,textarea):focus-visible,
+#editor .field-view:has(canvas:focus-visible) {outline:2px solid white;outline-offset:1px}
 #editor :disabled {opacity:.45;cursor:default}
 #editor h2,#editor h3 {margin:0;color:var(--ed-gold)}
 #editor h2 {margin-right:auto; font-size:1.75em; text-shadow:0 .09em #ac422e}
@@ -61,17 +62,20 @@
 }
 #editor [data-ridge] {
   position:absolute;width:100%;height:auto;touch-action:none;cursor:crosshair;image-rendering:pixelated;
+  -webkit-touch-callout:none;outline:none;
 }
 #editor .field-brush {
   flex:1;background:#302238; padding:.45em .68em; font-size:.9em;
+  min-height:4.5em;
 }
 #editor .field-brush label {
   display:flex;align-items:center;gap:.6em;border-right:2px solid var(--ed-border);
   color:var(--ed-gold);padding-right:.75em;margin-right:.25em;
 }
-#editor .field-brush input {width:8em;margin:0}
+#editor .field-brush input {width:min(8em,9vw);min-width:0;margin:0}
+#editor .field-brush input:disabled {cursor:default}
 #editor .field-brush span {flex:1}
-#editor [data-zoom] {padding:.18em .6em;min-height:1.76em;color:var(--ed-gold)}
+#editor [data-zoom] {padding:.18em .6em;min-width:4.2em;color:var(--ed-gold)}
 #editor .field-brush .field-slide {border:none;margin:0;padding:0}
 #editor .field-view:has(+ .field-brush [data-zoom][aria-pressed=true]) {box-shadow:0 0 0 2px #ffce26}
 #editor .field-brush span,#editor .field-share p {
@@ -86,32 +90,40 @@
 #editor [data-play]:hover,#editor [data-import]:hover {background:#fff1bd}
 #editor .field-share {width:32em;padding:1.18em}
 #editor .field-share h2 {margin-bottom:.55em}
-#editor .field-share footer {margin-top:1em}
-#editor .field-share [role=status] {color:var(--ed-gold);font-size:.92em}
+#editor .field-share [role=status] {
+  display:flex;align-items:center;margin:.5em 0;min-height:2.45em;color:var(--ed-gold);font-size:.92em;
+}
 #editor textarea {
-  display:block; width:100%; min-height:7em; max-height:25dvh; resize:none;
-  margin:.65em 0; padding:.55em; font:500 .92em/1.35 monospace;
+  display:block; width:100%; height:min(7em,25dvh); resize:none;
+  margin:.65em 0; padding:.55em; font:500 max(16px,.92em)/1.35 monospace;
   user-select:text; -webkit-user-select:text;
   background:#161422; border:2px solid var(--ed-border); color:#fff1bd;
 }
-@media (orientation:landscape) and (max-height:465px) {
-  #editor,#editor .field-share {font-size:clamp(10px,min(1.8vw,3.55dvh),15px);padding:.56em .7em}
+#editor textarea::selection {background:#70445f;color:#fff4c4}
+/* Leave a full line for the controls and two for feedback. A longer hint
+   or the Pan slider should never move the ridge under the brush. */
+@media (max-width:900px), (max-height:465px) {
+  #editor .field-brush {flex-wrap:wrap;row-gap:.2em;--slider:clamp(20px,5.25dvh,44px)}
+  #editor .field-brush label {flex:1;min-width:0;border:none;padding:0;margin:0}
+  #editor .field-brush input {flex:1;height:var(--slider)}
+  #editor .field-brush span {order:1;flex-basis:100%;min-height:2.45em;display:flex;align-items:center}
+  #editor .field-brush [data-zoom] {min-height:var(--slider)}
+}
+@media (min-aspect-ratio:5/6) and ((max-height:465px) or (max-width:740px)) {
+  #editor,#editor .field-share {font-size:clamp(9px,min(1.8vw,3.5dvh),15px);padding:.56em .7em}
   #editor {width:min(96vw,157dvh)}
-  #editor .field-work {padding:.45em 0;margin:.45em 0;gap:.6em;grid-template-columns:8em minmax(0,1fr)}
-  #editor h2 {font-size:1.4em}
-  #editor .field-size span {display:none}
+  #editor .field-work {padding:.3em 0;margin:.3em 0;gap:.6em;grid-template-columns:8em minmax(0,1fr)}
+  #editor h2 {font-size:1.3em}
+  #editor header button {padding-inline:.28em}
+  #editor .field-size>span {display:none}
   #editor aside h3 {display:none}
   #editor aside {grid-template-rows:repeat(9,1fr);gap:.12em}
   #editor aside button {min-height:1.68em}
   #editor aside canvas {width:1.37em}
   #editor .field-brush {padding:.35em .45em}
   #editor section {gap:.4em}
-  #editor .field-brush input {width:5.8em}
-  #editor .field-brush:has(.field-slide:not([hidden])) span {display:none}
-  #editor .field-slide {flex:1}
-  #editor .field-slide input {width:100%}
 }
-@media (orientation:portrait) and (max-width:900px) {
+@media (aspect-ratio < 5/6) and (max-width:900px), (max-width:440px) {
   #editor {width:95vw; font-size:clamp(12px,min(3.5vw,2.1dvh),19px);padding:1em}
   #editor header,#editor>footer {display:grid;grid-template-columns:repeat(3,1fr)}
   #editor header h2 {grid-column:span 2;font-size:1.6em}
@@ -121,23 +133,21 @@
   #editor .field-size .choice {width:100%}
   #editor header [data-undo],#editor header [data-redo] {grid-row:3}
   #editor header [data-new] {grid-row:3;grid-column:1}
-  #editor .field-work {display:flex;flex-direction:column-reverse}
+  #editor .field-work {display:flex;flex-direction:column-reverse;padding:.4em 0;margin:.4em 0}
   #editor aside {grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:.35em}
   #editor aside h3 {display:none}
-  #editor aside button {min-height:2.7em}
   #editor button {padding:.45em .35em}
-  #editor .field-brush {min-height:3.85em}
-  #editor .field-brush input {width:5.5em}
-  #editor .field-brush label {flex-direction:column}
-  #editor .field-brush:has(.field-slide:not([hidden])) span {display:none}
-  #editor .field-slide {flex:1}
-  #editor .field-slide input {width:100%}
+  /* The taller the preview, the less space remains for eight rows of buttons. */
+  #editor :is(header,aside,footer) button {min-height:clamp(24px,8.4dvh - 5vw,44px)}
   #editor [data-back],#editor [data-play] {margin:0}
   #editor [data-share] {grid-column:span 2}
   #editor .field-share {font-size:inherit}
 }
 @media (orientation:portrait) and (max-height:610px) {
   #editor {padding:.6em}
-  #editor aside button {min-height:2.2em}
-  #editor .field-work {margin:.45em 0; padding:.45em 0}
+  #editor section {gap:.4em}
+  #editor header,#editor>footer,#editor aside {gap:.25em}
+  #editor button {padding-block:.25em}
+  #editor .field-work {margin:.2em 0;padding:.25em 0;gap:.45em}
+  #editor .field-brush {padding-block:.3em}
 }

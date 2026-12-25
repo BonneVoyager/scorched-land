@@ -44,7 +44,6 @@ function initNavigation() {
     e.preventDefault();
     shotCamera.zoomBy(Math.exp(clamp(-e.deltaY*.003,-.45,.45)),x,y);
   };
-  canvas.oncontextmenu=e=>e.preventDefault();
   canvas.onpointerdown=e=>{
     if(!canControl() || pointers.size>=2) return;
     if(!picker.hidden || !adjust.hidden) {closeTools();return;}
@@ -92,9 +91,14 @@ function drawNavigator() {
   const sx=x=>Math.round(x*w/width), sy=y=>clamp(Math.round((y-150)*h/690),4,h-1);
   for(let x=0;x<w;x++) {
     const i=Math.floor(x*game.land.length/w), y=sy(game.land[i]);
-    const pool=game.hazards.depth[i];
     g.fillStyle='#594057';g.fillRect(x,y,1,h-y);
-    g.fillStyle=pool?(pool>0?'#62dcec':'#ff793d'):'#bd9290';g.fillRect(x,y,1,2);
+    g.fillStyle='#bd9290';g.fillRect(x,y,1,2);
+    // Sample the same surface as the battlefield, including moving water.
+    const depth=game.hazards.depth[i];
+    if(Math.abs(depth)<2) continue;
+    const top=sy(game.land[i]-Math.abs(depth));
+    g.fillStyle=depth>0?'#318dac':'#c73b1c';g.fillRect(x,top,1,y-top+1);
+    g.fillStyle=depth>0?'#80efff':'#ff9b40';g.fillRect(x,top,1,2);
   }
   if(game.objective.kind==='hill') {
     const {x,radius}=game.objective;
@@ -108,12 +112,15 @@ function drawNavigator() {
     g.fillStyle='#130b22';g.fillRect(x-1,y-6,2,2);
   }
   for(const t of game.tanks) if(t.health) {
-    const x=sx(t.x),y=sy(t.y);
+    const x=sx(t.x),y=Math.max(10,sy(t.y));
     if(t===current()) {
-      g.fillStyle='#fff5bd';g.fillRect(x-4,y-15,8,2);g.fillRect(x-2,y-13,4,2);
+      // Move the pointer below high ridges rather than clip the active marker.
+      const high=y<18;
+      g.fillStyle='#fff5bd';g.fillRect(x-5,high?y+5:y-16,10,2);g.fillRect(x-3,high?y+3:y-14,6,2);
     }
-    g.fillStyle='#130b22';g.fillRect(x-6,y-9,12,10);
-    g.fillStyle=t.color;g.fillRect(x-4,y-7,8,6);
+    g.fillStyle='#130b22';g.fillRect(x-8,y-6,16,7);g.fillRect(x-5,y-10,10,5);
+    g.fillStyle=t.color;g.fillRect(x-6,y-4,12,3);g.fillRect(x-3,y-7,6,3);
+    g.fillRect(x+2*t.dir,y-8,t.dir*5,2);
   }
   const left=sx(-tx/z),right=sx((W-tx)/z);
   g.fillStyle='#1009228c';g.fillRect(0,0,left,h);g.fillRect(right,0,w-right,h);

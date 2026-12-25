@@ -106,7 +106,12 @@ async function run() {
     await click('redo');
     assert.equal(await read(),drawn);
     await click('tool=dig');
-    await el('ridge').focus();
+    const plain=await el('ridge').screenshot();
+    await el('tool=tower').press('Tab');
+    assert(!plain.equals(await el('ridge').screenshot()),'Preview the keyboard brush before painting');
+    await page.keyboard.press('Tab');
+    assert(plain.equals(await el('ridge').screenshot()),'Remove the brush when focus leaves the map');
+    await page.keyboard.press('Shift+Tab');
     await page.keyboard.press('Shift+ArrowLeft');
     await page.keyboard.press('Space');
     assert.notEqual(await read(),drawn);
@@ -118,7 +123,11 @@ async function run() {
       await page.touchscreen.tap(...at(x,520));
       await page.clock.runFor(32);
     }
+    await page.evaluate(()=>document.addEventListener('touchstart',e=>{
+      window.nativeHoldBlocked=e.defaultPrevented;
+    },{once:true}));
     await place('gas',225);
+    assert.equal(await page.evaluate(()=>window.nativeHoldBlocked),true,'Prevent native long press while painting');
     assert.equal(await read(),drawn,'cannot stamp under a tank');
     for(const [kind,x] of [['water',424],['gas',552],['tree',700],['tower',858],['lava',1050]]) await place(kind,x);
     const code=await read();
@@ -137,6 +146,8 @@ async function run() {
     await click('import');
     assert.equal(await read(),code);
     await click('share');
+    assert(await el('code').evaluate(c=>!c.scrollTop && !c.selectionStart && c.selectionEnd===c.value.length),
+      'Keep the map header visible with the complete code selected');
     await click('copy');
     assert.equal(await page.evaluate(()=>window.copiedField),code);
     await page.keyboard.press('Escape');

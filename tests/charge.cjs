@@ -105,6 +105,42 @@ async function run() {
     await expectState('flight', 3);
     assert.equal(await power(), 43);
     assert.ok(await page.evaluate(() => game.shots.every(p=>Math.abs(Math.hypot(p.vx,p.vy)-43*10.1)<.01)));
+    // One impact can be fading while the other shells are still in flight.
+    const visibility=await page.evaluate(()=>{
+      game.shake=0; // Pin the sample to the shell despite randomized recoil.
+      const sample=()=>{
+        render();
+        const p=game.shots[0], {tx,ty,z}=shotCamera.view;
+        return Array.from(ctx.getImageData(Math.round(p.x*z+tx),Math.round(p.y*z+ty),1,1).data);
+      };
+      const before=sample();
+      game.labels.push({x:1200,y:500,age:1.31,loss:12});
+      return [before,sample()];
+    });
+    assert.deepEqual(visibility[0],visibility[1],'A fading label must not fade live shells');
+    // At the top of a high arc the cluster shares a reading. Once the
+    // shells spread out each should have enough space for its own label.
+    const altitudes=await page.evaluate(()=>{
+      resetGame(123,undefined,'',{world:'moon',mapSize:'compact',wind:'off'});
+      shotCamera.reset();
+      Object.assign(current(),{weapon:1,angle:88,power:92});
+      fire();
+      function advance(steps) {
+        for(let i=0;i<steps;i++) {tick();if(i%4===3) render();}
+        const labels=[], fill=ctx.fillText;
+        ctx.fillText=function(value,...args) {
+          if(/^\d+ M$/.test(value)) labels.push(value);
+          fill.call(this,value,...args);
+        };
+        try {render();} finally {ctx.fillText=fill;}
+        return labels;
+      }
+      const peak=advance(416);
+      const highest=Math.ceil(-Math.min(...game.shots.map(p=>p.y))/10)+' M';
+      return {peak,highest,separate:advance(116)};
+    });
+    assert.deepEqual(altitudes.peak,[altitudes.highest]);
+    assert.equal(altitudes.separate.length,5);
     assert.deepEqual(errors, []);
     console.log('Charge, release, cancellation and reset passed.');
   } finally {

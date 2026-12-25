@@ -1,10 +1,10 @@
 # Scorched Land
 
-After cloning or downloading the repository, open [index.html](index.html) in a browser to play offline. No install or server is required. Turn a phone sideways. Aim by dragging in the sky, hold **Space** or **Fire** to charge, then release to shoot.
+After cloning or downloading the repository, open [index.html](index.html) in a browser to play offline. No install or server is required. Aim by dragging in the sky, hold **Space** or **Fire** to charge, then release to shoot.
 
 ![Animated Scorched Land title screen with two tanks trading shots at sunset](concepts/main-menu.png)
 
-Choose **Play casual** for a duel against Rust. The game shuffles all ten worlds. Win three rounds to take the match. Press **Esc** or tap **☰** in the bottom-right corner and choose **Match options** to switch **Opponent** to local two-player, change worlds or set up a Sandbox match for up to eight tanks. The status bar marks local players by seat (**P1** through **P8**) and computer-controlled tanks as **CPU**. Local players take turns on the same device. The [Node room host](#real-time-room-host) runs the same simulation for multiplayer development. A browser adapter accepts room snapshots, but online play still needs a live connection and room service.
+Choose **Play casual** for a duel against Rust. The game shuffles all ten worlds. Win three rounds to take the match. Press **Esc** or tap **☰** beside the ability button and choose **Match options** to switch **Opponent** to local two-player, change worlds or set up a Sandbox match for up to eight tanks. The status bar marks local players by seat (**P1** through **P8**) and computer-controlled tanks as **CPU**. Local players take turns on the same device. The [Node room host](#real-time-room-host) runs the same simulation for multiplayer development. A browser adapter accepts room snapshots, but online play still needs a live connection and room service.
 
 [Profiles](#player-profiles) · [Replays](#share-and-replay) · [Modes](#game-modes) · [Firing range](#firing-range) · [Controls](#controls) · [Match stats](#match-statistics) · [Map size](#map-size) · [Worlds](#choose-a-world) · [Supplies](#supply-drops) · [Weather](#weather-and-chain-reactions) · [Map editor](#map-editor) · [Sandbox](#sandbox-settings) · [Teams and bots](#teams-and-bots) · [Garage](#garage) · [Weapons](#weapons) · [Sharing](#share-and-replay) · [Development](#development)
 
@@ -47,6 +47,8 @@ Try a shot in calm air. Set **Wind** between −24 and +24 m/s and **Gravity** b
 
 ## Controls
 
+On phones, play upright for larger controls or turn sideways for a wider battlefield view. In portrait, tap the angle to adjust your shot below the field. Tap **Done** to return to the controls or hold **Fire** directly.
+
 | Action | Keyboard | Mouse or touch |
 | --- | --- | --- |
 | Drive | Hold A/D or ←/→ | Hold the arrows around Fuel |
@@ -55,9 +57,9 @@ Try a shot in calm air. Set **Wind** between −24 and +24 m/s and **Gravity** b
 | Zoom while aiming | + or − | Scroll the wheel, pinch with two fingers or use the minimap buttons |
 | Pan | [ or ] | Drag the minimap, drag with the right or middle mouse button, or slide two fingers while zoomed |
 | Follow the active tank / see the whole field | C / 0 | Tap the crosshair / **Fit** |
-| Pick a weapon | Q opens the Arsenal. Use 1–9 or Shift+1–9 for direct selection | Tap the shell, then a weapon |
+| Pick a weapon | Q opens the Arsenal. Browse with arrows and select with Enter or Space. Use 1–9 or Shift+1–9 for direct selection | Tap the shell, then a weapon |
 | Charge and fire | Hold Space and release | Hold Fire and release |
-| Use an ability | E | Tap the ability at bottom right |
+| Use an ability | E | Tap the ability beside ☰ |
 | Pause | Esc opens the menu. If charging or using a control, press Esc once to cancel and again for the menu | Tap ☰ |
 | Toggle sound | M | Choose **Settings & controls → Master sound** |
 | Replay the last shot | Esc or Space skips playback | Choose **Replay last shot** from the pause menu after a shot settles |
@@ -99,7 +101,7 @@ Choose **Sandbox → Battlefield → Map size** or change **Width** in the map e
 
 Map height stays at 941 pixels. **Hill height** controls the relief of generated ridges. Each terrain column is four pixels wide. Tanks, fuel, blast radii and projectile speeds keep their original scale. On Massive, the starting tanks are set in from the edges so a full charge can cross the opening gap on level ground in calm air. Heavy drag, strong headwinds or high gravity can put an opponent out of range. Keep fuel or Blink available to close the distance.
 
-Each round opens with the whole width visible. The minimap shows the ridge, tanks and your visible area. On Standard it appears when you zoom in. Camera movement is local to your device and has no effect on a replay or another player's view.
+Each round opens with the whole width visible. The minimap shows the ridge, water and lava levels, which way the tanks face and how much of the field you can see. A cream arrow marks the active tank. On Standard the minimap appears when you zoom in. Camera movement is local to your device and has no effect on a replay or another player's view.
 
 ![Eight tanks on a Massive Earthrise Array map, with a draggable overview above the firing controls](concepts/massive.png)
 
@@ -113,7 +115,7 @@ Casual draws each round from a shuffled set of ten worlds. The match seed fixes 
 | --- | --- | --- |
 | Sunset Duel | `desert` | Dig into a desert ridge to release a spring or set off a gas pocket. |
 | Monsoon Steps | `jungle` | Breach a spillway to flood a lower shelf. Driving in water costs double fuel. |
-| Earthrise Array | `moon` | Aim low in the lunar bowl. Gravity starts at 60% and the wind is calm. A marker tracks shells above the screen. |
+| Earthrise Array | `moon` | Aim low in the lunar bowl. Gravity starts at 60% and the wind is calm. The cinematic camera follows high shots to their peak. Arrows mark shells that leave the screen. |
 | Whalefall | `ocean` | Aim through the bright jet to lift a shell. Destroy its vent to cut off the lift. Bubbles keep drifting up to the surface. |
 | The Last Bell | `bell` | Hit the bell once to crack both rooftops. Move off the marked ledge before the second strike drops them. Each volley can ring the bell once. |
 | Folded Sky | `paper` | Shoot the red crease to fold the peak downwind. The old peak sinks and a new ridge rises. |
@@ -328,7 +330,7 @@ When adding a simulation script, include it in [index.html](index.html) and [sou
 - [modes.js](src/simulation/modes.js) handles objectives, reinforcements, boss attacks and volley locks. [classes.js](src/simulation/classes.js) handles chassis powers. [environment.js](src/simulation/environment.js) resolves forecasts and chain reactions. [battlefields.js](src/simulation/battlefields.js) validates and applies shared maps.
 - [physics.js](src/simulation/physics.js) integrates motion and handles collisions. [weapons.js](src/simulation/weapons.js) defines the arsenal and tactical effects. [terrain.js](src/simulation/terrain.js) and [hazards.js](src/simulation/hazards.js) generate and update the terrain, materials and liquids. [worlds.js](src/simulation/worlds.js) handles the five new landmarks. The height field supports craters but no persistent tunnels or overhangs.
 - [controls.js](src/client/controls.js) translates input, schedules frames and routes events. [navigation.js](src/client/navigation.js) handles the minimap and camera gestures. [camera.js](src/rendering/camera.js) maps between the viewport and battlefield coordinates. [setup.js](src/client/setup.js) and [garage.js](src/client/garage.js) edit draft rules and loadouts. [setup-guide.js](src/client/setup-guide.js) illustrates each setting using the draft.
-- `art.js`, `terrain-art.js`, `tactical-art.js`, `atmosphere.js`, `hazard-art.js`, `effects.js` and `audio.js` present the game. `world-art.js` clips ground to the live ridge. `world-atmosphere.js` and `expansion-art.js` animate weather and world events. The title, score, soundscapes and shot camera use presentation clocks or read match state. They never advance the simulation.
+- `art.js`, `terrain-art.js`, `tactical-art.js`, `atmosphere.js`, `hazard-art.js`, `effects.js` and `audio.js` present the game. [tank-art.js](src/rendering/tank-art.js) draws the same tank in the garage, on the battlefield and in score portraits. `world-art.js` clips ground to the live ridge. `world-atmosphere.js` and `expansion-art.js` animate weather and world events. The title, score, soundscapes and shot camera use presentation clocks or read match state. They never advance the simulation.
 
 ### Sessions and replays
 
@@ -431,7 +433,9 @@ The browser checks require Playwright and Chrome. Set `CHROME_CHANNEL` to select
 node build.mjs
 node tests/charge.cjs
 node tests/facing.cjs
+node tests/feedback.cjs
 node tests/match.cjs
+node tests/portrait.cjs
 node tests/profiles.cjs
 node tests/casual-skill.cjs
 node tests/shot-guide.cjs
@@ -450,6 +454,7 @@ node tests/world-play.cjs
 node tests/new-world-art.cjs
 node tests/new-world-editor.cjs
 node tests/lobby.cjs
+node tests/garage.cjs
 node tests/arsenal.cjs
 node tests/loading.cjs
 node tests/title.cjs
@@ -468,4 +473,4 @@ The renderer caches unchanged terrain columns. [terrain-cache.cjs](tests/terrain
 
 The [icon artwork](assets/icons) uses a compact gold tank for tabs and a sunset battlefield for home screens. After editing the SVGs, run `npm run icons` with Playwright and Chrome installed. Commit the generated PNGs and `favicon.ico` alongside the source artwork. The standard build embeds these icons and the [web app manifest](site.webmanifest) in the portable file.
 
-The [original illustration](assets/art/sunset-duel.png) doubles as a sprite atlas. The [field guide](concepts/landscapes.md#artwork) links the additional world art and prompts. Pixelify Sans and its single-glyph variants Scorched Two and Scorched C are included under the [SIL Open Font License](assets/fonts/OFL.txt).
+The [original illustration](assets/art/sunset-duel.png) doubles as a sprite atlas. The [field guide](concepts/landscapes.md#artwork) links the additional world art and prompts. Pixelify Sans and its variants Scorched Digits and Scorched C are included under the [SIL Open Font License](assets/fonts/OFL.txt).

@@ -50,14 +50,6 @@ function prepareWorld(sky,map,earth) {
       g.fillRect(0,0,width,g.canvas.height);
     }
     g.restore();
-    // Only the live HUD needs a dark band behind the score.
-    if(sky!==generated || offset<=-164) return;
-    const shade=g.createLinearGradient(0,offset,0,offset+164);
-    shade.addColorStop(0,'#100d21de');
-    shade.addColorStop(.5,'#100d2199');
-    shade.addColorStop(1,'#100d2100');
-    g.fillStyle=shade;
-    g.fillRect(0,0,width,offset+164);
   }
   paintSky(sky,skyTop);
   // Only live matches can pan above world y=0. Keep editor thumbnails
@@ -274,35 +266,34 @@ function paintSurfaceDetails(g,map,first,end) {
   }
 }
 
-// Let each sky run behind the score. Only the small tank sprites come
-// from the original desert illustration.
 function worldHUD(g) {
+  // Keep the score legible when the camera moves over a bright sky or a
+  // descending supply crate. This shade stays in screen coordinates.
+  if(g===ctx) {
+    const shade=g.createLinearGradient(0,0,0,156);
+    shade.addColorStop(0,'#100d21db');
+    shade.addColorStop(.49,'#100d21bd');
+    shade.addColorStop(1,'#100d2100');
+    g.fillStyle=shade;
+    g.fillRect(0,0,W,156);
+  }
+  const width=g.canvas.width;
   game.tanks.forEach((t,index)=>{
-    const sprite=sprites[index], sheet=tankSheet(t,index);
-    g.save();
-    g.translate(index?1606:65,78);
-    g.scale(.65,.65);
-    g.translate(-sprite.x,-sprite.y);
-    for(const part of ['body','gun']) {
-      const box=sprite[part+'Patch'];
-      cut(g,sprite[part],()=>g.drawImage(sheet,...box,...box));
-    }
-    g.restore();
-    text(t.name.toUpperCase(),index?1495:186,32,38,cream,true,110);
+    tankPortrait(g,t,index,index?width-66:65,78,.65);
+    drawText(g,t.name.toUpperCase(),index?width-177:186,32,38,cream,true,110);
   });
-  worldWind(g);
 }
-function worldWind(g) {
+function worldWind(g,x,y) {
   const w=game.wind;
-  if(!w) text('CALM',836,39,39,cream,true);
+  if(!w) drawText(g,'CALM',x,y,39,cream,true);
   else {
     g.save();
-    g.translate(759,39);
+    g.translate(x-77,y);
     g.scale(Math.sign(w),1);
     g.fillStyle=cream;
     g.fillRect(-33,-4,54,9);
     for(let i=0;i<5;i++) g.fillRect(12+i*4,-18+i*4,5,36-i*8);
     g.restore();
-    text(Math.abs(w)+' m/s',885,39,39,cream,true);
+    drawText(g,Math.abs(w)+' m/s',x+49,y,39,cream,true);
   }
 }

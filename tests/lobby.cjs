@@ -17,12 +17,13 @@ async function run() {
     const tab=name=>tap('[data-page='+name+']');
     const get=js=>page.evaluate(js);
     const badges=()=>page.evaluate(()=>{
-      const labels=[], fill=ctx.fillText;
-      ctx.fillText=function(value,...args) {
+      const board=$('portraitScores').clientWidth?$('portraitScores').getContext('2d'):ctx;
+      const labels=[], fill=board.fillText;
+      board.fillText=function(value,...args) {
         if(/^(CPU|P[1-8])$/.test(value)) labels.push(value);
         fill.call(this,value,...args);
       };
-      try {hud();} finally {ctx.fillText=fill;}
+      try {hud();} finally {board.fillText=fill;}
       return labels;
     });
     const fit=async selector=>{

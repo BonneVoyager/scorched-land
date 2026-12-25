@@ -76,6 +76,23 @@ async function run(){
       assert.equal(await page.isVisible('#viewTools'),size!=='standard');
     }
 
+    // A one-finger hold belongs to the game, including before the first shot.
+    const touch=await page.context().newCDPSession(page);
+    const gesture=(type,positions)=>touch.send('Input.dispatchTouchEvent',{
+      type,touchPoints:positions.map((x,id)=>({id,x,y:260}))
+    });
+    await page.evaluate(()=>{
+      document.addEventListener('touchstart',e=>window.holdPrevented=e.defaultPrevented,{once:true});
+    });
+    const initialZoom=await get('shotCamera.zoom');
+    await gesture('touchStart',[470]);
+    await page.clock.runFor(800);
+    assert.equal(await get('window.holdPrevented'),true,'native long-press gesture suppressed');
+    assert.equal(await get('shotCamera.zoom'),initialZoom);
+    await gesture('touchEnd',[]);
+    await frame();
+    assert.equal(await get('shotCamera.zoom'),initialZoom);
+
     // Exercise the real Sandbox path, starting with a version 1 preset.
     await setup();
     await tap('[data-page=presets]');
@@ -135,10 +152,6 @@ async function run(){
     await key('0');
     await frame();
     assert.equal(await get('shotCamera.zoom'),.5);
-    const touch=await page.context().newCDPSession(page);
-    const gesture=(type,positions)=>touch.send('Input.dispatchTouchEvent',{
-      type,touchPoints:positions.map((x,id)=>({id,x,y:260}))
-    });
     await gesture('touchStart',[470,650]);
     await gesture('touchMove',[380,740]);
     await gesture('touchEnd',[]);
@@ -233,6 +246,35 @@ async function run(){
     await frame();
     assert.deepEqual(await get('[game.map.width,game.hazards.gas.length,game.rules.battlefield.split(".")[3]]'),
       [1256,1,'compact']);
+    // On Deep Freeze the high pads used to put Nova's name under the storm forecast.
+    const tagTop=await page.evaluate(()=>{
+      session.start(123,{mode:'sandbox',mapSize:'compact',seats:8,world:'glacier',weather:'storm'},{cpu:true});
+      render();
+      const {z,ty}=shotCamera.view;
+      return Math.min(...game.tanks.map(t=>ty+z*(t.y-activeTagLift)));
+    });
+    assert(tagTop>140,'Leave room for every active nameplate below the forecast');
+    // A hard impact at overview scale must repaint both outermost columns.
+    const edges=await page.evaluate(()=>{
+      const random=Math.random, uncovered=[];
+      try {
+        for(const mapSize of Object.keys(mapSizes)) {
+          session.start(123,{mode:'sandbox',mapSize,world:'jungle'},{cpu:true});
+          game.shake=12;
+          for(const direction of [0,1]) {
+            Math.random=()=>direction;
+            ctx.fillStyle='#ff00f1';
+            ctx.fillRect(0,0,W,H);
+            render();
+            const x=direction?0:W-1;
+            const [r,g,b]=ctx.getImageData(x,350,1,1).data;
+            if(r===255 && !g && b===241) uncovered.push([mapSize,x]);
+          }
+        }
+      } finally {Math.random=random;}
+      return uncovered;
+    });
+    assert.deepEqual(edges,[]);
     assert.deepEqual(errors,[]);
     console.log('Map boundaries, camera controls, offline play, sharing, room sync and replay passed.');
   } finally {await browser.close();}

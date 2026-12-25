@@ -39,10 +39,14 @@ const shotGuide=(()=>{
     }
   }
 
-  function draw(view) {
+  function draw(view,stacked) {
     const a=previous();
     if(!a) return;
     ctx.save();
+    // Keep an off-screen impact behind the fixed score and controls.
+    ctx.beginPath();
+    ctx.rect(0,90,W,828-90);
+    ctx.clip();
     const color=a.hit?'#88f6be':'#ffdc62';
     if(a.x!=null && a.y!=null) {
       const x=Math.round(a.x*view.a+view.e),y=Math.round(a.y*view.d+view.f);
@@ -53,8 +57,14 @@ const shotGuide=(()=>{
     }
     const label=result(a), changed=game.wind!==a.wind;
     const y=game.objective.kind==='classic'?123:167;
+    if(stacked) {
+      const top=game.objective.kind==='classic' && !game.environment?.forecast?90:152;
+      ctx.translate(W/2,top+35);
+      ctx.scale(1.8,1.8);
+      ctx.translate(-W/2,-y);
+    }
     ctx.font='700 22px Pixelify,monospace';
-    const w=Math.min(changed && game.environment?.forecast?186:360,Math.ceil(ctx.measureText(label).width));
+    const w=Math.min(!stacked && changed && game.environment?.forecast?186:360,Math.ceil(ctx.measureText(label).width));
     const width=54+w+(changed?188:0), left=Math.round((W-width)/2);
     ctx.fillStyle='#191126e6';
     ctx.fillRect(left,y-19,width,38);

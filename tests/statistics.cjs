@@ -87,7 +87,8 @@ async function run(){
       assert.equal(await page.locator('#report-list button').count(),8);
       await tap('#report-list [data-seat="7"]');
       assert.match(await page.innerText('#report-detail h3'),/flux/i);
-      assert(await page.locator('#menu').evaluate(el=>el.clientWidth>=el.scrollWidth),'report overflow at '+width);
+      assert(await page.locator('#menu').evaluate(el=>el.clientWidth>=el.scrollWidth && el.clientHeight>=el.scrollHeight),
+        'Only the roster should scroll when viewing match stats at '+width);
       await tap('#report-back');
       assert(await page.locator('#menu').evaluate(el=>el.clientWidth>=el.scrollWidth && el.clientHeight>=el.scrollHeight),'pause overflow at '+width);
     }

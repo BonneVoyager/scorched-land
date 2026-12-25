@@ -74,6 +74,8 @@ async function run() {
       game.score[0]=game.rules.wins-1;
       dealDamage(game.tanks[1],999);
       endTurn();
+      // Hammerfall can still be resolving a strike before awarding the win.
+      for(let i=0;i<600 && game.phase==='settle';i++) session.step();
       session.complete();
       showMenu();
     });

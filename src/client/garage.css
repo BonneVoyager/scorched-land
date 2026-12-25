@@ -39,12 +39,12 @@
 #garage header,#garage footer {display:flex;align-items:center;gap:.8em}
 #garage header {border-bottom:2px solid var(--line);padding-bottom:.5em}
 #garage h2 {margin:0;color:var(--gold);font-size:1.8em;text-shadow:0 .09em #ac422e}
-#garage .g-players {display:flex;gap:.28em}
+#garage .g-players {display:flex;flex-wrap:wrap;gap:.28em}
 #garage [data-player] {color:var(--paint);padding:.25em .42em;font-size:.94em}
 #garage [data-player] small {display:block;color:inherit;font-size:.75em}
 #garage [data-player][aria-pressed=true] {color:var(--base);background:var(--paint);border-color:var(--paint)}
 #garage .g-wallet {margin-left:auto;color:var(--gold);white-space:nowrap}
-#garage .g-result {display:flex;justify-content:center;gap:.75em;padding:.35em;font-size:.82em;background:#48314a}
+#garage .g-result {display:flex;justify-content:center;flex-wrap:wrap;gap:.2em .75em;padding:.35em;font-size:.82em;background:#48314a}
 #garage .g-result strong {color:var(--gold)}
 #garage .g-result span {white-space:nowrap}
 #garage .g-panels {display:grid;grid-template-columns:minmax(0,39fr) minmax(0,61fr);gap:1.1em;padding:.7em 0}
@@ -52,7 +52,10 @@
 #garage .g-build {display:grid;grid-template-rows:auto auto auto 1fr 1fr;min-width:0}
 #garage .g-build canvas {width:100%;border:2px solid var(--line)}
 #garage .g-swatches {display:flex;gap:.33em;padding:.6em 0}
-#garage [data-paint] {background:var(--paint);padding:0;flex:1;min-height:1.25em;border-color:#1a1025}
+#garage [data-paint] {
+  background:var(--paint);padding:0;flex:1;min-height:1.25em;border-color:#1a1025;
+  box-shadow:inset 0 .15em #fff5,inset 0 -.19em #12082942;
+}
 #garage [data-paint][aria-pressed=true] {outline:2px solid var(--cream)}
 #garage .g-choice {display:grid;grid-template-columns:2em 1fr 2em;align-items:center;gap:.3em;text-align:center;border-top:1px solid var(--line);min-height:3.34em}
 #garage [data-change] {font-size:1.45em;padding:0;min-height:1.45em;line-height:1}
@@ -67,10 +70,11 @@
 #garage [data-weapon-page][aria-pressed=true] {color:var(--gold);background:#593750;border-color:var(--gold)}
 #garage .g-item {
   display:grid;grid-template-columns:minmax(0,1fr) 2.6em 2.2em 3.9em;gap:.32em;
-  align-items:center;text-align:center;border-top:1px solid var(--line);min-height:2.65em;
+  align-items:center;text-align:center;border-top:1px solid var(--line);min-height:2.65em;cursor:pointer;
 }
 #garage .g-item[data-allowed=false] {opacity:.62}
-#garage .g-item button {padding:0;min-height:2em}
+#garage .g-item :where(button) {padding:0;min-height:2em}
+#garage .g-item button:disabled {pointer-events:none}
 #garage [data-inspect] {
   display:flex;align-items:center;gap:.65em;text-align:left;
   background:none;border:0;border-left:.18em solid transparent;padding:.1em .3em;
@@ -78,18 +82,26 @@
 #garage [data-inspect] canvas {width:1.65em;flex-shrink:0;cursor:pointer}
 #garage [data-inspect] small {display:block;text-transform:none;font-size:.78em}
 #garage [data-inspect][aria-pressed=true] {background:#39283f;border-color:var(--weapon);color:var(--weapon)}
-#garage .g-detail {font-size:.8em;min-height:4.5em;padding:.45em .7em;background:#302238;line-height:1.18}
+#garage .g-detail {
+  display:grid;grid-template-columns:1fr auto;align-content:start;column-gap:.6em;
+  font-size:.8em;min-height:4.5em;padding:.45em .7em;background:#302238;line-height:1.18;
+}
 #garage .g-detail strong {color:var(--weapon)}
-#garage .g-detail span {display:block;text-transform:none;color:#f2ced0}
+#garage .g-detail b {color:#ffad84}
+#garage .g-detail .g-added, #garage .g-item:has([data-refund]:enabled) .g-stock {color:#85e6d9}
+#garage .g-detail span {grid-column:1/-1;text-transform:none;color:#f2ced0}
 #garage [data-buy] {color:var(--gold);border-color:#99714b}
+#garage [data-buy]:disabled {opacity:1;color:#c5aabd;background:none;border-color:#50394d}
 #garage [data-buy]:enabled:hover {background:var(--gold);color:var(--base)}
+#garage [data-refund]:enabled {color:#85e6d9;border-color:#548a86}
+#garage [data-refund]:enabled:hover {background:#85e6d9;color:var(--base)}
 #garage .g-free {grid-column:span 2}
 #garage footer {justify-content:space-between}
 #garage footer button {padding:.38em 1em}
 #garage [data-commit] {color:var(--base);background:var(--gold);border-color:#ffdf60;box-shadow:0 .16em #9c3d26;min-width:40%}
 #garage [data-commit]:hover {background:var(--cream)}
 @media (max-width:660px) and (orientation:portrait) {
-  #garage {font-size:clamp(11px,min(3.55vw,1.66dvh),19px);width:100%;padding:.8em}
+  #garage {font-size:clamp(11px,min(3.55vw,1.66dvh),19px);width:100%;max-height:96dvh;padding:.8em}
   #garage header {flex-wrap:wrap;gap:.45em}
   #garage .g-players {order:1;display:grid;grid-template-columns:repeat(4,1fr);width:100%}
   #garage .g-result:has(span:nth-of-type(3)) {display:grid;grid-template-columns:repeat(4,1fr);gap:.2em;text-align:center}
@@ -102,6 +114,8 @@
   #garage .g-swatches {display:grid;grid-template-columns:repeat(4,1fr);padding:.2em 0}
   #garage .g-choice {grid-column:span 2}
   #garage .g-choice p {font-size:.79em}
+  /* The longer class descriptions take a second line. Keep the controls still. */
+  #garage .g-choice:has(.g-passive) {min-height:4.65em}
   #garage .g-item {min-height:3em;grid-template-columns:minmax(0,1fr) 2.1em 2.2em 3.8em}
   #garage .g-item button,#garage footer button {min-height:2.5em}
   #garage [data-inspect] {gap:.4em}
@@ -114,8 +128,16 @@
   #garage header {padding-bottom:.35em}
   #garage .g-choice {min-height:3.12em}
 }
+@media (max-width:560px) and (orientation:landscape) {
+  #garage h2 {font-size:1.35em}
+  #garage header {gap:.5em}
+  #garage .g-players {gap:.16em}
+  #garage [data-player] {padding-inline:.17em;font-size:.9em}
+}
 @media (max-height:640px) and (orientation:portrait) {
   #garage {padding:.55em .7em}
+  #garage header {padding-bottom:.25em}
+  #garage .g-result:has(span:nth-of-type(3)) {gap:0;padding-block:.18em}
   #garage .g-panels {padding:.35em 0;gap:.3em}
   #garage .g-choice {min-height:2.55em}
   #garage .g-item {min-height:2.5em}

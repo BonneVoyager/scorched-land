@@ -31,6 +31,7 @@
   <link rel="stylesheet" href="src/client/choices.css">
   <link rel="stylesheet" href="src/client/profiles.css">
   <link rel="stylesheet" href="src/client/replays.css">
+  <link rel="stylesheet" href="src/client/portrait.css">
   <script defer src="src/rendering/masthead.js"></script>
   <script defer src="src/client/loading.js"></script>
   <script defer src="src/client/audio.js"></script>
@@ -63,6 +64,7 @@
   <script defer src="src/rendering/mode-art.js"></script>
   <script defer src="src/rendering/camera.js"></script>
   <script defer src="src/rendering/shot-guide.js"></script>
+  <script defer src="src/rendering/tank-art.js"></script>
   <script defer src="src/rendering/art.js"></script>
   <script defer src="src/client/choices.js"></script>
   <script defer src="src/client/garage.js"></script>
@@ -80,7 +82,7 @@
   <script defer src="src/client/controls.js"></script>
 </head>
 <body>
-  <main aria-label="Scorched Land" inert>
+  <main class="game" aria-label="Scorched Land" inert>
     <img hidden id="atlas" src="assets/art/sunset-duel.png" alt="">
     <picture hidden>
       <source type="image/avif" srcset="assets/avif/four-landscapes.avif">
@@ -214,10 +216,21 @@
       <span class="drive-target right"><button id="right" class="drive" aria-label="Drive right" data-hint="Drive right [D]">▶</button></span>
       <button id="ability"></button>
       <button id="maps" aria-label="Match menu" aria-haspopup="dialog" aria-controls="menu" aria-keyshortcuts="Escape" data-hint="Menu [Esc]">☰</button>
-      <button id="weapon" aria-label="Choose weapon" aria-controls="picker" data-hint="Arsenal  [Q]"></button>
-      <button id="angle" aria-label="Adjust angle" data-hint="Angle  [↑ ↓]"></button>
+      <button id="weapon" aria-label="Choose weapon" aria-controls="picker" aria-expanded="false" aria-keyshortcuts="Q" data-hint="Arsenal  [Q]">
+        <canvas class="portrait" width="42" height="42" aria-hidden="true"></canvas>
+        <span class="portrait"></span><b class="portrait"></b>
+      </button>
+      <button id="angle" aria-label="Adjust angle" aria-controls="adjust" aria-expanded="false" data-hint="Angle  [↑ ↓]">
+        <svg class="portrait" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3">
+          <path d="M2 21H23"/><path d="M4 21H23"/>
+        </svg><span class="portrait"></span>
+      </button>
       <meter id="power" class="sr" min="0" max="100" aria-label="Launch power"></meter>
+      <div id="powerGauge" class="portrait" aria-hidden="true">Power <b></b><i></i></div>
       <button id="fire" aria-label="Hold to charge, release to fire" aria-keyshortcuts="Space" data-hint="Hold to charge [Space]"></button>
+    </div>
+    <div id="scorePanel" class="portrait" aria-hidden="true">
+      <canvas id="portraitScores" width="912" height="160"></canvas>
     </div>
     <div id="viewTools" role="group" aria-label="Battlefield view" hidden>
       <button id="zoomOut" aria-label="Zoom out" title="Zoom out [−]">−</button>
@@ -244,6 +257,7 @@
         <button id="plus" aria-label="Increase">+</button>
       </div>
       <button id="face"></button>
+      <button id="adjustDone" class="portrait">Done</button>
     </section>
     <dialog id="menu" aria-labelledby="pauseLabel">
       <div id="pauseRoot">

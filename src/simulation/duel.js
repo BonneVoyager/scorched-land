@@ -212,7 +212,14 @@ function dealDamage(t,amount,cause='',owner=game.active) {
   t.health-=loss;
   recordDamage(t,loss,absorbed,cause,owner);
   emit('sound','hit');
-  game.labels.push({x:t.x,y:t.y-90,age:0,loss,absorbed,cause,owner});
+  // Only the floating readout combines rapid hits. Keep the first impact's
+  // position and age so a burst updates the number without restarting it.
+  const burst=game.labels.find(l=>l.seat===t.seat && l.owner===owner && l.cause===cause &&
+    l.age<.35 && (l.loss===0)===(loss===0));
+  if(burst) {
+    burst.loss+=loss;
+    burst.absorbed+=absorbed;
+  } else game.labels.push({seat:t.seat,x:t.x,y:t.y-90,age:0,loss,absorbed,cause,owner});
   if(!t.health) createWreck(t);
 }
 

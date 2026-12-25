@@ -4,13 +4,13 @@
   font-display: swap;
   font-weight: 700;
 }
-/* The original 2 closes up like an 8 at HUD sizes. This face supplies
-   just the stepped 2, with the same advance and baseline as the other digits. */
+/* Keep the openings of 2, 3 and 5 distinct from 8 at small HUD sizes.
+   The alternate glyphs preserve Pixelify's advance and baseline. */
 @font-face {
   font-family: Pixelify;
-  src: url(../../assets/fonts/two.woff2) format("woff2");
+  src: url(../../assets/fonts/digits.woff2) format("woff2");
   font-weight: 700;
-  unicode-range: U+0032;
+  unicode-range: U+0032-0033, U+0035;
 }
 /* Keep the aperture of C visible in CPU badges at mobile sizes. */
 @font-face {
@@ -44,6 +44,12 @@ main {
   touch-action: none;
 }
 canvas { width: 100%; height: 100%; display: block; cursor: crosshair }
+main > canvas, #portraitScores, #minimap, #hud, #hud button, #viewTools {
+  touch-action: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
 .busy canvas { cursor: default }
 .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
 button {
@@ -64,9 +70,11 @@ button:focus-visible { outline: 2px solid #fff3c9; outline-offset: -2px }
 }
 #weapon { left: 17.4%; width: 16.3% }
 #angle { left: 33.7%; width: 11% }
-#hud #fire { left: 70.7%; width: 10.4%; height: 5.7%; top: 89.8%; touch-action:none; -webkit-touch-callout:none }
+#hud #fire { left: 70.7%; width: 10.4%; height: 5.7%; top: 89.8% }
 #hud button:disabled { cursor: default }
 #hud button:enabled:active { background: #140c2e45 }
+/* The canvas paints RELEASE inside the larger touch target. */
+#hud #fire:active { background: transparent }
 @media (hover: hover) {
   #hud button:enabled:hover { background-color: #ffdd7718 }
   #hud button:enabled:hover::after {
@@ -106,12 +114,21 @@ button:focus-visible { outline: 2px solid #fff3c9; outline-offset: -2px }
 #adjust div { display:flex; align-items:center; gap:.4em; margin-top:.26em }
 #adjust button { width:2em; font-size:1.2em; padding:0; border: 2px solid; }
 input { accent-color:#ffcc19; width:100%; min-width:0; cursor:pointer; touch-action:none }
+:is(#range,#editor .field-brush input) {
+  appearance:none; cursor:ew-resize; font-size:clamp(14px,1em,20px); height:1.25em;
+  background:linear-gradient(#805669,#805669) center / 100% .28em no-repeat;
+}
+:is(#range,#editor .field-brush input)::-webkit-slider-thumb {
+  appearance:none; width:.8em; height:1em; background:#ffce26;
+  border-top:.17em solid #fff3be; border-bottom:.17em solid #ce691d;
+}
+:is(#range,#editor .field-brush input)::-moz-range-thumb {
+  width:.8em; height:1em; border:none; border-radius:0; background:#ffce26;
+}
+#range:focus-visible {outline:2px solid #fff3c9}
 #toast { left:50%; top:11%; bottom:auto; padding:.25em .7em; pointer-events:none; font-size:max(12px,1.44cqw) }
 dialog::backdrop { background:#100b20a8 }
 p { margin:0 0 .5em }
-@media (max-width: 490px) {
-  #hud #fire { top:88%; height:10% }
-}
 [hidden] { display:none !important }
 @media (max-width:510px) {
   #adjust {left:50%!important}
@@ -120,7 +137,6 @@ p { margin:0 0 .5em }
 #hud .drive, #hud #ability, #hud #maps {
   font-size:1.55cqw; color:#ffeeb8;
   background:#251f2d; border:.15cqw solid #f7dfb3; box-shadow:0 .2cqw #110e19;
-  touch-action:none; -webkit-touch-callout:none;
 }
 #hud .drive-target { width:3.75% }
 #hud .drive-target.left { left:1.25% }
@@ -144,12 +160,22 @@ p { margin:0 0 .5em }
 }
 #replayStop { position:absolute;top:11%;left:50%;transform:translateX(-50%);font-size:max(12px,1.3cqw) }
 @media (pointer:coarse) {
-  #hud .drive-target, #hud #maps, #hud #ability { top:88%;height:9% }
+  #hud .drive-target, #hud #maps, #hud #ability, #hud #fire, #hud #weapon, #hud #angle { top:88%;height:9% }
+  #hud .drive-target {width:4.7%}
+  #hud .drive-target.left {left:.7%}
+  #hud .drive-target.right {left:11.8%}
+  #hud .drive {font-size:1.75cqw}
+  #hud #maps {right:.7%;width:5%}
+  #adjust {width:max(29cqw,230px)}
+  #adjust button, #range {min-width:32px;min-height:32px}
+}
+@media (max-width:490px) {
+  #hud #fire {top:88%;height:10%}
 }
 
 
 #adjust #face { width:100%; margin-top:.5em; padding:.25em 0; font-size:.88em; color:#ffd249 }
-#adjust #face:hover {color:#26192b}
+#adjust #face:is(:hover,:focus-visible) {color:#26192b}
 #picker {
   position:absolute; bottom:13%; left:50%; transform:translateX(-50%);
   width:min(94cqw,50em); font-size:clamp(12px,min(1.68cqw,3dvh),30px);
@@ -191,7 +217,7 @@ p { margin:0 0 .5em }
   position:absolute; bottom:12.95%; left:50%; transform:translateX(-50%);
   display:flex; align-items:stretch; gap:.2cqw; padding:.24cqw;
   background:#160e24f2; border:.12cqw solid #a68b99;
-  box-shadow:0 .2cqw #100b19; touch-action:none;
+  box-shadow:0 .2cqw #100b19;
 }
 .at-title #viewTools,main.picking #viewTools,main.charging #viewTools {display:none}
 #viewTools button {
