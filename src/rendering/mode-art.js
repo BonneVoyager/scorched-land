@@ -1,12 +1,19 @@
 // World-space markers stay attached to the live surface as it erodes.
-function mortarWarnings() {
+function mortarWarnings(view) {
   const o=game.objective;
   if(o.kind!=='boss' || game.phase!=='aim' || !game.tanks[1].health || game.tanks[1].disabled) return [];
-  const lift=game.tanks.length>2?216:174;
-  return o.targets.map(x=>({x,y:ground(x),top:ground(x)-lift}));
+  const lift=game.tanks.length>2?216+(view?markerLift(view.d):0):174;
+  return o.targets.map(x=>{
+    const y=ground(x), top=y-lift;
+    const limit=warningCeiling(x,shotCamera.atFit?view:null);
+    // On the highest pads put the exclamation beside the arrow so neither
+    // the scoreboard nor a tank name can obscure the warning.
+    const beside=top-32<limit;
+    return {x,y,top:Math.max(limit,top),beside};
+  });
 }
 
-function drawObjective(g,mortars=[]) {
+function drawObjective(g,mortars=[],bounds) {
   const o=game.objective;
   if(o.kind==='hill') {
     const owner=hillOwner(), color=owner===null?'#ffe5a0':
@@ -15,6 +22,7 @@ function drawObjective(g,mortars=[]) {
     const glow=g.createLinearGradient(0,0,0,124);
     glow.addColorStop(0,color+'65');glow.addColorStop(1,color+'00');
     for(let x=o.x-o.radius;x<=o.x+o.radius;x+=CELL) {
+      if(bounds && (x+CELL<bounds.left || x>bounds.right)) continue;
       const y=ground(x);
       g.save();g.translate(x,y);g.scale(1,-1);
       g.fillStyle=glow;g.fillRect(0,0,CELL,124);
@@ -33,18 +41,21 @@ function drawObjective(g,mortars=[]) {
     }
     g.restore();
   }
-  for(const {x,y,top} of mortars) {
+  for(const {x,y,top,beside} of mortars) {
     g.fillStyle='#ff3e552b';g.fillRect(x-43,y-85,86,85);
     for(let j=0;j<9;j++) {
       g.fillStyle=j%2?'#ff365a':'#ffe6c3';
       g.fillRect(x-45+j*10,ground(x-45+j*10)-5,10,5);
     }
-    const tip=top+(reduceMotion.matches?0:Math.round(5*Math.sin(game.time*6)));
+    const tip=top+(beside || reduceMotion.matches?0:Math.round(5*Math.sin(game.time*6)));
     for(let j=0;j<5;j++) {
       g.fillStyle='#39162d';g.fillRect(x-21+j*4,tip+j*4,42-j*8,6);
       g.fillStyle='#ff5865';g.fillRect(x-17+j*4,tip+j*4,34-j*8,4);
     }
-    text('!',x,tip-12,31,'#ff616c',true);
+    if(beside) {
+      const side=game.environment?.forecast?.x>x?-1:1;
+      text('!',x+side*31,tip+11,26,'#ff616c',true);
+    } else text('!',x,tip-12,31,'#ff616c',true);
   }
 }
 
@@ -104,17 +115,16 @@ function classHardware(g,t,active) {
     }
   }
 }
-function classFeedback(t) {
+function classFeedback(t,tag) {
   if(!t.health) return;
-  const y=t.y-(game.tanks.length>2?188:165);
+  const y=tag?tag.top-18:t.y-165;
+  const locked=game.objective.kind==='volley' && !game.objective.firing &&
+    game.objective.locks.some(p=>p.seat===t.seat && !p.pass);
   if(t.classEvent && game.time-t.classAt<1) {
     const life=game.time-t.classAt;
-    text(t.classEvent,clamp(t.x,96,fieldWidth()-96),y-life*44,23,'#9bffd5',true);
+    text(t.classEvent,clamp(t.x,96,fieldWidth()-96),y-life*44-(locked?30:0),23,'#9bffd5',true);
   }
-  if(game.objective.kind==='volley' && !game.objective.firing &&
-     game.objective.locks.some(p=>p.seat===t.seat && !p.pass)) {
-    text('LOCKED',t.x,y,21,'#ffd341',true);
-  }
+  if(locked) text('LOCKED',t.x,y,21,'#ffd341',true);
 }
 function drawModeHUD(g,stacked) {
   const o=game.objective;

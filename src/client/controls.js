@@ -16,6 +16,18 @@ portraitLayout.addEventListener('change',()=>{
   if(matchReplays.active) render();
 });
 
+// Portrait scores have their own canvas. Keep it intact between changes,
+// including while seeking a replay or receiving a replacement snapshot.
+let portraitScoreKey;
+function portraitScoreChanged() {
+  const {rules,tanks,active,score,round,wind}=game;
+  const key=JSON.stringify([active,score,round,wind,turnSecondsLeft(),rules.wins,rules.teams,rules.objective,
+    tanks.map((t,i)=>[t.name,t.color,t.chassis,t.team,t.health,t.maxHealth,t.shield,isBot(i)])]);
+  if(portraitScoreKey===key) return false;
+  portraitScoreKey=key;
+  return true;
+}
+
 function portraitBoard(many) {
   const c=$('portraitScores'), g=c.getContext('2d');
   const width=many?640:912, height=many?(game.tanks.length>4?212:130):160;
@@ -81,15 +93,18 @@ function closeTools() {
   cancelNavigation();
 }
 
-function readout() {
-  const t=current();
+function angleReadout(t=current()) {
   $('angle').setAttribute('aria-label','Angle '+t.angle+' degrees');
-  $('power').value=t.power;
-  $('weapon').setAttribute('aria-label','Weapon '+weapons[t.weapon].name);
   if(!adjust.hidden) {
     range.value=t.angle;
     adjust.querySelector('output').textContent='Angle '+t.angle+'°';
   }
+}
+function readout() {
+  const t=current();
+  angleReadout(t);
+  $('power').value=t.power;
+  $('weapon').setAttribute('aria-label','Weapon '+weapons[t.weapon].name);
   $('face').textContent=t.dir===1?'◀ Face left  [F]':'Face right  [F] ▶';
   for(const button of $('rack').children) {
     const i=+button.dataset.weapon;
@@ -127,7 +142,7 @@ function setAngle(value) {
   const n=clamp(Math.round(value),+range.min,+range.max);
   if(current().angle===n || !input({type:'aim',angle:n})) return;
   sfx.play('aim');
-  readout();
+  angleReadout();
 }
 
 function selectWeapon(n) {
@@ -145,6 +160,7 @@ function startHold(source) {
   const seat=game.active;
   pump(performance.now());
   if(!session.input({type:'press'},seat)) return;
+  heldDrives.clear();
   holdSource=source;
   closeTools();
   refresh();
@@ -184,6 +200,8 @@ window.addEventListener('keyup',e=>{
   if(e.key===' ') endHold('space');
 });
 function stopControls() {
+  cancelNavigation();
+  heldDrives.clear();
   if(!game.tanks || game.replaying || matchReplays.active) return;
   if(game.drive || session.drivePending) input({type:'drive',dir:0});
   cancelHold();
@@ -263,10 +281,24 @@ function warnFuel() {
   fuelDisplay.classList.add('empty');
   fuelTimer=setTimeout(clearFuelWarning,1000);
 }
-function startDrive(dir) {
+// The most recent direction wins until its key or pointer is released.
+// An alias or a second finger can still be holding the same direction.
+const heldDrives=new Map();
+const driveDirection=()=>Array.from(heldDrives.values()).at(-1)||0;
+function startDrive(source,dir) {
   closeTools();
   if(!current().fuel) return warnFuel();
-  return input({type:'drive',dir});
+  if(!game.drive && !session.drivePending) heldDrives.clear();
+  if(dir!==driveDirection() && !input({type:'drive',dir})) return false;
+  heldDrives.set(source,dir);
+  return true;
+}
+function endDrive(source) {
+  if(!heldDrives.has(source)) return;
+  const previous=driveDirection();
+  heldDrives.delete(source);
+  const dir=driveDirection();
+  if(dir!==previous && (session.drivePending || game.drive)) input({type:'drive',dir});
 }
 const directions={a:-1,arrowleft:-1,d:1,arrowright:1};
 for(const [id,dir] of [['left',-1],['right',1]]) {
@@ -275,16 +307,11 @@ for(const [id,dir] of [['left',-1],['right',1]]) {
   button.parentElement.onpointerdown=e=>{
     if(!canControl() || e.button!==0) return;
     e.preventDefault();
-    if(startDrive(dir)) button.setPointerCapture(e.pointerId);
+    if(startDrive(e.pointerId,dir)) button.setPointerCapture(e.pointerId);
   };
-  button.onpointercancel=button.onpointerup=button.onlostpointercapture=()=>{
-    if(session.drivePending || game.drive===dir) input({type:'drive',dir:0});
-  };
+  button.onpointercancel=button.onpointerup=button.onlostpointercapture=e=>endDrive(e.pointerId);
 }
-window.addEventListener('keyup',e=>{
-  const dir=directions[e.key.toLowerCase()];
-  if(dir && (session.drivePending || dir===game.drive)) input({type:'drive',dir:0});
-});
+window.addEventListener('keyup',e=>endDrive(e.code||e.key.toLowerCase()));
 
 $('weapon').onclick=()=>{
   const opening=picker.hidden;
@@ -375,10 +402,14 @@ function aimAt(e) {
   const box=canvas.getBoundingClientRect();
   const {x,y}=shotCamera.unproject((e.clientX-box.left)*W/box.width,(e.clientY-box.top)*H/box.height);
   const t=current();
-  if((x-t.x)*t.dir<-18) input({type:'face',dir:-t.dir});
-  const b=barrel(t);
-  const dx=(x-b.pinX)*t.dir;
-  if(dx>=0) setAngle(Math.atan2(b.pinY-y,dx)/RAD);
+  const dir=(x-t.x)*t.dir<-18?-t.dir:t.dir;
+  if(dir!==t.dir && !input({type:'face',dir})) return;
+  // In a hosted game the next snapshot hasn't confirmed the turn yet.
+  const b=barrel(t.dir===dir?t:{...t,dir});
+  const dx=(x-b.pinX)*dir;
+  // The barrel pivot sits ahead of the tank center. A tap directly over
+  // the hull should still reach the steepest angle without flipping sides.
+  if(dx>=0 || y<b.pinY) setAngle(Math.atan2(b.pinY-y,Math.max(0,dx))/RAD);
 }
 
 window.addEventListener('pointerdown',()=>{
@@ -464,7 +495,7 @@ window.addEventListener('keydown',e=>{
   const step=e.shiftKey?5:1;
   const number=e.code.match(/^(?:Digit|Numpad)([1-9])$/);
   if(Object.hasOwn(directions,key)) {
-    if(!e.repeat) startDrive(directions[key]);
+    if(!e.repeat) startDrive(e.code||key,directions[key]);
   }
   else if(key==='e') {if(!e.repeat) activate();}
   else if(key==='q') {if(!e.repeat) $('weapon').click();}
@@ -492,7 +523,12 @@ function frame(now) {
     requestAnimationFrame(frame);
     return;
   }
-  if(titleOpen && !reduceMotion.matches) drawTitle(now);
+  if(titleOpen && !reduceMotion.matches) {
+    // Freeze the dimmed battlefield behind a dialog. Resume at the same
+    // point in the shot instead of jumping to a new explosion on return.
+    if(document.querySelector('dialog[open]')) titleEpoch=now-titleScene.time*1000;
+    else drawTitle(now);
+  }
   if(!game.paused) {
     pump(now);
     if(game.practice) firingRange.update();

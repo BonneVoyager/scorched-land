@@ -66,6 +66,7 @@ async function run(){
     await tap('#matchSetup');
     await tap('header [data-mode=sandbox]');
     assert.equal(await find('#setup').getAttribute('data-section'),'match');
+    assert.equal(await field('deployment').inputValue(),'balanced');
     await tab('physics');
     assert.deepEqual(await find('#setup nav [data-page]').evaluateAll(tabs=>tabs.map(b=>b.dataset.page)),
       ['match','players','land','physics','tanks','arsenal']);
@@ -200,6 +201,7 @@ async function run(){
     for(const k of ['water','gas','slides','lava']) await tap('label:has([name='+k+'])');
     await tab('presets');
     const text=await field('code').inputValue(), save=JSON.parse(text);
+    assert.equal(save.rules.deployment,'balanced');
     assert.equal(save.rules.turnSeconds,37);
     assert.equal(save.rules.fallDamage,false);
     assert.deepEqual([save.seed,save.rules.mode,save.rules.wind,save.rules.steadyWind,save.rules.weapons,save.rules.hull],
@@ -221,8 +223,16 @@ async function run(){
     await field('code').fill(text.replace('"turnSeconds":37','"turnSeconds":301'));
     await tap('[data-import]');
     assert.match(await find('#setup [role=status]').innerText(),/invalid/i);
+    // Older presets lack the field and must keep their original starting pads.
+    const oldPreset=JSON.parse(text);
+    delete oldPreset.rules.deployment;
+    await field('code').fill(JSON.stringify(oldPreset));
+    await tap('[data-import]');
+    assert.equal(await field('deployment').inputValue(),'fixed');
+    await tab('presets');
     await field('code').fill(text);
     await tap('[data-import]');
+    assert.equal(await field('deployment').inputValue(),save.rules.deployment);
     await tap('[data-start]');
     assert.deepEqual(await get('game.rules'),save.rules);
     assert.deepEqual(await get('[game.cpu,game.map.name,game.wind,current().fuel,current().health,game.hazards.springs.length,game.hazards.gas.length]'),
@@ -279,7 +289,7 @@ async function run(){
         return [x,y,width,height];
       });
     });
-    for(const viewport of [{width:1609,height:905},{width:844,height:390},{width:390,height:844}]) {
+    for(const viewport of [{width:1609,height:905},{width:844,height:390},{width:768,height:1024},{width:390,height:844}]) {
       await page.setViewportSize(viewport);
       await tap('#maps');
       await tap('#p-match');

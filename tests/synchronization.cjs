@@ -74,6 +74,17 @@ async function run() {
       }
     }
 
+    // Both sides derive the opening pads before hazards, round clocks or input.
+    for(const deployment of ['balanced','random']) {
+      await compare(123456,{world:'pinball',deployment},(send,advance,initial)=>{
+        assert.equal(initial.hazards.feature.bumpers.length,3);
+        send(0,'press');
+        advance(120);
+        send(0,'release');
+        advance(720);
+      });
+    }
+
     // A low-health duel with a real crater, two carts locked on the same
     // tick, a new map, a cluster split and a winning three-shell salvo.
     await compare(0,{wind:'steady',steadyWind:8,hull:50,gear:false,wins:2},(send,advance,initial)=>{

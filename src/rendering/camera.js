@@ -13,14 +13,20 @@ const shotCamera=(()=>{
     const z=fit();
     let ty=556*(1-z);
     if(z>1) {
-      // Compact crops the sky. Leave space below the forecast for a
-      // nameplate on any high pad, even when the active tank changes.
-      const headroom=game.tanks.length>2?150+activeTagLift*z:268;
+      // Reserve the same space for every seat so a change of turn doesn't
+      // swing the camera. The forecast and Kiln can mark even the highest pad.
+      const {weather,objective}=game.rules;
+      const warning=objective==='boss' || (weather!=='off' && weather!=='current');
+      const many=game.tanks.length>2;
+      const lift=many?activeTagLift+(warning?68:28)+markerLift(z):warning?216:104;
+      const headroom=156+lift*z;
       let low=-Infinity,high=Infinity;
       for(const t of game.tanks) if(t.health) {
         low=Math.max(low,headroom-t.y*z);
-        const aboveStrip=Math.abs(t.x*z-W/2)<440;
-        high=Math.min(high,(aboveStrip?728:798)-t.y*z);
+        // Ease the lower limit in as a tank approaches the minimap.
+        const distance=Math.abs(t.x*z-W/2);
+        const inset=portraitLayout.matches?0:70*clamp((536-distance)/96,0,1);
+        high=Math.min(high,798-inset-t.y*z);
       }
       ty=clamp(818*(1-z),low,high);
       if(current().health) ty=Math.max(ty,224-current().y*z);

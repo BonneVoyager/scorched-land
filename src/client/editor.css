@@ -123,7 +123,7 @@
   #editor .field-brush {padding:.35em .45em}
   #editor section {gap:.4em}
 }
-@media (aspect-ratio < 5/6) and (max-width:900px), (max-width:440px) {
+@media (aspect-ratio < 5/6) and (max-width:900px), (max-width:440px) and (orientation:portrait) {
   #editor {width:95vw; font-size:clamp(12px,min(3.5vw,2.1dvh),19px);padding:1em}
   #editor header,#editor>footer {display:grid;grid-template-columns:repeat(3,1fr)}
   #editor header h2 {grid-column:span 2;font-size:1.6em}

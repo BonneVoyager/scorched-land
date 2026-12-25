@@ -87,7 +87,7 @@ function changeStock(player,index,delta,owned=0) {
 }
 function resetGame(seed, players, daily='', settings=CASUAL) {
   if(!Number.isInteger(seed)||seed<0||seed>999999) throw new RangeError('Invalid match seed');
-  const rules=daily?CASUAL:normalizeRules(settings);
+  const rules=daily?{...CASUAL,deployment:'fixed'}:normalizeRules(settings);
   if(daily || players?.length!==rules.seats) players=freshRoster(daily?[]:players||[],rules);
   liveMatch=null;
   game={cpu:daily?true:game.cpu,seed,rules,players:structuredClone(players),initial:structuredClone(players),
@@ -106,7 +106,7 @@ function nextRound(players) {
 }
 function startRound(seed) {
   lastShot=null;
-  if(game.rules.mode==='casual') game.rules=casualRules(game.seed,game.round,game.rules.difficulty);
+  if(game.rules.mode==='casual') game.rules=casualRules(game.seed,game.round,game.rules.difficulty,game.rules.deployment);
   const map=makeMap(seed,game.rules);
   const opener=game.rules.starter;
   Object.assign(game,{
@@ -126,11 +126,7 @@ function startRound(seed) {
         health:spec.health,fuel:spec.fuel,fall:0,recoil:0};
     })
   });
-  initHazards();
-  if(game.rules.battlefield) applyBattlefield();
-  if(game.tanks.length>2) placeRoster();
-  if(game.rules.battlefield) placeBattlefieldHazards();
-  for(const t of game.tanks) t.y=support(t.x);
+  prepareBattlefield();
   initObjective();
   updateWind();
   initEnvironment();

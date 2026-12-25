@@ -25,7 +25,8 @@
 #setup :is(button,input):focus-visible {outline:2px solid #fff;outline-offset:1px}
 #setup button:enabled:hover {border-color:var(--gold)}
 #setup button:disabled,#setup label:has(> :disabled) {opacity:.52;cursor:default}
-#setup button:enabled:active {transform:translateY(2px)}
+/* Tabs and dropdowns use their highlight for feedback and stay under the pointer. */
+#setup button:enabled:active:not([data-page],[data-mode],.choice) {transform:translateY(2px)}
 #setup .s-modes {display:flex;gap:.28em}
 #setup .s-modes button {min-width:6.4em}
 #setup .s-modes [aria-pressed=true], #setup [data-start] {
@@ -198,7 +199,7 @@
   #setup [data-world] {padding-block:0;grid-template-columns:5.25em 1fr}
 }
 
-@media (min-width:661px), (orientation:landscape) {
+@media (min-width:600px), (orientation:landscape) {
   #setup:is([data-section=players],[data-section=arsenal]) .s-fields {grid-template-columns:repeat(2,minmax(0,1fr));column-gap:.7em}
   #setup[data-section=arsenal] .s-fields > :not(.s-option) {grid-column:1/-1}
   #setup[data-section=arsenal] .s-fields > .s-option .s-row > span {width:auto}
@@ -211,13 +212,10 @@
   #setup [data-bot] {min-height:1.97em}
 }
 
-@media (max-width:660px) and (orientation:portrait) {
-  #setup {font-size:clamp(12px,min(3.85vw,1.96dvh),21px);padding:.9em;height:52em}
-  #setup h2 {font-size:1.05em}
-  #setup header {gap:.27em}
-  #setup header button {font-size:.86em;padding:.3em .34em}
-  #setup [data-page=presets] {margin-left:0}
-  #setup .s-modes button {min-width:0}
+/* On tall screens put the preview next to the tabs. Tablets still have
+   room for two columns of settings below them. */
+@media (aspect-ratio < 5/6), (width < 600px) and (orientation:portrait) {
+  #setup {font-size:clamp(14px,min(2.4vw,2.1dvh),27px);height:46em}
   #setup .s-grid {grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);gap:.7em}
   #setup aside {display:grid;grid-template-columns:32% auto;align-items:center}
   #setup [data-page=worlds] canvas {aspect-ratio:568/209;object-fit:cover;object-position:top}
@@ -226,8 +224,26 @@
   #setup nav {gap:.2em;grid-template-columns:1fr 1fr}
   #setup nav button {font-size:.83em;padding:.35em .43em;min-height:2em;display:grid;justify-content:start;text-align:left;gap:.16em}
   #setup nav small {text-align:left}
+}
+@media (min-width:600px) and (aspect-ratio < 5/6) {
+  #setup [data-bot] {min-height:2.4em}
+  #setup .s-weapons label {min-height:2.45em}
+  #setup [data-world] {grid-template-columns:6.25em minmax(0,1fr)}
+}
+@media (width < 600px) and (orientation:portrait) {
+  #setup {font-size:clamp(12px,min(3.85vw,1.96dvh),21px);padding:.6em .9em;height:52em}
+  #setup .s-grid {margin-block:.45em}
+  #setup h2 {font-size:1.05em}
+  #setup header {gap:.27em}
+  #setup header button {font-size:.86em;padding:.3em .34em}
+  #setup [data-page=presets] {margin-left:0}
+  #setup .s-modes button {min-width:0}
   #setup .s-weapons {grid-template-columns:1fr 1fr;row-gap:.1em}
-  #setup [data-bot] {min-height:2.55em}
+  /* Let the six controls share the space left by the roster. */
+  #setup[data-section=players] .s-fields {grid-template-rows:repeat(6,minmax(2.1em,2.7em)) auto;row-gap:0}
+  #setup[data-section=players] .s-option .s-row {min-height:0;align-self:stretch}
+  #setup .s-seats {gap:.15em;margin-top:0}
+  #setup [data-bot] {min-height:2.15em;padding-block:.1em}
   #setup .s-title {gap:.25em}
   #setup .s-arm-actions button {padding-inline:.38em}
   #setup .s-row {gap:.4em}
@@ -260,7 +276,7 @@
 /* The two-column form also needs compact controls in narrow tablet windows. */
 @media (max-height:490px) and (orientation:landscape),
        (max-width:740px) and (orientation:landscape),
-       (min-width:661px) and (max-width:740px) {
+       (min-width:600px) and (max-width:740px) and (min-aspect-ratio:5/6) {
   #setup {font-size:clamp(11px,min(1.8vw,3.05dvh),15px);padding:.5em 1em .65em;width:min(95vw,58em)}
   #setup .s-grid {margin-block:.45em;grid-template-columns:15em minmax(0,1fr)}
   #setup header {padding-bottom:.35em}
@@ -275,8 +291,9 @@
   #setup [data-world] {grid-template-columns:5.05em 1fr}
   #setup:is([data-section=players],[data-section=land]) .s-fields {row-gap:.1em}
   #setup[data-section=land] .s-option .s-row {min-height:2.28em}
-  #setup[data-section=tanks] .s-option .s-row {min-height:2.4em}
+  #setup:is([data-section=match],[data-section=tanks]) .s-option .s-row {min-height:2.4em}
   #setup[data-section=players] .s-option .s-row {min-height:2.3em}
+  #setup[data-section=players] .s-fields {grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr)}
   #setup[data-section=players] .s-seats {gap:.18em;margin-top:0}
   #setup[data-section=players] .s-seats [data-bot] {min-height:1.85em;padding-block:.12em}
   #setup:is([data-section=players],[data-section=arsenal]) .s-option .choice {padding-inline:.25em}
@@ -289,10 +306,10 @@
   #setup .s-fields p {margin-block:.25em}
   #setup .s-info {min-height:1.75em}
   #setup .s-custom {display:none}
-  #setup[data-section=players] .s-fields {grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);row-gap:0}
+  #setup:is([data-section=match],[data-section=players]) .s-fields {row-gap:0}
   #setup[data-section=players] .choice {font-size:.92em;gap:.22em}
   #setup aside canvas {display:none}
-  #setup:is([data-section=players],[data-section=tanks]) .s-option .s-row {min-height:2em}
+  #setup:is([data-section=match],[data-section=players],[data-section=tanks]) .s-option .s-row {min-height:2em}
   #setup[data-section=players] .s-seats {row-gap:1px}
   #setup[data-section=players] .s-seats [data-bot] {min-height:1.55em;padding-block:.1em;border-width:1px}
   #setup[data-section=land] .s-row {min-height:2.18em}
@@ -324,19 +341,25 @@
   #setup nav small,#setup [data-page=worlds] b {display:none}
   #setup [data-page=worlds] span {justify-content:center}
 }
+@media (max-width:480px) and (orientation:landscape) {
+  #setup [data-world] small {display:none}
+  #setup:is([data-section=players],[data-section=arsenal]) .s-fields {column-gap:.2em}
+  #setup:is([data-section=players],[data-section=arsenal]) .s-option .s-row {padding-inline:0;gap:.22em}
+  #setup:is([data-section=players],[data-section=arsenal]) .s-option .s-row > span {font-size:.85em}
+}
 
-@media (max-height:600px) and (orientation:portrait) {
+@media (width < 600px) and (max-height:620px) and (orientation:portrait) {
   #setup {padding-block:.55em}
-  #setup .s-grid {margin-block:.45em;gap:.45em}
+  #setup .s-grid {gap:.45em}
   #setup .s-panel {gap:.25em}
   #setup .s-weapons label {min-height:1.8em;font-size:.74em}
   #setup .s-weapons canvas {width:1.6em;height:1.6em}
-  #setup [data-bot] {min-height:2.1em}
+  #setup [data-bot] {min-height:1.85em}
   #setup .s-option .s-row {min-height:2.4em}
   #setup .s-hint {min-height:5.65em;font-size:.85em}
-  #setup[data-section=players] .s-option .s-row {min-height:2.15em}
-  #setup[data-section=players] .s-seats {gap:.15em;margin-top:0}
-  #setup[data-section=players] [data-bot] {min-height:1.9em;padding-block:.1em}
+  #setup[data-section=players] .s-fields {grid-template-rows:repeat(6,2em) auto}
+  #setup[data-section=players] .choice {padding-block:.12em;min-height:1.75em}
+  #setup[data-section=players] .s-seats {row-gap:1px}
 }
 
 @media (max-height:359px) and (orientation:landscape), (max-height:600px) and (orientation:portrait) {

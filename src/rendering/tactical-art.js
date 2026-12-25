@@ -1,5 +1,5 @@
 // One pixel-art atlas for the shop, field selector and barrel readout.
-// Each silhouette lives in a 12×12 grid inside a 16×16 tile.
+// Each silhouette lives in a 12×12 grid inside a 14×14 tile.
 const weaponMarks=[
   '      +++/     +***+/    +#***+/   +##**+/  +##**+/ +##**+/+****+/++**+/ +++',
   '    +**+/    *#**/    ****/     **/         / +**  +**/*#** *#**/**** ****/ **   **',
@@ -20,14 +20,26 @@ const weaponMarks=[
   '   +  +/    **/    ##/  +****+/ **####**/**********/+**+**+**+/+**+**+**+',
   '  +*    +*/ *      */*   +   **/*    *   */* +###*  */*    *   */*   +   **/ *      */  +*    +*'
 ].map(icon=>icon.split('/'));
+// Each HUD and menu size has its own strip so the shared edges snap to
+// actual pixels. Reuse those pixels when the HUD repaints every frame.
+const weaponStrips=new Map();
 function drawWeaponIcon(g,index,x,y,size) {
+  let strip=weaponStrips.get(size);
+  if(!strip) {
+    strip=layer(weaponMarks.length*size,size);
+    for(let i=0;i<weaponMarks.length;i++) paintWeaponIcon(strip,i,size);
+    weaponStrips.set(size,strip);
+  }
+  g.drawImage(strip.canvas,index*size,0,size,size,x,y,size,size);
+}
+function paintWeaponIcon(g,index,size) {
   const rows=weaponMarks[index], c=weapons[index].color;
   const w=Math.max(...rows.map(r=>r.length));
   const ox=Math.floor((14-w)/2), oy=Math.floor((14-rows.length)/2);
   // Snap shared edges so fractional tile scales leave no seams between pixels.
   const edge=n=>Math.round(n*size/14);
   g.save();
-  g.translate(x,y);
+  g.translate(index*size,0);
   for(const border of [1,0]) rows.forEach((row,j)=>{
     const top=edge(j+oy-border), bottom=edge(j+oy+1+border);
     for(let i=0;i<row.length;i++) if(row[i]!==' ') {
@@ -151,7 +163,7 @@ function drawTactics(g) {
   // The actual ceiling is world y=0. When it is above the screen, keep
   // the rule indicator just under the scoreboard as in the original view.
   const view=g.getTransform();
-  const visibleTop=width===W?91:Math.ceil((91-view.f)/view.d);
+  const visibleTop=Math.ceil((91-view.f)/view.d);
   const ceiling=Math.max(0,visibleTop);
   if(rules.walls!=='open') {
     const top=rules.ceiling==='open'?visibleTop:ceiling;
@@ -275,31 +287,48 @@ function rosterHUD(g) {
     g.restore();
   });
 }
-const activeTagLift=176;
+const tagClearance=126, activeTagLift=tagClearance+50;
+// Keep names at a readable size when the camera fits a long battlefield.
+// The portrait canvas displays the same battlefield across a much smaller width.
+function markerScale(zoom=shotCamera.zoom) {
+  return Math.max(1,(portraitLayout.matches?1.55:1)/zoom);
+}
+function markerLift(zoom) {
+  return game.tanks.length>2?Math.ceil(50*(markerScale(zoom)-1)):0;
+}
 function tagPosition(t) {
   const y=Math.round(t.y), x=Math.round(t.x);
   if(game.practice && t.seat) return {x:clamp(x,70,fieldWidth()-70),top:y-135,w:65,h:38};
   const active=t===current() && game.phase==='aim';
-  // Ease the active tag behind the barrel on steep shots. Keep its pointer
-  // centred over the hull and leave space for the next gunner's name.
-  let offset=active?clamp((t.angle-68)*2,0,36):0;
-  if(offset) for(const other of game.tanks) {
-    const gap=(x-other.x)*t.dir;
-    if(other.health && gap>0) offset=Math.min(offset,Math.max(0,Math.floor(gap)-99));
+  // Share each gap at the midpoint. A steep shot can slide the name away
+  // from the barrel within that space without moving the pointer.
+  const target=markerScale();
+  let left=x-5, right=fieldWidth()-x-5;
+  for(const other of game.tanks) if(t!==other && other.health) {
+    const gap=Math.round(other.x)-x;
+    if(gap<0) left=Math.min(left,-gap/2-5*target);
+    else right=Math.min(right,gap/2-5*target);
   }
-  const top=Math.max(104,y-(active?activeTagLift:activeTagLift-17));
-  return {x:clamp(x-offset*t.dir,55,fieldWidth()-55),top,w:47,h:active?50:33,active};
+  const w=clamp(Math.floor(Math.min(left,right)),47,Math.round(47*target));
+  const scale=w/47, h=(active?50:33)*scale;
+  const offset=active?clamp((t.angle-68)*2,0,36)*t.dir:0;
+  const center=clamp(x-offset,x-Math.max(0,left-w),x+Math.max(0,right-w));
+  const top=Math.max(104,Math.round(y-(t.chuteOpen?200:tagClearance)-h));
+  return {x:Math.round(center),top,w,h,active,scale};
 }
-function tankTag(t) {
-  const {x:tagX,top,active}=tagPosition(t);
+function tankTag(t,{x:tagX,top,active,scale}) {
   if(game.practice && t.seat) return firingRange.target(t,tagX,top);
   const c=t.color, sides=game.rules.teams==='sides';
-  ctx.fillStyle='#1b1529e6';ctx.fillRect(tagX-47,top,94,29);
-  ctx.fillStyle=sides?sideColors[t.team]:c;ctx.fillRect(tagX-47,top+29,94,4);
-  text(t.name.toUpperCase(),tagX,top+15,22,c,false,86);
+  ctx.save();
+  ctx.translate(tagX,top);
+  ctx.scale(scale,scale);
+  ctx.fillStyle='#1b1529e6';ctx.fillRect(-47,0,94,29);
+  ctx.fillStyle=sides?sideColors[t.team]:c;ctx.fillRect(-47,29,94,4);
+  text(t.name.toUpperCase(),0,15,22,c,false,86);
   if(active) {
-    const x=Math.round(t.x);
+    const x=(Math.round(t.x)-tagX)/scale;
     ctx.fillStyle='#ffcf32';
-    for(let j=0;j<5;j++)ctx.fillRect(x-14+j*3,top+35+j*3,28-j*6,3);
+    for(let j=0;j<5;j++)ctx.fillRect(x-14+j*3,35+j*3,28-j*6,3);
   }
+  ctx.restore();
 }

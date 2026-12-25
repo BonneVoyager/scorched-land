@@ -95,7 +95,7 @@ function drawSupplies(g,view) {
 
 // Place feedback in screen pixels. Camera zoom shouldn't shrink a hit to
 // a speck or push a second tank's damage behind the scoreboard.
-function drawNotices(g,view,stacked) {
+function drawNotices(g,view,stacked,tags) {
   if(!game.notices.length && !game.labels.length) return;
   g.save();
   g.resetTransform();
@@ -105,7 +105,7 @@ function drawNotices(g,view,stacked) {
     taken.push({x:t.x*view.a+view.e,y:(t.y-31)*view.d+view.f,
       w:50*hullScale(t)*view.a,h:31*view.d});
     if(game.tanks.length<=2) continue;
-    const tag=tagPosition(t);
+    const tag=tags?.[t.seat]??tagPosition(t);
     taken.push({x:tag.x*view.a+view.e,y:(tag.top+tag.h/2)*view.d+view.f,
       w:tag.w*view.a,h:tag.h/2*view.d});
   }

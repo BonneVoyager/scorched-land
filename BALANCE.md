@@ -10,13 +10,15 @@ stayed put and charged a basic shell for one second at the starting angle.
 Casual now starts on Rookie. Rust learns from its own shots. Moving
 the target, moving the gun or changing the wind reduces the value of
 the last observation. Both players still use the same live ballistics.
+The measurements below use Balanced tank positions, so the opening
+distance varies with the seed.
 
 | Skill | Target direct hits | First reply, seeds 1–500 | All shots, seeds 1–500 | All shots, seeds 501–1,000 |
 | --- | ---: | ---: | ---: | ---: |
-| Rookie | 20–35% | 21.2% | 28.5% | 28.8% |
-| Regular | 40–55% | 40.8% | 50.6% | 51.3% |
-| Veteran | 60–75% | 63.4% | 70.0% | 69.6% |
-| Nightmare | 80–95% | 91.0% | 90.3% | 90.8% |
+| Rookie | 20–35% | 19.4% | 29.1% | 28.5% |
+| Regular | 40–55% | 40.0% | 49.8% | 49.7% |
+| Veteran | 60–75% | 61.8% | 68.4% | 66.8% |
+| Nightmare | 80–95% | 90.0% | 91.2% | 90.7% |
 
 Run `node tools/accuracy.cjs 500` for the tuning sample and
 `node tools/accuracy.cjs 500 501` for the held-out sample. The script
@@ -24,7 +26,8 @@ repeats the same player input for up to six CPU replies or until the
 round ends. Each sample covers all ten worlds. A direct hit counts
 once per trigger pull, including multi-shell weapons. Loss counts
 any decrease in HP plus shields over a CPU turn, including indirect
-effects. The new Rookie opening loss rate was 41.6% on seeds 1–500.
+effects. Rookie removed health or shield points on 41.4% of opening
+replies on seeds 1–500.
 
 ### Human playtest
 

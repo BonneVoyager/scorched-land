@@ -64,8 +64,9 @@ async function run(){
     assert.deepEqual(await get('[game.cpu,current().fuel,current().color,game.players.map(p=>p.credits)]'),[false,440,'#56dcf6',[55,50]]);
     await key('e');
     assert.equal(await get('current().fuel'),560);
+    const beforeDrive=await get('current().x');
     await page.keyboard.down('d');
-    await page.waitForFunction(()=>current().x>250);
+    await page.waitForFunction(x=>current().x>x+25,beforeDrive);
     await page.keyboard.up('d');
     assert(await get('current().fuel<560'));
     await key('2');

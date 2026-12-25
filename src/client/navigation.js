@@ -51,6 +51,7 @@ function initNavigation() {
     if(pos.y<90 || pos.y>=828) return;
     e.preventDefault();
     canvas.setPointerCapture(e.pointerId);
+    if(e.pointerType==='touch') pos.start={x:e.clientX,y:e.clientY};
     pointers.set(e.pointerId,pos);
     navigating=e.button!==0 || pointers.size>1;
     // A touch becomes a tap on release, leaving a second finger free to zoom.
@@ -67,7 +68,12 @@ function initNavigation() {
       if(!shotCamera.atFit) shotCamera.pan((a.x-b.x)/2,(a.y-b.y)/2);
     } else if(navigating) {
       if(e.pointerType!=='touch' || !shotCamera.atFit) shotCamera.pan(a.x-b.x,a.y-b.y);
-    } else aimAt(e);
+    } else {
+      // Allow a little first-finger drift while the second finger lands.
+      // Once a drag starts, even a one-pixel adjustment should aim.
+      if(a.start && Math.hypot(e.clientX-a.start.x,e.clientY-a.start.y)<6) b.start=a.start;
+      else aimAt(e);
+    }
     pointers.set(e.pointerId,b);
   };
   canvas.onpointerup=e=>{
@@ -75,7 +81,36 @@ function initNavigation() {
     pointers.delete(e.pointerId);
   };
   canvas.onpointercancel=canvas.onlostpointercapture=e=>pointers.delete(e.pointerId);
-  window.addEventListener('blur',cancelNavigation);
+  // A release from the old layout mustn't aim at a different world point.
+  window.addEventListener('resize',cancelNavigation);
+}
+
+// Camera movement and live markers don't change the cutaway. Check the
+// samples themselves because fluid can move without a terrain revision.
+let minimapBase;
+function minimapTerrain(w,h,sy) {
+  if(minimapBase?.w!==w || minimapBase.h!==h) {
+    minimapBase={w,h,g:layer(w,h),floors:new Float64Array(w),depths:new Float64Array(w)};
+  }
+  const {g,floors,depths}=minimapBase;
+  const fresh=minimapBase.map!==game.map;
+  if(fresh) g.clearRect(0,0,w,h);
+  for(let x=0;x<w;x++) {
+    const i=Math.floor(x*game.land.length/w), floor=game.land[i], depth=game.hazards.depth[i];
+    if(!fresh && floors[x]===floor && depths[x]===depth) continue;
+    floors[x]=floor;
+    depths[x]=depth;
+    const y=sy(floor);
+    if(!fresh) g.clearRect(x,0,1,h);
+    g.fillStyle='#594057';g.fillRect(x,y,1,h-y);
+    g.fillStyle='#bd9290';g.fillRect(x,y,1,2);
+    if(Math.abs(depth)<2) continue;
+    const top=sy(floor-Math.abs(depth));
+    g.fillStyle=depth>0?'#318dac':'#c73b1c';g.fillRect(x,top,1,y-top+1);
+    g.fillStyle=depth>0?'#80efff':'#ff9b40';g.fillRect(x,top,1,2);
+  }
+  minimapBase.map=game.map;
+  return g.canvas;
 }
 
 function drawNavigator() {
@@ -89,17 +124,7 @@ function drawNavigator() {
   const c=$('minimap'), g=c.getContext('2d'), w=c.width, h=c.height;
   g.clearRect(0,0,w,h);
   const sx=x=>Math.round(x*w/width), sy=y=>clamp(Math.round((y-150)*h/690),4,h-1);
-  for(let x=0;x<w;x++) {
-    const i=Math.floor(x*game.land.length/w), y=sy(game.land[i]);
-    g.fillStyle='#594057';g.fillRect(x,y,1,h-y);
-    g.fillStyle='#bd9290';g.fillRect(x,y,1,2);
-    // Sample the same surface as the battlefield, including moving water.
-    const depth=game.hazards.depth[i];
-    if(Math.abs(depth)<2) continue;
-    const top=sy(game.land[i]-Math.abs(depth));
-    g.fillStyle=depth>0?'#318dac':'#c73b1c';g.fillRect(x,top,1,y-top+1);
-    g.fillStyle=depth>0?'#80efff':'#ff9b40';g.fillRect(x,top,1,2);
-  }
+  g.drawImage(minimapTerrain(w,h,sy),0,0);
   if(game.objective.kind==='hill') {
     const {x,radius}=game.objective;
     g.fillStyle='#ffcb4644';g.fillRect(sx(x-radius),0,sx(2*radius),h);

@@ -3,7 +3,7 @@
 function createFieldSample(canvas) {
   const g=canvas.getContext('2d');
   const visual=['mode','world','mapSize','terrain','relief','battlefield','objective','seats','teams',
-    'starter','weather','forecastInterval','reactions','worldEffects','plumes','resonance',
+    'starter','deployment','weather','forecastInterval','reactions','worldEffects','plumes','resonance',
     'water','lava','gas','materials','wind','steadyWind','windLimit','walls','ceiling'];
   let picture,previous,frame;
   function paint(seed,rules) {

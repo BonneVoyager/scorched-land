@@ -1,6 +1,34 @@
 // Cosmetic details are indexed by position and simulation time. The editor
 // can render the same silhouettes into a separate canvas without advancing a turn.
-function drawEnvironment(g,mortars=[]) {
+function warningCeiling(x,view) {
+  if(!view) return -Infinity;
+  // On wide screens both outer edges are clear below the score cards.
+  const sx=x*view.a+view.e;
+  const hudBottom=!portraitLayout.matches && (sx<560 || sx>1472)?96:156;
+  return Math.ceil((hudBottom-view.f)/view.d);
+}
+function weatherBadge(x,y,mortars,view,tags=[]) {
+  const many=game.tanks.length>2;
+  const floor=warningCeiling(x,view)+20;
+  let top=Math.max(floor,y-(many?211:191)-(tags.length?markerLift():0));
+  let badge=x;
+  // The target stays put. Route the badge above a nearby name or beside
+  // it if the scoreboard leaves too little sky on a high ridge.
+  function beside(cx,gap) {
+    const left=cx>fieldWidth()-gap-22 || (cx>=gap+22 && x<=cx);
+    return cx+(left?-gap:gap);
+  }
+  for(const tag of tags) if(tag) {
+    if(Math.abs(badge-tag.x)>=tag.w+23 || top+26<=tag.top || top-22>=tag.top+tag.h) continue;
+    if(tag.top-30>=floor) top=tag.top-30;
+    else badge=beside(tag.x,tag.w+25);
+  }
+  const mortar=mortars.find(m=>Math.abs(m.x-badge)<46 && Math.abs(m.top-top)<54);
+  if(mortar) badge=beside(mortar.x,48);
+  return {x:badge,top};
+}
+
+function drawEnvironment(g,mortars=[],bounds,tags) {
   const {environment:e,time,wind,hazards,land}=game;
   if(!e) return;
   const field=fieldWidth();
@@ -8,14 +36,23 @@ function drawEnvironment(g,mortars=[]) {
   // Start rain and lightning above the extended sky on wider fields.
   const weatherTop=field>W?skyFrame(field).top-120:85;
   const rect=(color,x,y,w,h,opacity=1)=>{
-    if(h<=0 || w<=0) return;
+    if(h<=0 || w<=0 || opacity<=0) return;
+    if(bounds && (x>bounds.right || x+w<bounds.left || y>bounds.bottom || y+h<bounds.top)) return;
     g.globalAlpha=clamp(opacity,0,1);
     g.fillStyle=color;
     g.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h));
   };
   const line=(color,x,y,u,v,size,opacity=1)=>{
+    if(opacity<=0) return;
+    if(bounds && (Math.max(x,u)+size<bounds.left || Math.min(x,u)-size>bounds.right ||
+                  Math.max(y,v)+size<bounds.top || Math.min(y,v)-size>bounds.bottom)) return;
     const steps=Math.max(1,Math.ceil(Math.max(Math.abs(x-u),Math.abs(y-v))/3));
-    for(let i=0;i<=steps;i++) rect(color,x+(u-x)*i/steps-size/2,y+(v-y)*i/steps-size/2,size,size,opacity);
+    // Keep the overlapping pixel steps of each streak, but set its ink once.
+    g.globalAlpha=clamp(opacity,0,1);
+    g.fillStyle=color;
+    for(let i=0;i<=steps;i++) {
+      g.fillRect(Math.round(x+(u-x)*i/steps-size/2),Math.round(y+(v-y)*i/steps-size/2),size,size);
+    }
   };
   const arc=(ax,ay,bx,by,alpha)=>{
     const n=Math.max(2,Math.ceil(Math.hypot(ax-bx,ay-by)/18));
@@ -162,16 +199,9 @@ function drawEnvironment(g,mortars=[]) {
       const px=clamp(x+dx,0,field-1);
       rect(c,px,ground(px)-7,7,5,pulse);
     }
-    const ly=Math.max(160,y-(game.tanks.length>2?211:191));
-    // The Kiln and a storm can target the same tank. Offset just the
-    // weather badge and connect it to the original strike line.
-    let badge=x;
-    const mortar=mortars.find(m=>Math.abs(m.x-x)<46 && Math.abs(m.top-ly)<54);
-    if(mortar) {
-      const left=mortar.x>field-70 || (mortar.x>=70 && x<=mortar.x);
-      badge=mortar.x+(left?-48:48);
-      line(c,badge,ly+12,x,y-170,3,pulse);
-    }
+    const view=tags && game.phase==='aim' && shotCamera.atFit?g.getTransform():null;
+    const {x:badge,top:ly}=weatherBadge(x,y,mortars,view,tags);
+    if(badge!==x) line(c,badge,ly+12,x,y-170,3,pulse);
     for(let j=-5;j<=5;j++) {
       const width=40-6*Math.abs(j);
       rect('#21162e',badge-width/2,ly+j*4,width,5);

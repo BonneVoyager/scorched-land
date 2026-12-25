@@ -32,8 +32,8 @@
   <link rel="stylesheet" href="src/client/profiles.css">
   <link rel="stylesheet" href="src/client/replays.css">
   <link rel="stylesheet" href="src/client/portrait.css">
-  <script defer src="src/rendering/masthead.js"></script>
-  <script defer src="src/client/loading.js"></script>
+  <script defer fetchpriority="high" src="src/rendering/masthead.js"></script>
+  <script defer fetchpriority="high" src="src/client/loading.js"></script>
   <script defer src="src/client/audio.js"></script>
   <script defer src="src/rendering/effects.js"></script>
   <script defer src="src/simulation/rules.js"></script>
@@ -82,60 +82,62 @@
   <script defer src="src/client/controls.js"></script>
 </head>
 <body>
-  <main class="game" aria-label="Scorched Land" inert>
-    <img hidden id="atlas" src="assets/art/sunset-duel.png" alt="">
-    <picture hidden>
+  <div id="art" hidden>
+    <img fetchpriority="high" id="atlas" src="assets/art/sunset-duel.png" alt="">
+    <picture>
       <source type="image/avif" srcset="assets/avif/four-landscapes.avif">
       <img id="worldSheet" src="assets/art/four-landscapes.png" alt="">
     </picture>
-    <picture hidden>
+    <picture>
       <source type="image/avif" srcset="assets/avif/world-skies.avif">
       <img id="worldSkies" src="assets/art/world-skies.png" alt="">
     </picture>
-    <picture hidden>
+    <picture>
       <source type="image/avif" srcset="assets/avif/world-earth.avif">
       <img id="worldEarth" src="assets/art/world-earth.png" alt="">
     </picture>
-    <picture hidden>
+    <picture>
       <source type="image/avif" srcset="assets/avif/folded-sky.avif">
       <img id="concept-paper" src="concepts/worlds-06-10/folded-sky.png" alt="">
     </picture>
-    <picture hidden>
+    <picture>
       <source type="image/avif" srcset="assets/avif/sky-paper.avif">
       <img id="sky-paper" src="assets/art/sky-paper.png" alt="">
     </picture>
-    <picture hidden>
+    <picture>
       <source type="image/avif" srcset="assets/avif/amber-vault.avif">
       <img id="concept-hive" src="concepts/worlds-06-10/amber-vault.png" alt="">
     </picture>
-    <picture hidden>
+    <picture>
       <source type="image/avif" srcset="assets/avif/sky-hive.avif">
       <img id="sky-hive" src="assets/art/sky-hive.png" alt="">
     </picture>
-    <picture hidden>
+    <picture>
       <source type="image/avif" srcset="assets/avif/hammerfall.avif">
       <img id="concept-forge" src="concepts/worlds-06-10/hammerfall.png" alt="">
     </picture>
-    <picture hidden>
+    <picture>
       <source type="image/avif" srcset="assets/avif/sky-forge.avif">
       <img id="sky-forge" src="assets/art/sky-forge.png" alt="">
     </picture>
-    <picture hidden>
+    <picture>
       <source type="image/avif" srcset="assets/avif/tilt-city.avif">
       <img id="concept-pinball" src="concepts/worlds-06-10/tilt-city.png" alt="">
     </picture>
-    <picture hidden>
+    <picture>
       <source type="image/avif" srcset="assets/avif/sky-pinball.avif">
       <img id="sky-pinball" src="assets/art/sky-pinball.png" alt="">
     </picture>
-    <picture hidden>
+    <picture>
       <source type="image/avif" srcset="assets/avif/deep-freeze.avif">
       <img id="concept-glacier" src="concepts/worlds-06-10/deep-freeze.png" alt="">
     </picture>
-    <picture hidden>
+    <picture>
       <source type="image/avif" srcset="assets/avif/sky-glacier.avif">
       <img id="sky-glacier" src="assets/art/sky-glacier.png" alt="">
     </picture>
+  </div>
+  <main class="game" aria-label="Scorched Land" inert>
     <canvas width="1672" height="941" aria-label="Artillery duel. Click the sky or use up and down to aim. Hold Space or Fire to charge, release to fire. Escape cancels a charge or opens the menu."></canvas>
     <section id="title" aria-label="Scorched Land · Main menu" hidden>
       <h1 class="sr">Scorched Land</h1>

@@ -30,11 +30,15 @@ function initHazards() {
   // Only enabled basins are carved into the playable terrain.
   const layout=land.slice();
   const compact=map.width===mapSizes.compact;
-  const crowded=(map.width!==W || Object.hasOwn(featureWorlds,world)) && game.tanks.length>2;
+  const crowded=(!!map.starts || map.width!==W || Object.hasOwn(featureWorlds,world)) && game.tanks.length>2;
   const narrow=compact && crowded && world!=='jungle';
   const radius=narrow?5:12, reach=narrow?8:19;
   const count=Math.ceil(game.tanks.length/2);
-  const lineup=bankPositions(map,count);
+  const lineup=map.starts?map.starts.map(x=>Math.min(x,map.width-x)):bankPositions(map,count).slice(0,count);
+  const pads=map.starts||game.tanks.map((_,seat)=>{
+    const pos=lineup[Math.floor(seat/2)];
+    return seat%2?map.width-pos:pos;
+  });
   let sign=random()<.5?1:-1;
   for(const tank of banks) {
     // Reserve the same random draws even for disabled features. Editing the
@@ -42,16 +46,17 @@ function initHazards() {
     // Jungle water is finite. Keep an optional lava pool farther down
     // the valley, clear of the spillways.
     const distance=(world==='jungle'?430:145)+random()*30;
-    const center=Math.round((tank.x+tank.dir*(narrow?120:distance))/CELL);
+    const origin=map.starts && !map.world && !crowded?map.starts[tank.seat]:tank.x;
+    const center=Math.round((origin+tank.dir*(narrow?120:distance))/CELL);
     // Preserve the illustrated ridge on the classic map. Its underground
     // springs can still be breached by a crater.
     const enabled=sign>0 ? water && world!=='jungle' : lava && !map.anvil;
     // Keep a buried spring if the next firing pad occupies its basin.
     // Compact's shorter gap can still fit a narrow surface pool.
-    const clear=!crowded || game.tanks.every((_,seat)=>{
-      const pos=lineup[Math.floor(seat/2)], x=seat%2?map.width-pos:pos;
-      return Math.abs(x-center*CELL)>=(22+reach)*CELL;
-    });
+    const clear=map.starts
+      ?pads.every(x=>Math.abs(x-center*CELL)>=(16+reach)*CELL) &&
+        h.reservoirs.every(r=>Math.abs(r.x-center*CELL)>=80+reach*CELL)
+      :!crowded || pads.every(x=>Math.abs(x-center*CELL)>=(22+reach)*CELL);
     if(map.seed && clear && (enabled || gas)) {
       const rim=land[center];
       for(let j=-reach;j<=reach;j++) {
@@ -97,15 +102,16 @@ function initHazards() {
     // firing pad may occupy part of a channel, displacing its capacity.
     for(let i=0;i<land.length;i++) {
       if(Math.abs(Math.abs(i*CELL-map.width/2)-map.anvil-88)>68) continue;
-      if(crowded && lineup.slice(0,count).some(p=>Math.abs(p-Math.min(i*CELL,map.width-i*CELL))<88)) continue;
+      if((crowded || map.starts) && lineup.some(p=>Math.abs(p-Math.min(i*CELL,map.width-i*CELL))<88)) continue;
       if(land[i]>map.channelY) h.depth[i]=map.channelY-land[i];
     }
-    settlePools(land,h.depth);
+    // Let the new pads form the channel walls before the steel flows.
+    if(!map.starts) settlePools(land,h.depth);
   }
   if(world==='jungle' && water && !lava && game.rules.terrain==='random') {
     // Keep the central pool between the two receiving terraces. On
     // crowded banks leave room for the innermost pair of firing pads.
-    const margin=crowded?Math.max(...lineup.slice(0,count))+88:0;
+    const margin=crowded || map.starts?Math.max(...lineup)+88:0;
     const a=Math.max(h.reservoirs[0].x+148,margin)/CELL;
     const b=Math.min(h.reservoirs[1].x-148,map.width-margin)/CELL;
     if(b<=a) return;
@@ -114,17 +120,25 @@ function initHazards() {
   }
 }
 
+function reservoirX(tank) {
+  const {map,rules}=game, compact=map.width===mapSizes.compact;
+  // Four pads and a neutral hill need the whole bank on the shortest field.
+  if(compact && rules.deployment!=='fixed' && rules.objective==='hill' && rules.seats>6)
+    return map.width/2-tank.dir*88;
+  return map.width===W?(tank.dir>0?380:1260):tank.x+tank.dir*(compact?132:156);
+}
+
 function makeReservoir(tank,water) {
   const {land,map,hazards}=game, dir=tank.dir;
   const compact=map.width===mapSizes.compact;
-  const x=map.width===W?(dir>0?380:1260):tank.x+dir*(compact?132:156);
+  const x=reservoirX(tank);
   const surface=ground(tank.x)+12;
   // Narrow the reservoir on Compact to preserve both its spillway
   // and a full turret's worth of clearance on the next firing pad.
   const radius=compact?10:15, rim=radius+3;
   // Keep the dry masonry even with water disabled. The inner lip stands
   // one cell above the waterline and separates the pool from a lower step.
-  for(let j=-rim;j<=rim+16;j++) {
+  for(let j=-rim;j<=rim+16 && j*CELL<=Math.abs(map.width/2-x);j++) {
     const i=x/CELL+dir*j;
     const depth=clamp((radius-Math.abs(j))*12,0,44);
     const y=j>rim?Math.max(land[i],surface+88+4*Math.floor((j-rim-1)/2))

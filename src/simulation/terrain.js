@@ -218,18 +218,88 @@ function bankPositions(map,count) {
   return count===2?[225,590]:count===3?[225,560,748]:[225,76,560,748];
 }
 
+// Work in distances from a bank's outside edge. Reserve the central
+// landmark and leave even the closest duel room for an opening shot.
+function deploymentPositions(field) {
+  const {map,tanks,rules}=game;
+  const {width,world,bell}=map, half=width/2;
+  const paired=rules.deployment==='balanced', duel=tanks.length===2;
+  const perSide=Math.ceil(tanks.length/2);
+  const min=duel?Math.max(112,half-900):68;
+  // Keep a firing lane between sides. Larger rosters use some of it
+  // for extra tracks, but nobody starts inside the scoring zone.
+  const lane=duel?(half-spawnX(map,0))*.55:CELL*Math.floor((half-120*(perSide-1))*.3/CELL);
+  let max=half-Math.max(lane,rules.objective==='hill'?160:64);
+  if(bell) max=Math.min(max,bell.left-88);
+  if(world==='ocean') max=Math.min(max,ventCenters(width)[0]-88);
+  if(Object.hasOwn(featureWorlds,world)) max=Math.min(max,half-anvilRadius(width)-88);
+  if(world==='pinball' && perSide<=2) {
+    // Keep the side bumpers in play. In duels, leave room for a second
+    // of driving at Medium speed before the muzzle can reach a bumper.
+    const side=sideBumper(width);
+    max=Math.min(max,half-side.gap-side.rx-88-(duel?chassis[0].speed:0));
+  }
+  const reservoirs=world==='jungle' && !field?tanks.slice(0,2).map(reservoirX):[];
+  const buffer=width===mapSizes.compact?108:128;
+  const random=turnRandom(paired?72191:0x5ca7a81d,game.seed,game.round-1);
+  const slots=[];
+  for(let d=Math.ceil(min/CELL)*CELL;d<=max;d+=CELL) slots.push(d);
+
+  function bank(count,right) {
+    const pads=d=>paired?[{x:d},{x:width-d}]:[{x:right?width-d:d}];
+    const dry=reservoirs.length?slots.filter(d=>pads(d).every(p=>
+      reservoirs.every(cx=>Math.abs(p.x-cx)>=buffer))):slots;
+    const spread=Math.max(116,Math.floor((max-min)*.8/count/CELL)*CELL);
+    const draw=options=>drawBank(options,count,spread,random) || drawBank(options,count,116,random);
+    const row=draw(dry);
+    if(!field?.stamps.length) return row;
+    // Painting a legal stamp in the editor should never move the tanks.
+    // Only search for a different row if e.g. a larger roster needs it.
+    const clear=d=>field.stamps.every(s=>canStampField(world,[],pads(d),s.kind,s.x,width));
+    return row.every(clear)?row:draw(dry.filter(clear)) || row;
+  }
+  const left=bank(perSide);
+  const right=paired?left:bank(Math.floor(tanks.length/2),true);
+  return tanks.map((_,i)=>i%2?width-right[i>>1]:left[i>>1]);
+}
+
+function drawBank(options,count,gap,random) {
+  // Reserve room from the inside out. This always terminates, even
+  // with four tanks and a strip of water on a compact bank.
+  const latest=[];
+  for(let i=options.length-1;i>=0 && latest.length<count;i--) {
+    if(!latest.length || options[i]<=latest[0]-gap) latest.unshift(options[i]);
+  }
+  if(latest.length<count) return null;
+  const row=[];
+  let low=0;
+  for(const high of latest) {
+    const valid=options.filter(d=>d>=low && d<=high);
+    // Take the outermost of one draw per remaining tank, so a long row
+    // doesn't bunch up at the inside edge. Shuffle seats within the row.
+    let pick=random();
+    for(let i=row.length+1;i<count;i++) pick=Math.min(pick,random());
+    const distance=valid[Math.floor(pick*valid.length)];
+    low=distance+gap;
+    row.splice(Math.floor(random()*(row.length+1)),0,distance);
+  }
+  return row;
+}
+
 function placeRoster() {
   const {map,land,tanks,hazards:h}=game;
-  const lineup=bankPositions(map,Math.ceil(tanks.length/2));
+  const varied=!!map.starts;
+  const lineup=varied?null:bankPositions(map,Math.ceil(tanks.length/2));
   map.formation=true;
-  const base=land.slice(), pads=[], standard=map.width===W && !Object.hasOwn(featureWorlds,map.world);
+  const base=land.slice(), pads=[], standard=!varied && map.width===W && !Object.hasOwn(featureWorlds,map.world);
   for(const [seat,t] of tanks.entries()) {
-    const pos=lineup[Math.floor(seat/2)];
+    const pos=lineup?.[Math.floor(seat/2)];
     const primary=seat<2 && pos===spawnX(map,0);
     if(primary && standard) continue;
-    t.x=primary?spawnX(map,seat):seat%2?map.width-pos:pos;
+    if(!varied && !primary) t.x=seat%2?map.width-pos:pos;
     const center=Math.floor(t.x/CELL);
     let height=primary?base[center]:Math.min(740,base[center]-4);
+    if(varied && map.anvil && !game.rules.battlefield && game.rules.lava) height=Math.min(height,map.channelY-12);
     // Both turret directions need clearance. Keep the extra pads above
     // the waterline even when a wide seed puts two pads in the same pool.
     const clearance=standard?20:22;
@@ -251,13 +321,27 @@ function placeRoster() {
       }
     }
   }
+  const radius=varied?16:18;
   for(const {center,height:y} of pads) {
-    for(let i=center-18;i<=center+18;i++) {
+    for(let i=center-radius;i<=center+radius;i++) {
       if(i<0 || i>=land.length || bellColumn(i)) continue;
       const d=Math.abs(i-center);
-      const blend=clamp((18-d)/5,0,1);
+      const blend=clamp((radius-d)/(varied?4:5),0,1);
       const floor=Math.round((base[i]+(y-base[i])*blend)/CELL)*CELL;
       land[i]=map.ridge[i]=floor;
+    }
+  }
+  // Join adjacent pads on a generated bank. Separate blends can leave
+  // a one-column ravine between the tracks on steep slopes.
+  if(varied && !game.rules.battlefield) {
+    for(let j=1;j<pads.length;j++) {
+      const a=pads[j-1], b=pads[j];
+      if(b.center-a.center>40 || a.center<land.length/2 && b.center>=land.length/2) continue;
+      const left=a.center+12,right=b.center-12;
+      for(let i=left+1;i<right;i++) {
+        const height=a.height+(b.height-a.height)*(i-left)/(right-left);
+        land[i]=map.ridge[i]=Math.round(height/CELL)*CELL;
+      }
     }
   }
   // Preserve every displaced unit, then let it drain around the new pads.
@@ -265,6 +349,12 @@ function placeRoster() {
   // An extra firing position may sit over a geode or uncover its roof.
   h.gas=h.gas.filter(g=>tanks.every(t=>Math.abs(t.x-g.x)>80) &&
     g.y>=Math.max(...land.slice(g.x/CELL-7,g.x/CELL+8))+(standard?33:36));
+  if(varied && h.bell) {
+    h.bell.shelves=tanks.slice(0,2).map((t,i)=>{
+      const x=i?clamp(t.x,map.bell.right+100,map.width-100):clamp(t.x,100,map.bell.left-100);
+      return {left:x-100,right:x+100};
+    });
+  }
 }
 
 // Seeded bands of hard rock and loose sand are shared by the collision

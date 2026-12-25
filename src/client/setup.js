@@ -3,7 +3,7 @@
 const openSetup=(()=>{
   // The same sections drive navigation, change indicators and resets.
   const sections={
-    match:{name:'Match',fields:['objective','holdTurns','waves','wins','starter','turnSeconds']},
+    match:{name:'Match',fields:['objective','holdTurns','waves','wins','starter','deployment','turnSeconds']},
     players:{name:'Players',fields:['seats','teams','opponent','personality','friendlyFire','difficulty','bots']},
     land:{name:'Battlefield',fields:['mapSize','seed','supplies'],groups:['terrain','weather']},
     physics:{name:'Physics',fields:['wind','steadyWind','windLimit','gravity','chargeMs'],groups:['advanced']},
@@ -25,7 +25,7 @@ const openSetup=(()=>{
     difficulty:'CPU skill',supplies:'Supply drops',wrecks:'Wreck cover',
     walls:'Side walls',ceiling:'Ceiling',drag:'Air drag',knockback:'Knockback',materials:'Rock & sand',
     wind:'Wind changes',steadyWind:'Wind direction',windLimit:'Max wind',gravity:'Gravity',chargeMs:'Full charge',
-    wins:'Rounds to win',starter:'First turn',turnSeconds:'Turn timer',hull:'Hull health',fuel:'Fuel supply',
+    wins:'Rounds to win',starter:'First turn',deployment:'Tank positions',turnSeconds:'Turn timer',hull:'Hull health',fuel:'Fuel supply',
     gear:'Passive gear',abilities:'Special abilities',fallDamage:'Fall damage',ammunition:'Ammunition',stock:'Starting stock',
     shop:'Ammo shop',credits:'Starting credits',income:'Per round',terrain:'Ridge shape',relief:'Hill height',
     gas:'Gas pockets',slides:'Landslides',water:'Water',lava:'Lava',plumes:'Thermal plumes',resonance:'Bell resonance'
@@ -40,7 +40,8 @@ const openSetup=(()=>{
     supplies:['Off','Standard','Frequent'],
     walls:['Open','Solid','Bounce','Wrap around'],ceiling:['Open','Solid','Bounce'],
     wind:['Off','Steady','Every round','Every two turns','Every shot'],
-    starter:['Alternate','Mica','Rust'],
+    starter:['Alternate',...seatNames.slice(0,2)],
+    deployment:['Fixed','Balanced','Random'],
     ammunition:['Limited','Unlimited'],terrain:['World default','Classic ridge',...mapNames.slice(1)]
   };
   const scenery={
@@ -63,29 +64,30 @@ const openSetup=(()=>{
   }
   // Keep the framing stable while browsing rules. Render the layered worlds
   // once and cache only the small crops, never the paused match's canvases.
-  let samples;
-  function renderSamples() {
-    const live=game, picture=fieldPreview(W), result={};
+  const samples={};
+  function renderSamples(worlds) {
+    const missing=worlds.filter(world=>!samples[world]);
+    if(!missing.length) return;
+    const live=game, picture=fieldPreview(W);
     try {
-      for(const world of Object.keys(featureWorlds)) {
+      for(const world of missing) {
         game=previewScene(123,normalizeRules({world}),[]);
         picture.paint();
-        const {thumb,landmark}=scenery[world];
-        result[world]={};
+        const {thumb,landmark}=scenery[world], crops={};
         for(const [key,box] of Object.entries({view:[0,16,W,777],thumb,landmark})) {
           const crop=document.createElement('canvas');
           crop.width=key==='landmark'?160:284;
           crop.height=key==='landmark'?72:132;
           drawCrop(crop,picture.canvas,box);
-          result[world][key]=crop;
+          crops[key]=crop;
         }
+        samples[world]=crops;
       }
-      return result;
     } finally { game=live; }
   }
   function drawWorld(canvas,world,crop='view') {
     if(Object.hasOwn(featureWorlds,world)) {
-      samples??=renderSamples();
+      if(!samples[world]) renderSamples([world]);
       canvas.getContext('2d').drawImage(samples[world][crop],0,0,canvas.width,canvas.height);
     } else {
       const image=document.getElementById(world==='desert'?'atlas':'worldSheet');
@@ -97,7 +99,7 @@ const openSetup=(()=>{
     ['Moonshot',{wind:'off',gravity:60,terrain:'dunes',ammunition:'unlimited'}],
     ['Old iron',{wind:'steady',steadyWind:-6,weapons:1,gear:false,abilities:false,fuel:0,hull:150}],
     ['Crossfire',{seats:4,teams:'sides',friendlyFire:false,bots:14,knockback:100,walls:'bounce',world:'jungle'}]
-  ];
+  ].map(([name,rules])=>[name,{deployment:DEFAULT_DEPLOYMENT,...rules}]);
   const format=(key,n)=>{
     if(key==='steadyWind') return n?(n<0?'← ':'→ ')+Math.abs(n)+' m/s':'Calm';
     if(key==='windLimit') return n+' m/s';
@@ -148,16 +150,21 @@ const openSetup=(()=>{
     return html;
   }
 
+  // Older presets omit deployment and keep their original, fixed starts.
+  const setupDefaults=world=>normalizeRules({world,deployment:DEFAULT_DEPLOYMENT});
   return function openSetup(onCommit,onCancel,mode=game.rules.mode,page='match',initial) {
     const source=initial?.rules||game.rules;
     let draft={...source,mode:'sandbox'};
-    if(source.mode==='casual') draft.difficulty=ruleFields.difficulty.value;
+    if(source.mode==='casual') {
+      draft.difficulty=ruleFields.difficulty.value;
+      draft.deployment=DEFAULT_DEPLOYMENT;
+    }
     // Infer overrides from saved rules. In this draft even edits that happen to
     // match an intermediate world's defaults must survive the next switch.
     const edited=new Set();
     function inferEdits() {
       edited.clear();
-      const defaults=normalizeRules({world:draft.world});
+      const defaults=setupDefaults(draft.world);
       for(const key of Object.keys(ruleFields)) if(draft[key]!==defaults[key]) edited.add(key);
     }
     inferEdits();
@@ -249,7 +256,7 @@ const openSetup=(()=>{
         if(b.hidden) continue;
         const enemy=coop && i===1;
         b.disabled=i===0||enemy;
-        b.firstChild.textContent=enemy?(draft.objective==='boss'?'Kiln':'Raid'):i?seatNames[i]:profiles.current().name;
+        b.firstChild.textContent=setupSeatName(draft,i);
         b.style.setProperty('--paint',colors[i]);
         b.setAttribute('aria-pressed',bot);
         b.querySelector('span').textContent=bot?'CPU':'Human';
@@ -274,11 +281,6 @@ const openSetup=(()=>{
       ()=>mode==='casual'?{rules:opening,seed:casualSeed,bots:casualCPU?2:0,speed,previewRules}:
         {rules:draft,seed,bots:botSeats(),speed,previewRules});
     const choices=createChoices(dialog,guide.previewChoice);
-    function animate(now) {
-      if(!dialog.open) return;
-      guide.animate(now);
-      requestAnimationFrame(animate);
-    }
     function showWorld() {
       for(const b of all('[data-world]')) b.setAttribute('aria-pressed',b.dataset.world===draft.world);
       updateSummary();
@@ -292,7 +294,7 @@ const openSetup=(()=>{
         match:'First to '+r.wins,players:r.seats+' tanks',land:WORLD_NAMES[r.world],
         physics:r.gravity+'% gravity',tanks:r.hull+'% hull',arsenal:total===1?'HE only':total+' weapons'
       };
-      const defaults=normalizeRules({world:r.world});
+      const defaults=setupDefaults(r.world);
       const changed=key=>{
         if(casual) return false;
         if(key==='seed') return seed!==openingSeed;
@@ -354,6 +356,8 @@ const openSetup=(()=>{
           <button data-mode="sandbox" class="s-custom">Customize in Sandbox ›</button>`;
         guide.show('difficulty');
       } else if(page==='worlds') {
+        // Share one set of drawing layers for all uncached thumbnails.
+        renderSamples(Object.keys(featureWorlds));
         fields.innerHTML=Object.entries(WORLD_NAMES).map(([id,name])=>
           '<button data-world="'+id+'"><canvas width="284" height="132" aria-hidden="true"></canvas>'+
           '<span>'+name+'<small>'+scenery[id].detail+'</small></span></button>').join('');
@@ -373,7 +377,6 @@ const openSetup=(()=>{
       } else {
         fields.innerHTML=sectionBody(sections[page],draft.world);
         if(page==='land') find('[name=seed]').value=seed;
-        if(page==='match') find('[name=starter] [value=first]').textContent=profiles.current().name;
         if(page==='arsenal') all('.s-weapons canvas').forEach((canvas,i)=>
           drawWeaponIcon(canvas.getContext('2d'),i,0,0,canvas.width));
         for(const el of fields.querySelectorAll('[name]')) {
@@ -416,6 +419,10 @@ const openSetup=(()=>{
           (key==='ammunition' && r.weapons===1);
         if(key==='shop') el.checked=shopOpen(r);
         if(key==='friendlyFire') el.checked=!el.disabled && r.friendlyFire;
+        if(key==='starter') {
+          el.options[1].textContent=setupSeatName(r,0);
+          el.options[2].textContent=setupSeatName(r,1);
+        }
         if(key==='turnSeconds') {
           const toggle=find('[data-timer]');
           toggle.setAttribute('aria-pressed',!!r.turnSeconds);
@@ -437,7 +444,7 @@ const openSetup=(()=>{
     // Reset just the chosen controls. Leave unrelated world overrides and
     // hand-drawn maps intact when changing other sections.
     function restore(keys) {
-      const defaults=normalizeRules({world:draft.world});
+      const defaults=setupDefaults(draft.world);
       for(const k of keys) {
         if(k==='seed') {seed=openingSeed;continue;}
         if(k==='opponent') {cpu=openingCPU;draft.bots=0;continue;}
@@ -641,6 +648,5 @@ const openSetup=(()=>{
     renderPage();
     find(mode==='casual'?'header [data-mode=casual]':'[data-page][aria-pressed=true]').autofocus=true;
     dialog.showModal();
-    requestAnimationFrame(animate);
   };
 })();

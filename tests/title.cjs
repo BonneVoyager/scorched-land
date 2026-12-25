@@ -69,6 +69,9 @@ async function run() {
     await wait(48);
     await goHome();
     await tap('#titleSandbox');
+    const held=await get('titleScene.time');
+    await wait(300);
+    assert.equal(await get('titleScene.time'),held,'Setup holds the background shot while hints animate');
     await tap('#setup [data-page=land]');
     await tap('#setup [data-group=weather]');
     await page.selectOption('#setup [name=weather]','dynamic');

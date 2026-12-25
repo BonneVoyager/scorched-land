@@ -86,7 +86,7 @@ function bookSelection() {
   const preset=playbooks[chosenMode], cpu=$('partners').value==='cpu';
   const seats=chosenMode==='survival' && !cpu?3:(preset.seats||2);
   return {seed:bookSeed,cpu,rules:normalizeRules({mode:'sandbox',objective:chosenMode,starter:'first',
-    wins:1,friendlyFire:false,...preset,seats,bots:cpu?(1<<seats)-2:0})};
+    wins:1,deployment:DEFAULT_DEPLOYMENT,friendlyFire:false,...preset,seats,bots:cpu?(1<<seats)-2:0})};
 }
 
 function showPlaybook(key) {

@@ -129,7 +129,7 @@ async function run() {
     await place('gas',2112);
     await click('zoom');
     const view=page.locator('#editor .field-view'), status=page.locator('#editor .field-brush [role=status]');
-    for(const viewport of [{width:320,height:568},{width:568,height:320},{width:390,height:844},
+    for(const viewport of [{width:320,height:568},{width:440,height:310},{width:568,height:320},{width:390,height:844},
                            {width:844,height:390},{width:540,height:468},screen]) {
       await page.setViewportSize(viewport);
       const bounds=await view.boundingBox();

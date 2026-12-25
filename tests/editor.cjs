@@ -94,6 +94,22 @@ async function run() {
     }
     const b=await el('ridge').boundingBox();
     const at=(x,y)=>[b.x+x*b.width/1672,b.y+(y-144)*b.height/684];
+    // Browsers can deliver the final coordinates only on pointerup.
+    const pointer=await page.context().newCDPSession(page);
+    const stroke=async gesture=>{
+      const send=(type,[x,y])=>pointer.send('Input.dispatchMouseEvent',{type,x,y,button:'left',clickCount:1});
+      const start=at(690,300), end=gesture==='tap'||gesture==='resize'?start:at(960,300);
+      await send('mousePressed',start);
+      if(gesture==='drag') await send('mouseMoved',end);
+      if(gesture==='resize') await page.setViewportSize({width:390,height:844});
+      await send('mouseReleased',end);
+      if(gesture==='resize') await page.setViewportSize(screen);
+      const result=await read();
+      await click('undo');
+      return result;
+    };
+    assert.equal(await stroke('fast'),await stroke('drag'),'Fast strokes reach the release point');
+    assert.equal(await stroke('resize'),await stroke('tap'),'Resizing during a stroke must not draw across the map');
     await page.mouse.move(...at(1176,374));
     await page.mouse.down();
     await page.mouse.move(...at(1204,440),{steps:8});

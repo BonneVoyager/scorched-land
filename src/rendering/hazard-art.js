@@ -1,13 +1,15 @@
 // Ambient animation is read-only. The waterline and pocket locations are
 // taken directly from the simulation, including after craters and slides.
-function drawHazards(ctx) {
+function drawHazards(ctx,bounds) {
   const {depth,gas}=game.hazards;
   const frame=Math.floor(game.time*10);
   ctx.save();
   for(const pocket of gas) {
     if(pocket.spent) continue;
     const {x,y}=pocket;
+    if(bounds && (x+32<bounds.left || x-28>bounds.right || y+32<bounds.top || y-24>bounds.bottom)) continue;
     const pulse=.5+.5*Math.sin(game.time*3+x);
+    const rim='rgba(255,154,25,'+(.2+pulse*.45)+')';
     // Hollow amber geode with a bright lower seam and rising gas bubbles.
     for(let j=-7;j<=7;j++) {
       const px=x+j*4;
@@ -22,7 +24,7 @@ function drawHazards(ctx) {
       ctx.fillRect(px,top+4,4,bottom-top-8);
       ctx.fillStyle=j%3===0?'#ffe177':'#ff9632';
       ctx.fillRect(px,bottom-5,4,5);
-      ctx.fillStyle='rgba(255,154,25,'+(.2+pulse*.45)+')';
+      ctx.fillStyle=rim;
       ctx.fillRect(px,top,4,3);
     }
     for(let k=0;k<3;k++) {
@@ -35,7 +37,11 @@ function drawHazards(ctx) {
     }
   }
 
-  for(let i=0;i<depth.length;i++) {
+  // A windblown flame can reach past the column that emitted it.
+  const pad=20+Math.abs(game.wind)*1.5;
+  const first=bounds?Math.max(0,Math.floor((bounds.left-pad)/CELL)):0;
+  const end=bounds?Math.min(depth.length,Math.ceil((bounds.right+pad)/CELL)):depth.length;
+  for(let i=first;i<end;i++) {
     const d=Math.abs(depth[i]);
     if(d<2) continue;
     const hot=depth[i]<0, x=i*CELL, y=game.land[i]-d;

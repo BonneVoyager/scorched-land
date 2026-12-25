@@ -69,7 +69,7 @@ function openEditor(onPlay,onBack) {
   const undo=[], redo=[];
   const settings=game.rules;
   const players=profiles.roster(game.players,settings);
-  let tool='draw', cursor=null, finger=null, dragStart=null, previous=null, frame;
+  let tool='draw', cursor=null, finger=null, dragStart=null, previous=null, frame, hoverFrame;
   let pads, markers, picture, zoomed=false, resizeBase;
   function fresh(world,seed,mapSize) {
     const {ridge}=makeMap(seed,{world,mapSize});
@@ -142,17 +142,13 @@ function openEditor(onPlay,onBack) {
         pan.value=Number(pan.max)/2;
         setView();
       }
-      game={map,rules:{...r,weather:'off'},land:map.ridge.slice(),time:0,turn:0,round:1,
+      game={map,seed:field.seed,rules:{...r,weather:'off'},land:map.ridge.slice(),time:0,turn:0,round:1,
         active:0,phase:'aim',scars:[],score:live.score.slice(),tanks:players.map((p,i)=>({
           seat:i,color:paints[p.paint],health:1,x:spawnX(map,i),dir:i%2?-1:1,
           chassis:p.chassis,angle:i%2?33:56
         }))};
-      initHazards();
-      applyBattlefield(field);
-      if(game.tanks.length>2) placeRoster();
-      placeBattlefieldHazards(field);
+      prepareBattlefield(field);
       pads=game.tanks;
-      for(const tank of pads) tank.y=support(tank.x);
       initObjective();
       // Draw the same starting wind and fold direction as the first turn.
       updateWind();
@@ -197,6 +193,14 @@ function openEditor(onPlay,onBack) {
 
   function requestPaint() {
     if(!frame) frame=requestAnimationFrame(paintField);
+  }
+  // A hover copies the entire map canvas. Only the last cursor position in
+  // each frame is visible, and a pending terrain paint already includes it.
+  function requestOverlay() {
+    if(!frame && !hoverFrame) hoverFrame=requestAnimationFrame(()=>{
+      hoverFrame=null;
+      if(!frame) overlay();
+    });
   }
   function sync() {
     world.value=field.world;
@@ -281,8 +285,12 @@ function openEditor(onPlay,onBack) {
     resizeBase=null;
     requestPaint();
   }
-  function locationOf(e) {
-    const rect=canvas.getBoundingClientRect();
+  function locationOf(e,rect=canvas.getBoundingClientRect()) {
+    // Rotation can report the old finger coordinates on the resized canvas.
+    // Finish the stroke where it was instead of drawing a line between views.
+    const start=dragStart?.rect;
+    if(start && (start.left!==rect.left || start.top!==rect.top ||
+      start.width!==rect.width || start.height!==rect.height)) return null;
     // Pointer capture continues over the toolbars. Keep the brush center
     // inside the visible columns, even when the canvas extends beyond them.
     const left=zoomed?Number(pan.value):0, right=zoomed?left+W:width();
@@ -293,23 +301,32 @@ function openEditor(onPlay,onBack) {
     if(finger!==null || e.button!==0) return;
     finger=e.pointerId;
     canvas.setPointerCapture(finger);
-    dragStart=encoded();
+    dragStart={before:encoded(),rect:canvas.getBoundingClientRect()};
     previous=null;
-    cursor=locationOf(e);
+    cursor=locationOf(e,dragStart.rect);
     paint(cursor);
   };
+  function dragTo(point) {
+    if(point && (point.x!==previous.x || point.y!==previous.y)) paint(point);
+  }
+  function finishStroke() {
+    remember(dragStart.before);
+    finger=previous=dragStart=cursor=null;
+    if(!frame) overlay();
+  }
   canvas.onpointermove=e=>{
     if(finger!==null && finger!==e.pointerId) return;
     cursor=locationOf(e);
-    if(finger!==null && !stamp() && (cursor.x!==previous?.x || cursor.y!==previous?.y)) paint(cursor);
-    else overlay();
+    if(!cursor) return finishStroke();
+    if(finger!==null && !stamp()) dragTo(cursor);
+    else requestOverlay();
   };
   canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{
     if(finger!==e.pointerId) return;
-    remember(dragStart);
-    finger=previous=dragStart=null;
-    cursor=null;
-    overlay();
+    // A quick stroke can end beyond the last pointermove. Never extend a
+    // cancelled stroke or place a second stamp on release.
+    if(e.type==='pointerup' && !stamp()) dragTo(locationOf(e));
+    finishStroke();
   };
   canvas.onfocus=overlay;
   canvas.onblur=canvas.onpointerleave=()=>{if(finger===null){cursor=null;overlay();}};
@@ -332,6 +349,7 @@ function openEditor(onPlay,onBack) {
   };
   function close(play) {
     if(frame) cancelAnimationFrame(frame);
+    if(hoverFrame) cancelAnimationFrame(hoverFrame);
     dialog.close();
     dialog.remove();
     if(play) onPlay(field.seed,normalizeRules(rulesForMap()),game.cpu);

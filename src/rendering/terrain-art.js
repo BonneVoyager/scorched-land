@@ -54,10 +54,10 @@ function paintRim(g,heights,scars,classic,first=0,end=heights.length) {
 // this layer on each hit, without resampling the geology or moving the fossils.
 function paintMap(g,map) {
   const {ridge,width}=map;
-  // The classic ridge uses seed zero. A resized copy needs a nonzero
-  // texture seed because there is no native-width rock illustration.
-  const random=randomStream((map.seed || (width===W?0:width))*0x41c64e6d);
-  const left=spawnX(map,0), right=spawnX(map,1);
+  // Modified classic ridges need a texture seed when the original
+  // illustration no longer matches the width or the tank positions.
+  const random=randomStream((map.seed || (width===W && !map.starts?0:width))*0x41c64e6d);
+  const pads=map.starts||[spawnX(map,0),spawnX(map,1)];
   const top=x=>ridge[clamp(Math.floor(x/CELL),0,ridge.length-1)];
   const coarse=noise1D(random,126,width), fine=noise1D(random,36,width);
   const sets=[
@@ -110,7 +110,7 @@ function paintMap(g,map) {
       g.fillRect(at+3,y,3,4);
       if(random()<.62) at+=dir*3;
     }
-    if(Math.min(Math.abs(left-x),Math.abs(right-x),Math.abs(map.flag-x))<75 || random()<.45) continue;
+    if(pads.some(p=>Math.abs(p-x)<75) || Math.abs(map.flag-x)<75 || random()<.45) continue;
     for(let j=-2;j<=2;j++) {
       const h=2+Math.floor(random()*6);
       const base=top(x+j*4);

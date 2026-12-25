@@ -93,7 +93,16 @@ function drawValley(g,width) {
   if(width===W) g.drawImage(valley.canvas,0,0);
   else drawPanorama(g,width,()=>g.drawImage(valley.canvas,0,0),.6,width===mapSizes.massive?1.3:1);
 }
-function terrain(view) {
+// Invert the live camera once, including shake. Leave a small margin for
+// pixel snapping. Previews without a camera still paint the entire field.
+function fieldBounds(view) {
+  if(!view || view.a*fieldWidth()<=W) return;
+  return {
+    left:-view.e/view.a-2, right:(W-view.e)/view.a+2,
+    top:-view.f/view.d-2, bottom:(H-view.f)/view.d+2
+  };
+}
+function terrain(view,bounds,tags) {
   const {map}=game;
   const leftward=map.world==='paper' && game.wind<0;
   // A rematch can keep its seed while changing the ridge or pool settings.
@@ -128,13 +137,13 @@ function terrain(view) {
     highSky(ctx,view);
     deepGround(ctx,view);
   }
-  drawHazards(ctx);
-  if(map.world) drawWorldAtmosphere(ctx);
+  drawHazards(ctx,bounds);
+  if(map.world) drawWorldAtmosphere(ctx,bounds);
   else drawAtmosphere(ctx);
   drawTactics(ctx);
-  const mortars=mortarWarnings();
-  drawEnvironment(ctx,mortars);
-  drawObjective(ctx,mortars);
+  const mortars=mortarWarnings(view);
+  drawEnvironment(ctx,mortars,bounds,tags);
+  drawObjective(ctx,mortars,bounds);
 }
 
 // A slide changes a few columns at 60 Hz. Keep the unaltered rock in
@@ -201,6 +210,11 @@ function paintDesert(map,first=0,end=game.land.length) {
   paintRim(land,game.land,game.scars,!map.seed && !map.formation,first,end);
 }
 
+// Draw at the camera's native scale, reusing only the arc geometry.
+const shieldRim=Array.from({length:60},(_,i)=>{
+  const a=i*Math.PI/59;
+  return {x:Math.round(65*Math.cos(a))-2,y:Math.round(-65*Math.sin(a))-3};
+});
 function tank(t) {
   if(!t.health) return;
   if(t.boss) drawKiln(ctx,t,false);
@@ -214,10 +228,7 @@ function tank(t) {
     ctx.arc(0,0,66,Math.PI,2*Math.PI);
     ctx.fill();
     ctx.fillStyle='#acfafa99';
-    for(let i=0;i<60;i++){
-      const a=i*Math.PI/59;
-      ctx.fillRect(Math.round(65*Math.cos(a))-2,Math.round(-65*Math.sin(a))-3,4,3);
-    }
+    for(const point of shieldRim) ctx.fillRect(point.x,point.y,4,3);
   }
   drawTankModel(ctx,t);
   ctx.restore();
@@ -230,24 +241,34 @@ function tank(t) {
 }
 
 function guide(t,view) {
+  const scale=Math.min(2.5,markerScale(view.d));
   if(game.tanks.length===2) {
     const bob=reduceMotion.matches?0:Math.round(Math.sin(Math.max(0,game.time-.6)*4)*2);
-    const x=Math.round(t.x-t.dir*clamp((t.angle-65)*2,0,39)), y=Math.round(t.y)-104+bob;
+    const x=Math.round(t.x-t.dir*clamp((t.angle-65)*2,0,39));
+    // Scale from the tip so the arrow stays clear of the turret.
+    ctx.save();
+    ctx.translate(x,Math.round(t.y)-80+bob);
+    ctx.scale(scale,scale);
     ctx.fillStyle='#1b1225';
-    ctx.fillRect(x-16,y,32,4);
+    ctx.fillRect(-16,-24,32,4);
     for(let i=0;i<6;i++) {
-      ctx.fillStyle='#1b1225';ctx.fillRect(x-18+i*3,y+3+i*3,36-i*6,6);
+      ctx.fillStyle='#1b1225';ctx.fillRect(-18+i*3,-21+i*3,36-i*6,6);
       ctx.fillStyle=i===0?'#fff5b4':i<4?'#ffcd21':'#f99132';
-      ctx.fillRect(x-15+i*3,y+3+i*3,30-i*6,3);
+      ctx.fillRect(-15+i*3,-21+i*3,30-i*6,3);
     }
+    ctx.restore();
   }
   // Match the trajectory to the same acceleration used by the shot.
-  const p=launch(t,t.angle,t.power||76);
+  const power=t.power||76, p=launch(t,t.angle,power);
   const outline=worldMaterials[game.map.world]?.haze?'#18172ce6':'#18172c88';
   // Fit several samples between a steep barrel and the scoreboard. Never
   // extend the preview beyond the usual first 450 ms of flight.
   const headroom=p.y-(96-view.f)/view.d;
-  const interval=p.vy<0?clamp(headroom/(-5*p.vy),2/TICK_RATE,.045):.045;
+  const samples=game.tanks.length>2?10:5;
+  const interval=p.vy<0?clamp(headroom/(-samples*p.vy),1/TICK_RATE,.045):.045;
+  // Keep the dots distinct on short, low-power shots.
+  const grow=(scale-1)*Math.min(1,power/60);
+  const border=2+Math.round(grow);
   let ticks=0;
   dots: for(let i=0;i<10;i++) {
     const until=Math.round((i+1)*interval*TICK_RATE);
@@ -256,12 +277,13 @@ function guide(t,view) {
       ticks++;
       if(p.x<0 || p.x>=fieldWidth() || p.y>=ground(p.x)) break dots;
     }
-    const x=Math.round(p.x), y=Math.round(p.y), size=i<7?7:5;
+    const pad=Math.round(grow*(i<7?2.5:2)), size=(i<7?7:5)+2*pad;
+    const x=Math.round(p.x)-3-pad, y=Math.round(p.y)-3-pad;
     ctx.globalAlpha=1-i*.05;
     ctx.fillStyle=outline;
-    ctx.fillRect(x-5,y-5,size+4,size+4);
+    ctx.fillRect(x-border,y-border,size+2*border,size+2*border);
     ctx.fillStyle=cream;
-    ctx.fillRect(x-3,y-3,size,size);
+    ctx.fillRect(x,y,size,size);
   }
   ctx.globalAlpha=1;
 }
@@ -369,17 +391,27 @@ function duelScores(g,wins) {
     }
     drawText(g,t.health+' HP'+(t.shield?' +'+t.shield:''),sx+30,70,21,t.shield?'#a0f4ff':cream);
     g.restore();
+  });
+}
+
+// Pool warnings live on the battlefield, even when the score panel is
+// on a separate canvas. Driving into water must update them immediately.
+function duelWarnings(stacked) {
+  game.tanks.forEach((t,i)=>{
     const warn=touchesPool('lava',t.x,t.y)?'LAVA  -10':touchesPool('water',t.x,t.y)?(hasClass(t,1)?'WATER':'WATER  2X FUEL'):'';
     if(warn && t.health) {
-      const y=g===ctx?109:game.environment?.forecast || game.objective.kind!=='classic'?180:120;
-      text(warn,i?1445:218,y,g===ctx?23:38,warn[0]==='L'?'#ff9850':'#9ce7ff',true);
+      const y=!stacked?109:game.environment?.forecast || game.objective.kind!=='classic'?180:120;
+      text(warn,i?1445:218,y,stacked?38:23,warn[0]==='L'?'#ff9850':'#9ce7ff',true);
     }
   });
 }
 
+function turnSecondsLeft() {
+  return game.rules.turnSeconds && game.phase==='aim'?Math.ceil(remainingTicks()/TICK_RATE):0;
+}
+
 function scores(g,many) {
-  const {wins,turnSeconds}=game.rules;
-  const seconds=turnSeconds && game.phase==='aim'?Math.ceil(remainingTicks()/TICK_RATE):0;
+  const {wins}=game.rules, seconds=turnSecondsLeft();
   const urgent=seconds>0 && seconds<=5;
   if(many) rosterHUD(g);
   else duelScores(g,wins);
@@ -400,10 +432,13 @@ function scores(g,many) {
   }
 }
 
-function hud(stacked=portraitLayout.matches) {
+function hud(stacked=portraitLayout.matches,redrawScores=true) {
   // Keep the status strip and controls steady during recoil.
   const many=game.tanks.length>2 || isCoop(game.rules);
-  if(!game.practice) scores(stacked?portraitBoard(many):ctx,many);
+  if(!game.practice) {
+    if(redrawScores) scores(stacked?portraitBoard(many):ctx,many);
+    if(!many) duelWarnings(stacked);
+  }
   if(stacked && matchReplays.active) return;
   const t=current(), cpu=game.phase==='aim' && auto();
   const lock=game.objective.kind==='volley' && canAim();
@@ -458,19 +493,27 @@ function render() {
     ctx.translate(clamp(shake(),(W-tx)/z-fieldWidth(),-tx/z),shake());
   }
   const view=ctx.getTransform();
-  terrain(view);
+  const bounds=fieldBounds(view);
+  // Share the actual nameplate boxes across warnings, the roster and
+  // floating feedback. A preview has no tags and ignores the live zoom.
+  const tags=game.tanks.length>2?game.tanks.map(t=>t.health?tagPosition(t):null):[];
+  terrain(view,bounds,tags);
   drawWrecks(ctx);
   drawSupplies(ctx,view);
-  game.tanks.forEach(tank);
+  for(const t of game.tanks) {
+    // Include the longest barrel, deployed guards and an open parachute.
+    if(bounds && (t.x+160<bounds.left || t.x-160>bounds.right || t.y+32<bounds.top || t.y-200>bounds.bottom)) continue;
+    tank(t);
+  }
   if(game.phase==='aim') guide(current(),view);
-  if(game.tanks.length>2) for(const t of game.tanks) if(t.health) tankTag(t);
-  game.tanks.forEach(classFeedback);
+  tags.forEach((tag,i)=>{if(tag) tankTag(game.tanks[i],tag);});
+  game.tanks.forEach((t,i)=>classFeedback(t,tags[i]));
   fx.draw(ctx,game.wind);
   const stacked=portraitLayout.matches;
-  drawNotices(ctx,view,stacked);
+  drawNotices(ctx,view,stacked,tags);
   for(const p of game.shots) shell(p);
   ctx.restore();
-  hud(stacked);
+  hud(stacked,!stacked || game.practice || portraitScoreChanged());
   shotGuide.draw(view,stacked);
   drawModeHUD(ctx,stacked);
   drawWeatherHUD(ctx,stacked);

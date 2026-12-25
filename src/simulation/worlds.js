@@ -2,6 +2,7 @@
 // Landmarks live in each match, so replay copies include spent charges,
 // fractures, hammer timing and the exact positions of released honey.
 const anvilRadius=width=>width===mapSizes.compact?100:168;
+const sideBumper=width=>width===mapSizes.compact?{gap:186,rx:68,ry:37}:{gap:264,rx:87,ry:45};
 const faultOffset=width=>Math.round((width/2-spawnX({width},0))*.68/CELL)*CELL;
 const featureCenter=(world,width)=>world==='forge'?CELL*Math.round(width/(2*CELL)):width/2;
 
@@ -82,9 +83,9 @@ function worldFeature() {
     }
   } else if(world==='pinball') {
     feature.bumpers=[];
-    const compact=width===mapSizes.compact, gap=compact?186:264;
+    const side=sideBumper(width);
     for(const dir of [0,-1,1]) {
-      const bx=x+dir*gap, rx=compact?68:dir?87:102, ry=compact?37:dir?45:50;
+      const bx=x+dir*side.gap, {rx,ry}=dir || width===mapSizes.compact?side:{rx:102,ry:50};
       // Omit outer posts when extra seats or a custom tower occupy them.
       if(game.tanks.some(t=>Math.abs(t.x-bx)<rx+88) ||
           game.map.placements?.some(p=>p.kind==='tower' && Math.abs(p.x-bx)<rx+44)) continue;
@@ -235,14 +236,16 @@ function featureContact(p,live) {
       if(b.hitAt!==null || (p.bumped&bit)) continue;
       const dx=(p.x-b.x)/b.rx, dy=(p.y-b.y)/b.ry;
       if(dx*dx+dy*dy>1) continue;
-      const angle=Math.atan2(dy/b.ry,dx/b.rx);
-      p.vx=680*Math.cos(angle);
-      p.vy=680*Math.sin(angle);
+      // Normalize the ellipse normal directly. A round trip through
+      // atan2 and trig can give the browser and host different velocities.
+      const nx=dx/b.rx, ny=dy/b.ry, length=Math.sqrt(nx*nx+ny*ny);
+      p.vx=length?680*nx/length:680;
+      p.vy=length?680*ny/length:0;
       p.bumped=(p.bumped||0)|bit;
       if(live) {
         b.hitAt=game.time;
         emit('sound','bumper');
-        emit('muzzle',p.x,p.y,angle);
+        emit('muzzle',p.x,p.y,Math.atan2(ny,nx));
       }
       break;
     }

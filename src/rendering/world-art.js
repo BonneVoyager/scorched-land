@@ -225,7 +225,7 @@ function paintWorld(g,sky,map,earth,first=0,end=game.land.length) {
 
 function paintSurfaceDetails(g,map,first,end) {
   const {world}=map, {cap,rim,face,dark}=worldMaterials[world];
-  const left=spawnX(map,0),right=spawnX(map,1);
+  const pads=map.starts||[spawnX(map,0),spawnX(map,1)];
   const random=randomStream(Math.imul(map.seed,0x1f679ab));
   const rect=(c,x,y,w,h)=>{g.fillStyle=c;g.fillRect(Math.round(x),Math.round(y),w,h);};
   // Separate seeds per tuft keep surviving plants in place through a blast.
@@ -233,7 +233,7 @@ function paintSurfaceDetails(g,map,first,end) {
     const x=i*CELL,y=game.land[i], trait=random();
     if(i<first-6) continue;
     if(game.scars[i]!==undefined || bellColumn(i) || poolAt(x) ||
-      Math.abs(x-left)<60 || Math.abs(x-right)<60 || Math.abs(ground(x+4)-ground(x-4))>20) continue;
+      pads.some(p=>Math.abs(x-p)<60) || Math.abs(ground(x+4)-ground(x-4))>20) continue;
     if(world==='jungle') {
       for(let j=-2;j<=2;j++) {
         const height=2+Math.round(4*(.5+.5*Math.sin(i+j*3.1+trait*17)));

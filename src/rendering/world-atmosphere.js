@@ -7,13 +7,14 @@ const fieldSpecks=Object.fromEntries(Object.values(mapSizes).map(width=>{
 }));
 const weatherSpecks=fieldSpecks[W];
 
-function drawWorldAtmosphere(ctx) {
+function drawWorldAtmosphere(ctx,bounds) {
   const {map,hazards,scars,wind,time,rules:{world}}=game;
   const width=fieldWidth(), particles=fieldSpecks[width];
   const {top,scale}=skyFrame(width), skyLine=Math.round(top+85*scale);
   const surface=x=>ground(x)-Math.abs(hazards.depth[clamp(Math.floor(x/CELL),0,game.land.length-1)]);
   const wrap=x=>x-width*Math.floor(x/width);
   function block(color,x,y,w,h,alpha=1) {
+    if(bounds && w>=0 && h>=0 && (x>bounds.right || x+w<bounds.left || y>bounds.bottom || y+h<bounds.top)) return;
     ctx.globalAlpha=clamp(alpha,0,1);
     ctx.fillStyle=color;
     ctx.fillRect(Math.round(x),Math.round(y),w,h);
@@ -170,6 +171,8 @@ function drawWorldAtmosphere(ctx) {
       const px=x+(u-.5)*(spread+drift*.95)
         +Math.sin(time*2.7+phase+5*plume)*(6+drift*.055);
       const r=3+Math.floor(s*(jet?7:5));
+      // Include the full wake below a rising bubble.
+      if(bounds && (px+10<bounds.left || px-10>bounds.right || py+20<bounds.top || py-10>bounds.bottom)) continue;
       if(py+r>=surface(px)) continue;
       const lift=clamp((py-top)/48,0,1)*clamp(1-age/.6,0,1);
       const opacity=(.55+.45*s)*(.56+.44*lift)*clamp((py-waterline)/64,0,1);

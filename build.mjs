@@ -7,7 +7,7 @@ const read = path => readFileSync(new URL(path, root), 'utf8');
 const data = (url, type) => 'data:'+type+';base64,'+readFileSync(url).toString('base64');
 const page = read('index.html');
 const styles = /<link rel="stylesheet" href="([^"]+)">/g;
-const scripts = /<script defer src="([^"]+)"><\/script>/g;
+const scripts = /<script defer(?: fetchpriority="high")? src="([^"]+)"><\/script>/g;
 const types = {svg:'image/svg+xml',png:'image/png',ico:'image/x-icon'};
 const icon = path => data(new URL(path,root),types[path.split('.').pop()]);
 
@@ -32,16 +32,37 @@ if (joinScripts(files.filter(file => file.path.startsWith('src/simulation/'))) !
   throw new Error('Simulation scripts in index.html must match src/simulation/source.cjs in order.');
 }
 
+// Discover images early over HTTP. In the portable file draw the loader
+// before parsing the large PNG data URLs, then run the game as usual.
+const loaderEnd = files.findIndex(file => file.path === 'src/client/loading.js')+1;
+const art = page.match(/<div id="art" hidden>.*?<\/div>/s)?.[0];
+if (!loaderEnd || !art) throw new Error('Missing loading script or artwork container.');
+// Embed one copy of each original, independent of browser codec support.
+let images = 0;
+const embedded = art
+  .replace(/<source type="image\/avif" srcset="assets\/avif\/[\w-]+\.avif">/g, '')
+  .replace(/src="((?:assets\/art|concepts\/worlds-06-10)\/[\w-]+\.png)"/g, (_,path) => {
+    images++;
+    return 'src="'+data(new URL(path,root),'image/png')+'"';
+  });
 const html = page
+  .replace(art, '')
   .replace(/href="(favicon\.ico|assets\/icons\/[\w.-]+)"/g, (_,path) => 'href="'+icon(path)+'"')
   .replace('href="site.webmanifest"', 'href="'+inlineManifest+'"')
   .replace(sheets[0][0], () => '<style>'+css+'</style>')
   .replace(styles, '')
   .replace(scripts, '')
-  // Embed one copy of each original, independent of browser codec support.
-  .replace(/<source type="image\/avif" srcset="assets\/avif\/[\w-]+\.avif">/g, '')
-  .replace(/src="((?:assets\/art|concepts\/worlds-06-10)\/[\w-]+\.png)"/g, (_,path) => 'src="'+data(new URL(path,root),'image/png')+'"')
-  .replace('</body>', () => '<script>\n'+joinScripts(files)+'\n</script>\n<!--\n'+read('assets/fonts/OFL.txt')+'\n-->\n</body>');
+  .replace('</body>', () => [
+    '<script data-images="'+images+'">',
+    joinScripts(files.slice(0,loaderEnd)),
+    '</script>',
+    embedded,
+    '<script>',
+    joinScripts(files.slice(loaderEnd)),
+    '</script>',
+    '<!--',read('assets/fonts/OFL.txt'),'-->',
+    '</body>'
+  ].join('\n'));
 
 mkdirSync(new URL('dist/', root), {recursive:true});
 writeFileSync(new URL('dist/Scorched-Land.html', root), html);

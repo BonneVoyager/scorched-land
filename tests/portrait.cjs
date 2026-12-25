@@ -18,6 +18,9 @@ async function run() {
     await page.clock.pauseAt(new Date(15000));
     await page.goto(pathToFileURL(path.resolve(__dirname,'../index.html')).href);
     await wait(80);
+    // Keep pixel comparisons on a single rasterizer. Chrome can otherwise
+    // switch after a readback and antialias unchanged lettering differently.
+    await get("!!$('portraitScores').getContext('2d',{willReadFrequently:true})");
     await tap('titleRange');
     assert.equal(await bounds('portraitScores'),null);
     assert.ok((await bounds('rangeBar')).y>=0);
@@ -89,6 +92,33 @@ async function run() {
     await page.locator('#portraitScores').waitFor({state:'visible'});
     assert.equal(await page.textContent('#weapon span'),await get('weapons[current().weapon].name'));
     assert.equal(await get('fireButton.dataset.action'),'LOCK IN');
+    await page.evaluate(()=>{
+      const g=$('portraitScores').getContext('2d'), fill=g.fillRect;
+      const pixels=()=>new Uint32Array(g.getImageData(0,0,g.canvas.width,g.canvas.height).data.buffer);
+      let paints=0;
+      g.fillRect=function(...args) { paints++;fill.apply(this,args); };
+      try {
+        for(const seats of [2,8]) {
+          newMatch(123,{mode:'sandbox',seats,turnSeconds:20,starter:'first'},false);
+          render();
+          paints=0;
+          render();
+          if(paints) throw Error('Unchanged portrait scores repainted');
+          for(const change of [
+            ()=>game.clock+=TICK_RATE, ()=>current().shield=4, ()=>current().health--,
+            ()=>game.score[0]++, ()=>game.cpu=true, ()=>game.active=1,
+            ()=>current().name='ROCKY', ()=>game.wind=-13
+          ]) {
+            change();
+            render();
+            const actual=pixels();
+            hud(true);
+            const fresh=pixels();
+            if(actual.some((px,i)=>px!==fresh[i])) throw Error('Stale portrait board after '+change);
+          }
+        }
+      } finally { g.fillRect=fill; }
+    });
     assert.deepEqual(errors,[]);
     console.log('Portrait controls, range, volleys and rotation during a held shot passed.');
   } finally {await browser.close();}

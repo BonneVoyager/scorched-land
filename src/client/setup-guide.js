@@ -21,6 +21,12 @@ function worldTip(r) {
   }
 }
 
+function setupSeatName(r,i) {
+  if(i===0) return profiles.current().name;
+  if(i===1 && isCoop(r)) return r.objective==='boss'?'Kiln':'Raid';
+  return seatNames[i];
+}
+
 function settingTip(key,r,bots) {
   const coop=isCoop(r), volley=r.objective==='volley';
   const unit=volley?'volley':'turn', n=r[key];
@@ -58,14 +64,14 @@ function settingTip(key,r,bots) {
     }[n];
     case 'forecastInterval': return 'Weather changes every '+n+' '+unit+(n===1?'':'s')+'. A timed pass also counts.';
     case 'reactions': return 'Add towers that collapse and groves that catch fire. Flames spread downwind.';
-    case 'seats': return coop?'One slot belongs to the enemy. The other '+(n-1)+' fight on your crew.':
+    case 'seats': return coop?'One slot belongs to the enemy. Add tanks to grow your crew.':
       'Choose 2–8 tanks. Tap their names below to switch between local players and CPU.';
     case 'teams': return coop?'Co-op locks everyone onto the same team against the CPU enemy.':
       n==='sides'?'Sun and Tide alternate turns. Each team rotates through its surviving tanks.':'Every tank fights for itself. The last one standing wins.';
     case 'friendlyFire': return r.teams!=='sides'?'Choose Two teams to decide if allies can hurt each other.':
       n?'Your weapons can hit allies. Check the blast radius before firing.':'Shots pass through allies. You can still hit yourself or cause a fall.';
     case 'personality': return !bots?'Assign a CPU tank below to choose its tactics.':{
-      mixed:r.seats>2?'CPU tanks use different styles based on their seat.':'Rust changes weapons and tactics as the duel develops.',
+      mixed:r.seats>2?'CPU tanks use different styles based on their seat.':setupSeatName(r,1)+' changes weapons and tactics as the duel develops.',
       sniper:'Holds position and ranges in on vulnerable targets. Uses EMP against shields.',
       engineer:'Destroys high ground with Quake and can flood a basin to set up an Arc shot.',
       hunter:'Rushes into close range and takes risky shots. Watch for Harpoon.',
@@ -84,13 +90,18 @@ function settingTip(key,r,bots) {
         'Choose CPU or Local for all opponents. Tap individual tanks below for a mixed roster.';
     case 'wins': return 'First to win '+n+' round'+(n===1?'':'s')+' takes the match. Draws do not count.';
     case 'starter': return n==='alternate'?'The first move rotates to the next seat each round.':
-      (n==='first'?profiles.current().name:r.objective==='boss'?'The Kiln':r.objective==='survival'?'Raid':'Rust')+' opens every round. Choose Alternate to rotate the advantage.';
+      setupSeatName(r,Number(n==='second'))+' opens every round. Choose Alternate to rotate the advantage.';
+    case 'deployment': return {
+      fixed:'Tanks keep the same starting spots each round, even when the terrain changes.',
+      balanced:'Starting spots shift each round and mirror each other across the center.',
+      random:'Each side draws its own spots each round. One may start closer to the center.'
+    }[n];
     case 'turnSeconds': return !n?'Zero gives unlimited time. Set 1–300 seconds to limit each turn.':
       n*1000<r.chargeMs?'Full power takes longer than this turn. Add time or shorten Full charge.':
       'At zero, a held shot '+(volley?'locks in':'fires')+'. An idle player passes. Flight time is free.';
-    case 'seed': return 'Repeat this number with the same rules to replay the layout. Reroll generates a new field.';
+    case 'seed': return 'Reuse this seed and rules to repeat the terrain and tank positions. Reroll for a new field.';
     case 'mapSize': return r.battlefield?'Resizes the drawn ridge and repositions stamps. Tank sizes stay the same.':
-      mapSizes[n]+' pixels across. '+({compact:'Short shots make self-damage a risk.',standard:'The original spacing used in Casual.',wide:'Allow for extra drift on longer shots.',massive:'Save fuel to close the gap in a headwind.'})[n];
+      mapSizes[n]+' pixels across. '+({compact:'Short shots make self-damage a risk.',standard:'The map width used in Casual.',wide:'Allow for extra drift on longer shots.',massive:'Save fuel to close the gap in a headwind.'})[n];
     case 'terrain': return r.battlefield?'Changing the ridge replaces your custom drawing with generated terrain.':{
       random:'Use the chosen world’s own terrain. The seed varies the layout.',
       classic:'A fixed ridge that stays the same between rounds.',
@@ -164,8 +175,13 @@ function setupGuide(dialog,labels,recipes,{drawWorld,showPreview,seatPaints},sta
   const fields=dialog.querySelector('.s-fields');
   const names={...labels,code:'Rules & seed',save:'Save preset',load:'Load preset',
     he:'HE only',all:'All weapons'};
-  let key='', current, start, previous, active, choice;
+  let key='', current, start, previous, active, choice, frame;
+  function stopAnimation() {
+    if(frame!=null) cancelAnimationFrame(frame);
+    frame=null;
+  }
   function clear() {
+    stopAnimation();
     key='';
     choice=null;
     delete panel.dataset.key;
@@ -236,7 +252,8 @@ function setupGuide(dialog,labels,recipes,{drawWorld,showPreview,seatPaints},sta
   // Keep the draft and the selected value intact while browsing the list.
   // Closing the list removes the override and restores the committed hint.
   function previewChoice(select,option) {
-    if(!fields.contains(select)) return;
+    // The dropdown also clears its preview when the whole dialog closes.
+    if(!dialog.open || !fields.contains(select)) return;
     choice=option;
     show(select.name);
     return copy.textContent;
@@ -280,6 +297,7 @@ function setupGuide(dialog,labels,recipes,{drawWorld,showPreview,seatPaints},sta
     active=dialog.querySelector('[data-topic="'+key+'"]');
     if(active) active.setAttribute('data-active','');
     canvas.hidden=world || (r.mode==='casual' && !bots);
+    stopAnimation();
     if(canvas.hidden) return;
     const terrain=['mapSize','terrain','relief','seed'].includes(key);
     // A different terrain preset replaces a drawing. Changing width keeps
@@ -287,23 +305,34 @@ function setupGuide(dialog,labels,recipes,{drawWorld,showPreview,seatPaints},sta
     const custom=r.battlefield && r.terrain===draft.terrain;
     const example=recipe?normalizeRules(recipes[i][1]):r;
     const diagram=recipe?['windLimit','gravity','hull','teams'][i]:key;
-    const roster=['teams','seats','bots','opponent'].includes(diagram)?seatPaints(example):null;
+    const roster=['teams','seats','bots','opponent','starter','deployment'].includes(diagram)?seatPaints(example):null;
     current={key:diagram,r:example,seed,roster,
       bots:recipe?example.bots:bots,speed,drawWorld,
-      static:!!roster || terrain || arm || ['worldEffects','plumes','resonance','all','he','ammunition','stock'].includes(key),
       ridge:terrain?(custom?decodeBattlefield(r.battlefield):makeMap(seed,r)).ridge:null};
     previous=-Infinity;
     animate(performance.now());
   }
   function animate(now) {
-    if(!key || canvas.hidden || now-previous<55 || ((current.static || reduceMotion.matches) && previous>=0)) return;
-    previous=now;
-    g.save();
-    // The fall diagram only shows its outcome once the tank lands.
-    const still=key==='fallDamage'?2:1.32;
-    drawSetting(g,current,reduceMotion.matches?still:(now-start)/1000);
-    g.restore();
+    if(!dialog.isConnected) return;
+    if(now-previous>=55) {
+      previous=now;
+      g.save();
+      // The fall diagram only shows its outcome once the tank lands.
+      const still=key==='fallDamage'?2:1.32;
+      const moving=drawSetting(g,current,reduceMotion.matches?still:(now-start)/1000);
+      g.restore();
+      if(!moving || reduceMotion.matches) return;
+    }
+    frame=requestAnimationFrame(animate);
   }
+  // Idle, static and reduced-motion hints don't need a frame loop. Redraw
+  // in place if the system motion preference changes while reading one.
+  const motionChanged=()=>refresh(false);
+  reduceMotion.addEventListener('change',motionChanged);
+  dialog.addEventListener('close',()=>{
+    stopAnimation();
+    reduceMotion.removeEventListener('change',motionChanged);
+  },{once:true});
   function inspect(e) {
     // Expanding a group can scroll a field under a stationary mouse. Wait
     // for actual movement and ignore drags across the neighboring rows.
@@ -342,11 +371,12 @@ function setupGuide(dialog,labels,recipes,{drawWorld,showPreview,seatPaints},sta
   }
   fields.addEventListener('pointerleave',restoreSelection);
   fields.addEventListener('focusout',e=>{if(!fields.contains(e.relatedTarget)) restoreSelection();});
-  return {mount,clear,show,refresh,previewChoice,animate,warn(message){copy.textContent=message;}};
+  return {mount,clear,show,refresh,previewChoice,warn(message){copy.textContent=message;}};
 }
 
 // Tiny pixel diagrams illustrate one change at a time. They never tick the
-// engine or consume a gameplay random stream.
+// engine or consume a gameplay random stream. Return true only if the
+// illustration changes with time, so static hints need a single draw.
 function drawSetting(g,{key,r,seed,speed,bots,ridge,roster,drawWorld},time) {
   const gold='#ffce26', pale='#fff1be', hot='#ff795b', blue='#69d9ff', green='#71e0aa', dark='#16132a';
   const loop=time%2.6/2.6, phase=Math.min(1,loop*1.3);
@@ -378,6 +408,22 @@ function drawSetting(g,{key,r,seed,speed,bots,ridge,roster,drawWorld},time) {
   g.imageSmoothingEnabled=false;
   rect('#1a1835',0,0,160,72);
   for(let i=0;i<11;i++)rect('#433256',i*17%160,i*37%61,2,2);
+  if(key==='deployment') {
+    // Two example rounds, with a dashed line marking the center of each field.
+    const rounds={
+      fixed:[[49,139],[49,139]],balanced:[[49,139],[70,118]],random:[[47,116],[63,141]]
+    }[r.deployment];
+    rounds.forEach(([left,right],i)=>{
+      const y=27+36*i;
+      caption('R'+(i+1),14,y-10,blue,13);
+      rect('#77384b',30,y,128,6);
+      rect('#f7ac69',30,y,128,2);
+      for(let j=0;j<4;j++) rect('#9180a6',93,y-23+j*6,2,3);
+      tank(left,y,0,.7);
+      tank(right,y,1,.7);
+    });
+    return;
+  }
   if(key==='supplies') {
     platform(0,60,160);
     tank(26,60);
@@ -391,7 +437,7 @@ function drawSetting(g,{key,r,seed,speed,bots,ridge,roster,drawWorld},time) {
       caption(r.supplies==='frequent'?'2':'3',132,37,gold,20);
       caption(r.objective==='volley'?'VOLLEYS':'TURNS',132,52,pale,11);
     } else caption('OFF',88,30);
-    return;
+    return r.supplies!=='off';
   }
   if(key==='difficulty') {
     const spread={rookie:21,standard:13,veteran:7,nightmare:3}[r.difficulty];
@@ -404,7 +450,7 @@ function drawSetting(g,{key,r,seed,speed,bots,ridge,roster,drawWorld},time) {
         rect(i===1?gold:'#887094',37+(target-37)*u,35-95*u*(1-u)+13*u,3,3);
       }
     }
-    return;
+    return true;
   }
   if(key==='wrecks') {
     platform(0,55,160);
@@ -414,7 +460,7 @@ function drawSetting(g,{key,r,seed,speed,bots,ridge,roster,drawWorld},time) {
       for(let i=0;i<5;i++) rect(i%2?gold:hot,72+4*i,34+5*Math.sin(9*time+i),4,10);
     }
     rect(pale,38+(r.wrecks?28:82)*phase,45,5,3);
-    return;
+    return true;
   }
   if(['worldEffects','plumes','resonance'].includes(key)) {
     drawWorld(g.canvas,r.world,key==='worldEffects'?'landmark':'view');
@@ -492,7 +538,7 @@ function drawSetting(g,{key,r,seed,speed,bots,ridge,roster,drawWorld},time) {
     }
     if(!wall && !roof) arc(true);
     arc(false);
-    return;
+    return true;
   }
   if(['shop','credits','income','save','load','code'].includes(key)) {
     if(['shop','credits','income'].includes(key)) {
@@ -533,26 +579,30 @@ function drawSetting(g,{key,r,seed,speed,bots,ridge,roster,drawWorld},time) {
     }
     if(key==='abilities'||key==='classPowers') star(32,13+Math.sin(time*4)*3,green);
     caption(msg,103,23,pale,16);bar(61,37,83,n,charge?gold:timer?blue:green);
-    return;
+    return charge || (timer && r.turnSeconds>0) || key==='abilities' || key==='classPowers';
   }
-  if(roster || ['friendlyFire','starter','personality','wins','waves'].includes(key)) {
+  if(roster || ['friendlyFire','personality','wins','waves'].includes(key)) {
     const count=roster?.length??2;
-    const starter=r.starter==='alternate'?Math.floor(time/2)%count:Number(r.starter==='second');
+    const rotating=key==='starter' && r.starter==='alternate';
+    const starter=rotating?Math.floor(time/2)%count:Number(r.starter==='second');
     const labelColor=i=>r.teams==='sides'?sideColors[isCoop(r)?Number(i===1):i%2]:roster?.[i]??paints[i];
     if(count>4) {
       for(let i=0;i<count;i++) {
         const x=21+39*(i%4), y=i<4?22:57;
         tank(x,y,i,.62);
+        if(key==='starter' && i===starter) {
+          g.strokeStyle=gold;g.lineWidth=2;g.strokeRect(x-16,y-20,32,21);
+        }
         caption(bots & (1<<i)?'CPU':'P'+(i+1),x,y+8,labelColor(i),12);
       }
-      return;
+      return rotating;
     }
     platform(0,53,160);
     for(let i=0;i<count;i++) {
       const x=18+124*i/(count-1), color=labelColor(i);
       tank(x,53,i,.9);
       rect(color,x-8,56,16,4);
-      if(roster) caption(bots & (1<<i)?'CPU':'P'+(i+1),x,15,color,12);
+      if(roster && key!=='starter') caption(bots & (1<<i)?'CPU':'P'+(i+1),x,15,color,12);
       if(key==='starter' && i===starter)flag(x-12,31,gold);
     }
     if(key==='friendlyFire') {tank(84,53,0,.85);star(28+phase*(r.friendlyFire?54:108),36,hot);}
@@ -560,8 +610,9 @@ function drawSetting(g,{key,r,seed,speed,bots,ridge,roster,drawWorld},time) {
     if(key==='wins'||key==='waves') {
       const steps=r[key];
       for(let i=0;i<steps;i++) rect(i<=phase*steps?gold:'#66485a',80+(i-steps/2)*13,12,10,10);
+      return steps>1;
     }
-    return;
+    return key==='friendlyFire' || rotating;
   }
   if(key==='objective' || key==='holdTurns') {
     platform(0,55,160);
@@ -574,7 +625,7 @@ function drawSetting(g,{key,r,seed,speed,bots,ridge,roster,drawWorld},time) {
       star(35+phase*84,32-Math.sin(phase*Math.PI)*18,gold);
       if(r.objective==='volley')star(124-phase*84,32-Math.sin(phase*Math.PI)*25,hot);
     }
-    return;
+    return r.objective!=='hill';
   }
   if(key==='knockback'||key==='fallDamage') {
     const falling=key==='fallDamage';
@@ -583,7 +634,7 @@ function drawSetting(g,{key,r,seed,speed,bots,ridge,roster,drawWorld},time) {
       falling?35+28*Math.pow(clamp((phase-.4)*2,0,1),2):phase*r.knockback>80?63:35,1,.86);
     if(!falling)star(24,30,hot);
     if(falling && phase>.9) caption(r.fallDamage?'−HP':'SAFE',125,39,r.fallDamage?hot:green);
-    return;
+    return falling || r.knockback>0;
   }
   // Material and hazard cross-sections
   const weather=key==='weather'||key==='forecastInterval';
@@ -609,4 +660,5 @@ function drawSetting(g,{key,r,seed,speed,bots,ridge,roster,drawWorld},time) {
   if(lava) for(let i=0;i<7;i++)rect(gold,70+i*4,45-(kind==='eruption'?40:11)*((time*.68+i/7)%1),3,4);
   if(kind==='current')for(let i=0;i<5;i++)rect(blue,(i*31+time*56)%132+10,7+i%3*7,14,2);
   if(kind==='off')caption(weather?'CLEAR':'OFF',83,20,blue,16);
+  return lava || kind==='reactions' || kind==='slides' || kind==='current' || (weather && r.weather==='dynamic');
 }

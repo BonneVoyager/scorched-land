@@ -131,7 +131,7 @@ for(const chargeMs of [750,2000,4000]) {
 game.cpu=false;
 resetGame(123,freshRoster(builds,custom),'2026-01-01',custom);
 assert.equal(game.cpu,true);
-assert.deepEqual(game.rules,casualRules(123));
+assert.deepEqual(game.rules,{...casualRules(123),deployment:'fixed'});
 assert.deepEqual(game.players,structuredClone(freshRoster()));
 
 // Casual uses a reproducible shuffle, including each world's own gravity,

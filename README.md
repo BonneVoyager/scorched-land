@@ -92,7 +92,7 @@ In Casual, power climbs from 5% to 100% in two seconds and stays full until rele
 
 Choose **Sandbox → Battlefield → Map size** or change **Width** in the map editor. All ten worlds support every size. Casual and Daily duels use Standard.
 
-| Size | Width in map pixels | Distance between starting tanks in a duel |
+| Size | Width in map pixels | Duel distance with Fixed positions |
 | --- | ---: | ---: |
 | Compact | 1,256 | 872 |
 | Standard | 1,672 | 1,194 |
@@ -178,12 +178,26 @@ Open a dropdown and hover, use the arrow keys or press and hold an option to pre
 
 | Section | Options |
 | --- | --- |
-| Match | Choose the objective, set 1–6 hill points or 2–6 survival waves, and play to 1–5 round wins. Rotate the first turn or always start with Mica or Rust. Allow 1–300 seconds per turn or 0 for no limit. |
+| Match | Choose the objective, set 1–6 hill points or 2–6 survival waves, and play to 1–5 round wins. Pick [tank positions](#tank-positions) and who goes first. Allow 1–300 seconds per turn or 0 for no limit. |
 | Players | Choose 2–8 tanks, free for all or two teams, friendly fire, CPU style, [CPU skill](#teams-and-bots) and who controls each seat. |
 | Battlefield | Choose a [map size](#map-size), seed from 1 to 999999 and [supply drop](#supply-drops) frequency. Open **Terrain & hazards** for ridge shape, hill height (50–150%), gas, landslides, water, lava, wreck cover, field reactions and world features. Open **Weather** to choose a forecast and set 1–6 turns per event. |
 | Physics | Turn wind off, hold it steady from −24 to +24 m/s, or change it every round, every two turns or every shot. Set the random cap to 1–24 m/s, gravity to 60–140% and time to full power to 0.75–4 seconds. **Advanced physics** covers walls, ceiling, air drag (0–100%), knockback (0–200%) and **Rock & sand**. |
 | Tanks | Scale hull health to 50–200% and fuel to 0–200% of each chassis rating. Zero fuel disables driving and Boost. Chassis powers, gear, abilities and fall damage have separate switches. |
 | Arsenal | Choose weapons and limited or unlimited ammo. **HE only** and **All** change the whole set. Start with 0–9 of each special weapon. **Economy** sets starting credits (0–500), income (0–300) and shop access. Unlimited ammo or HE only closes the shop. |
+
+### Tank positions
+
+Choose **Sandbox → Match → Tank positions**. The battlefield preview shows round one. Change the seed under **Battlefield** to try another opening.
+
+| Setting | What changes each round |
+| --- | --- |
+| **Balanced** | Opposing pairs start the same distance from the center. The distance and order of tanks on each side can change. The terrain can still give one side higher ground. |
+| **Random** | Each side draws its own positions. One side may start closer to the center. |
+| **Fixed** | Tanks keep their original horizontal positions for that world, map size and roster. |
+
+New Casual and Sandbox games use **Balanced**. Daily Duel and the classic seed-zero Casual match use **Fixed**. Restarting a match or loading a shared preset repeats the same opening. The seed and round number determine the draw, even on a hand-drawn map. A busy map can leave very few legal positions. The editor marks any stamps blocked by the current roster in red.
+
+### Turn timer and boundaries
 
 When the timer expires, a held shot fires or locks at its current power. An idle player passes. Each planner in Simultaneous volleys gets a separate clock. Other modes wait for shots and landings to resolve before starting the next clock. A timer shorter than the full charge can put distant targets out of reach.
 
@@ -352,7 +366,7 @@ Run `node tools/snapshots.mjs` to measure the JSON and gzip sizes of an opening,
 import { createRoom, TICK_RATE } from './src/server/rooms.mjs'
 
 const room = createRoom(54521, {
-  seats: 4, teams: 'sides', bots: 10, friendlyFire: false,
+  seats: 4, teams: 'sides', bots: 10, friendlyFire: false, deployment: 'balanced',
   wind: 'steady', steadyWind: -12, chargeMs: 1000, turnSeconds: 30
 })
 const edge = (seq, type) => room.input(0, {
@@ -369,6 +383,7 @@ console.log(room.snapshot().state.tanks[0].lastPower) // 52
 - `objective` accepts `classic`, `hill`, `survival`, `volley` or `boss`. Use `holdTurns` for hill points and `waves` for Survival. The two cooperative objectives force side play and reserve seat 1 for the enemy CPU.
 - `worldEffects` defaults to true. Set it to false to remove the folding crease, honey cells, hammer, bumpers or ice faults on the selected world. Weather, lava, plumes and resonance have their own settings.
 - `mapSize` accepts `compact`, `standard`, `wide` or `massive`. Older presets without the setting use Standard. A nonempty `battlefield` must be a valid editor code matching the selected world and width.
+- `deployment` accepts `balanced`, `random` or `fixed`. Sandbox room rules, older presets and recordings that omit this field retain fixed positions.
 - `weather` accepts `off`, `dynamic`, `storm`, `current` or `eruption`. Use `forecastInterval` for spacing. `reactions` and `classPowers` are independent booleans.
 - `supplies` accepts `off`, `standard` (default) or `frequent`. The boolean `wrecks` defaults to true. Set `difficulty` to `rookie` (Casual default), `standard` (Regular, Sandbox default), `veteran` or `nightmare` independently of `personality`.
 - `seats` defaults to 2. `teams` accepts `'ffa'` or `'sides'`. In the order of the style table, the `personality` keys are `mixed`, `sniper`, `engineer`, `hunter`, `gambler`, `survivor` and `rookie`.
@@ -420,6 +435,7 @@ node tests/modes.mjs
 node tests/classes.cjs
 node tests/weather.cjs
 node tests/dimensions-terrain.cjs
+node tests/deployment.mjs
 node tests/dimensions-cpu.cjs
 node tests/difficulty.cjs
 node tests/accuracy.cjs

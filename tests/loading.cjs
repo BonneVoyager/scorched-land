@@ -1,5 +1,6 @@
 const assert=require('node:assert/strict');
 const path=require('node:path');
+const {pathToFileURL}=require('node:url');
 const {chromium}=require('playwright');
 
 async function run() {
@@ -59,6 +60,26 @@ async function run() {
     assert.equal(await inert(),true);
     await retry.click();
     await ready();
+
+    // The portable loader must appear before the first large embedded
+    // image, including on machines too fast to catch it with a screenshot.
+    await page.addInitScript(()=>{
+      window.loadCheck={early:false,progress:[]};
+      const observer=new MutationObserver(records=>{
+        if(document.querySelector('#loading .load-logo canvas') && !document.getElementById('atlas'))
+          loadCheck.early=true;
+        for(const record of records) if(record.attributeName==='aria-valuenow' &&
+            record.target.classList.contains('load-track')) loadCheck.progress.push(Number(record.oldValue));
+        if(!document.getElementById('loading') && loadCheck.progress.length) observer.disconnect();
+      });
+      observer.observe(document,{subtree:true,childList:true,attributeFilter:['aria-valuenow'],attributeOldValue:true});
+    });
+    await page.goto(pathToFileURL(path.resolve(__dirname,'../dist/Scorched-Land.html')).href);
+    await ready();
+    const {early,progress}=await page.evaluate(()=>loadCheck);
+    assert(early,'Show the loading artwork before parsing embedded PNG data');
+    const steps=(await page.locator('#art img').count())+2;
+    assert.deepEqual(progress,Array.from({length:steps},(_,i)=>Math.round(i*100/steps)));
     assert.deepEqual(errors,[]);
     console.log('Loading progress, input gating, title launch and failed asset retry passed.');
   } finally {await browser.close();}

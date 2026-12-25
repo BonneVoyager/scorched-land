@@ -89,6 +89,22 @@ function resizeBattlefield(field,mapSize) {
   return {...field,mapSize,ridge:columns,stamps};
 }
 
+// A brush preview and a live round must protect exactly the same pads.
+function prepareBattlefield(field=decodeBattlefield(game.rules.battlefield)) {
+  const {tanks,map,rules}=game;
+  if(rules.deployment!=='fixed') map.starts=deploymentPositions(field);
+  initHazards();
+  if(field) applyBattlefield(field);
+  // Keep the original stamping order on fixed fields. Variable pads
+  // check barrel clearance against the finished pond rims and footings.
+  if(map.starts) tanks.forEach((t,i)=>{t.x=map.starts[i];});
+  else if(tanks.length>2) placeRoster();
+  if(field) placeBattlefieldHazards(field);
+  if(map.starts) placeRoster();
+  if((field && !map.world) || (map.starts && (!map.world || map.world==='moon'))) placeFieldFlag();
+  for(const t of tanks) t.y=support(t.x);
+}
+
 function applyBattlefield(field=decodeBattlefield(game.rules.battlefield)) {
   const {map,hazards:h}=game;
   map.name='Custom · '+WORLD_NAMES[field.world];
@@ -99,7 +115,8 @@ function applyBattlefield(field=decodeBattlefield(game.rules.battlefield)) {
   }
   // Protected start pads move vertically with the brush. Keep room for
   // both turret directions and blend into the player's contour at each end.
-  for(const x of [spawnX(map,0),spawnX(map,1)]) {
+  const fixedPads=map.starts?[]:[spawnX(map,0),spawnX(map,1)];
+  for(const x of fixedPads) {
     const middle=Math.floor(x/CELL);
     for(let d=-26;d<=26;d++) {
       if(middle+d<0 || middle+d>=land.length) continue;
@@ -149,17 +166,23 @@ function placeBattlefieldHazards(field=decodeBattlefield(game.rules.battlefield)
     vent.bottom=ground(vent.x);
     vent.top=Math.max(108,vent.bottom-324);
   }
-  // Keep the windsock on a clear crest after the player changes the ridge.
-  if(!map.world) {
-    let best=Infinity;
-    const scale=map.width/W;
-    for(let i=Math.round(120*scale);i<Math.round(310*scale);i++) {
-      const x=i*CELL;
-      const occupied=tanks.some(t=>Math.abs(t.x-x)<112) ||
-        map.placements.some(p=>Math.abs(p.x-x)<85) || h.depth[i];
-      const score=Math.abs(x-1128*scale)+24*(land[i]-Math.min(...land.slice(i-18,i+19)))+
-        (occupied?3000:0);
-      if(score<best) {best=score;map.flag=i*CELL;}
-    }
+}
+
+// Keep the windsock or beacon on a clear crest after moving the pads.
+function placeFieldFlag() {
+  const {land,tanks,map,hazards:h}=game;
+  let best=Infinity;
+  const scale=map.width/W;
+  const first=map.starts?18:Math.round(120*scale);
+  const end=map.starts?land.length-18:Math.round(310*scale);
+  for(let i=first;i<end;i++) {
+    const x=i*CELL;
+    const clearance=Math.min(...tanks.map(t=>Math.abs(t.x-x)));
+    if(map.starts && clearance<80) continue;
+    const occupied=clearance<112 ||
+      map.placements?.some(p=>Math.abs(p.x-x)<85) || h.depth[i];
+    const score=Math.abs(x-1128*scale)+24*(land[i]-Math.min(...land.slice(i-18,i+19)))+
+      (occupied?3000:0);
+    if(score<best) {best=score;map.flag=i*CELL;}
   }
 }

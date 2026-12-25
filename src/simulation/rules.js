@@ -2,6 +2,9 @@
 // dialog and headless rooms. Only flat primitives cross the match boundary.
 const RULE_VERSION=1;
 const ALL_WEAPONS=(1<<18)-1;
+// New games use mirrored banks. Omitted settings on existing Sandbox
+// presets and room configurations must retain their original pads.
+const DEFAULT_DEPLOYMENT='balanced';
 // Widths are whole terrain cells. These keys travel with presets and rooms.
 const mapSizes=Object.freeze({compact:1256,standard:1672,wide:2092,massive:3344});
 const featureWorlds=Object.freeze({
@@ -44,6 +47,7 @@ const ruleFields=Object.freeze({
   difficulty: {value:'standard',choices:['rookie','standard','veteran','nightmare']},
   wins:       {value:3,min:1,max:5},
   starter:    {value:'alternate',choices:['alternate','first','second']},
+  deployment: {value:'fixed',choices:['fixed','balanced','random']},
   turnSeconds:{value:0,min:0,max:300}, // Zero disables the turn timer.
   wind:       {value:'pair',choices:['off','steady','round','pair','shot']},
   steadyWind: {value:8,min:-24,max:24},
@@ -79,13 +83,13 @@ const ruleFields=Object.freeze({
 });
 const sandboxDefaults=Object.freeze({version:RULE_VERSION,mode:'sandbox',
   ...Object.fromEntries(Object.entries(ruleFields).map(([k,s])=>[k,s.value]))});
-const CASUAL=Object.freeze({...sandboxDefaults,mode:'casual',difficulty:'rookie'});
+const CASUAL=Object.freeze({...sandboxDefaults,mode:'casual',difficulty:'rookie',deployment:DEFAULT_DEPLOYMENT});
 const casualWorlds=Object.fromEntries(Object.entries(WORLD_DEFAULTS).map(([world,defaults])=>
   [world,Object.freeze({...CASUAL,...defaults,world})]));
 
 // Use a dedicated stream so shooting, shopping and weather never affect the
 // rotation. Each world occurs once per shuffle, even in matches with draws.
-function casualRules(seed,round=1,difficulty=CASUAL.difficulty) {
+function casualRules(seed,round=1,difficulty=CASUAL.difficulty,deployment=CASUAL.deployment) {
   const worlds=Object.keys(casualWorlds);
   const random=randomStream(Math.imul(seed+1,0x9e3779b1));
   const first=seed===0?1:0; // Seed zero always opens on the illustrated desert.
@@ -94,7 +98,9 @@ function casualRules(seed,round=1,difficulty=CASUAL.difficulty) {
     [worlds[i],worlds[j]]=[worlds[j],worlds[i]];
   }
   const rules=casualWorlds[worlds[(round-1)%worlds.length]];
-  return difficulty===rules.difficulty?rules:Object.freeze({...rules,difficulty});
+  if(seed===0) deployment='fixed';
+  return difficulty===rules.difficulty && deployment===rules.deployment?rules:
+    Object.freeze({...rules,difficulty,deployment});
 }
 
 function normalizeRules(input={}) {
@@ -107,6 +113,8 @@ function normalizeRules(input={}) {
   if(input.mode===undefined && !Object.keys(input).length) return CASUAL;
   const casual=input.mode==='casual';
   const r=casual?{...CASUAL,...input}:{...sandboxDefaults,...WORLD_DEFAULTS[input.world],...input};
+  // Versioned Casual recordings made before deployment used fixed pads.
+  if(casual && input.version===RULE_VERSION && !Object.hasOwn(input,'deployment')) r.deployment='fixed';
   // Earlier version 1 Casual saves used all six original weapon slots.
   if(input.mode==='casual' && r.weapons===63) r.weapons=ALL_WEAPONS;
   if(r.version!==RULE_VERSION) throw new Error('Unsupported settings version');
@@ -118,7 +126,8 @@ function normalizeRules(input={}) {
       : typeof field.value==='boolean' ? typeof n==='boolean'
       : Number.isInteger(n) && n>=field.min && n<=field.max && (n-field.min)%(field.step||1)===0;
     if(!valid) throw new RangeError('Invalid setting for '+key);
-    if(casual && key!=='difficulty' && n!==casualWorlds[r.world][key]) throw new Error('Casual rules are fixed');
+    if(casual && key!=='difficulty' && !(key==='deployment' && n==='fixed') &&
+       n!==casualWorlds[r.world][key]) throw new Error('Casual rules are fixed');
   }
   if(r.bots>=1<<r.seats) throw new RangeError('Bot assigned to a missing seat');
   if(isCoop(r)) {

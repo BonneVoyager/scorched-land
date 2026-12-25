@@ -15,6 +15,8 @@ async function run(){
     const field=k=>setup.locator('[name='+k+']');
     const tab=k=>setup.locator('[data-page='+k+']').tap();
     const topic=k=>setup.locator('[data-topic='+k+']');
+    const fits=async label=>assert(await setup.locator('.s-fields').evaluate(el=>el.scrollHeight===el.clientHeight),
+      label+' fits above the hint at '+page.viewportSize().width);
     const key=()=>hint.getAttribute('data-key');
     const neutral=async()=>{
       assert.equal(await key(),null);
@@ -41,6 +43,28 @@ async function run(){
     assert((await preview())!==opening);
     await setup.locator('[data-undo=seed]').tap();
     assert((await preview())===opening);
+    // Exploring an option changes its two-round illustration only. Committing
+    // the option must also redraw the actual field, even with the same seed.
+    await tab('match');
+    await field('deployment').selectOption('fixed');
+    const fixed=await preview();
+    await setup.getByRole('combobox',{name:'Tank positions'}).tap();
+    const positions=setup.getByRole('option');
+    assert.deepEqual(await positions.allTextContents(),['Fixed','Balanced','Random']);
+    const examples=new Set();
+    for(const option of await positions.all()) {
+      await option.hover();
+      assert.equal(await key(),'deployment');
+      examples.add(await picture());
+    }
+    assert.equal(examples.size,3);
+    assert.equal(await field('deployment').inputValue(),'fixed');
+    assert((await preview())===fixed);
+    await positions.last().tap();
+    assert.equal(await field('deployment').inputValue(),'random');
+    assert((await preview())!==fixed);
+    await setup.locator('[data-undo=deployment]').tap();
+    assert.equal(await field('deployment').inputValue(),'balanced');
     assert.equal(await gameState(),paused);
     await tab('physics');
     await neutral();
@@ -84,13 +108,26 @@ async function run(){
         return pixels.some((_,k)=>k%4===0 && (pixels[k]<<16|pixels[k+1]<<8|pixels[k+2])===paint);
       });
     }),'roster paint');
-    for(const viewport of [{width:490,height:380},{width:600,height:500}]) {
+    await field('teams').selectOption('sides');
+    await field('personality').selectOption('engineer');
+    for(const viewport of [{width:490,height:380},{width:600,height:500},{width:320,height:568},
+                           {width:375,height:667},{width:390,height:844},{width:768,height:1024}]) {
       await page.setViewportSize(viewport);
+      await fits('Eight-tank team roster');
       assert(await setup.locator('.choice span').evaluateAll(labels=>labels.every(el=>el.scrollWidth<=el.clientWidth)),
         'Player choices are readable at '+viewport.width);
     }
     await page.setViewportSize({width:1254,height:706});
+    await field('teams').selectOption('ffa');
+    await field('personality').selectOption('mixed');
+    await tab('match');
+    await field('starter').focus();
+    const fullRoster=await picture();
+    await tab('players');
     await field('seats').fill('2');
+    await tab('match');
+    await field('starter').focus();
+    assert.notEqual(await picture(),fullRoster,'First turn illustrates the current roster');
     await tab('presets');
     const draft=await field('code').inputValue();
     await setup.locator('[data-recipe="1"]').focus();
@@ -128,13 +165,20 @@ async function run(){
     await economy.tap();
     await neutral();
     assert(await field('credits').isHidden());
-    await tab('tanks');
+    await tab('match');
+    await field('objective').selectOption('hill');
     for(const viewport of [{width:568,height:320},{width:844,height:390}]) {
       await page.setViewportSize(viewport);
-      assert(await setup.locator('.s-fields').evaluate(el=>el.scrollHeight===el.clientHeight),
-        'Tank settings fit above the hint at '+viewport.width);
+      await tab('match');
+      await topic('deployment').hover();
+      await fits('Tank positions, hill points and turn timer');
+      await tab('tanks');
+      await fits('Tank settings');
     }
     await page.setViewportSize({width:1254,height:706});
+    await tab('match');
+    await field('objective').selectOption('classic');
+    await tab('tanks');
     for(const id of ['gear','classPowers','abilities','fallDamage']) {
       await topic(id).hover();
       const enabled=await picture();
@@ -208,7 +252,13 @@ async function run(){
       tab('presets');
       const original=dialog.querySelector('[name=code]').value;
       tab('physics');set('wind','steady');check();
-      tab('match');set('objective','hill');check();set('objective','survival');check();
+      tab('match');set('starter','second');
+      for(const [objective,name] of [['hill','Rust'],['boss','Kiln'],['survival','Raid']]) {
+        set('objective',objective);
+        const opener=dialog.querySelector('[data-topic=starter] .choice');
+        if(opener.textContent!==name) throw Error('Wrong first turn name for '+objective);
+        check();
+      }
       tab('land');expand('weather');set('weather','storm');check();
       for(const id of ['ocean','bell',...Object.keys(featureWorlds)]) {
         tab('worlds');dialog.querySelector('[data-world='+id+']').click();
@@ -248,6 +298,9 @@ async function run(){
 
     // Browsing another world should show the same roster as Players, even
     // before committing the choice. Switching tabs must not replace the field.
+    await tab('match');
+    await field('deployment').selectOption('random');
+    await tab('worlds');
     await setup.locator('[data-world=jungle]').tap();
     await tab('players');
     await field('seats').fill('6');
@@ -276,6 +329,7 @@ async function run(){
     assert.equal(await gameState(),paused);
     await setup.locator('[data-start]').tap();
     assert.deepEqual(await page.evaluate(()=>[game.rules.world,game.hazards.feature.kind]),['glacier','glacier']);
+    assert.equal(await page.evaluate(()=>game.rules.deployment),'random');
     assert.deepEqual(await page.evaluate(()=>[game.tanks.length,game.rules.bots]),[5,26]);
     assert.deepEqual(errors,[]);
     console.log('Sandbox hints cover every setting, all weapon tiles and world features without changing the paused match.');

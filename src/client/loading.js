@@ -7,9 +7,11 @@
   const retry=screen.querySelector('button');
   // A <picture> still counts as a single download. The browser selects
   // compressed scenery or the original PNG before the img fires "load".
-  const artSelector='main > img, main > picture > img';
-  const art=document.querySelectorAll(artSelector);
-  const total=art.length+2;
+  const artSelector='#art img';
+  // Deferred on the web. In the portable file this script runs before
+  // the embedded images are parsed, so the build supplies their count.
+  const count=Number(document.currentScript.dataset.images) || document.querySelectorAll(artSelector).length;
+  const total=count+2, finished=new WeakSet();
   let loaded=0;
   bar.style.setProperty('--step',100/total+'%');
   retry.onclick=()=>location.reload();
@@ -22,6 +24,18 @@
   function onError(event) {
     if(event.target instanceof HTMLScriptElement || event.target===window || event.target.matches?.(artSelector)) fail();
   }
+  function checkImage(image) {
+    if(!image.complete || finished.has(image)) return;
+    if(!image.naturalWidth) return fail();
+    finished.add(image);
+    // Warm up the sprite atlas while the remaining scenery streams in.
+    // A failed decode hint leaves the normal drawImage path available.
+    if(image.id==='atlas') image.decode?.().catch(()=>{});
+    advance();
+  }
+  function onLoad(event) {
+    if(event.target.matches?.(artSelector)) checkImage(event.target);
+  }
   function advance() {
     if(!retry.hidden) return;
     const progress=100*++loaded/total;
@@ -33,6 +47,7 @@
     document.querySelector('main').inert=false;
     window.removeEventListener('resize',paint);
     window.removeEventListener('error',onError,true);
+    document.removeEventListener('load',onLoad,true);
     masthead.remove();
     screen.remove();
   }
@@ -86,16 +101,15 @@
   window.addEventListener('error',onError,true);
   if(typeof masthead==='undefined') return fail();
   screen.querySelector('.load-logo').replaceChildren(masthead);
-  document.addEventListener('DOMContentLoaded',advance,{once:true});
+  document.addEventListener('load',onLoad,true);
+  document.addEventListener('DOMContentLoaded',()=>{
+    const art=document.querySelectorAll(artSelector);
+    if(art.length!==count) return fail();
+    for(const image of art) checkImage(image);
+    advance();
+  },{once:true});
   // Request the two supplemental faces as well. If a font is unavailable,
   // the existing monospace fallback still lets the player enter the game.
   document.fonts.load('700 16px Pixelify','AC235').then(advance,advance);
-  for(const image of art) {
-    if(image.complete) {
-      if(image.naturalWidth) advance();
-      else fail();
-    } else {
-      image.addEventListener('load',advance,{once:true});
-    }
-  }
+  for(const image of document.querySelectorAll(artSelector)) checkImage(image);
 })();

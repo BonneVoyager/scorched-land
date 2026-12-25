@@ -45,6 +45,38 @@ async function run() {
     });
     assert(result.partial<result.total/4,'Local updates should skip most columns');
     console.log('Terrain cache matches full repaints in all ten worlds ('+result.partial+' of '+result.total+' fills).');
+    const effects=await page.evaluate(()=>{
+      const target=document.createElement('canvas');
+      target.width=W;target.height=H;
+      const g=target.getContext('2d',{willReadFrequently:true}), fill=g.fillRect;
+      g.imageSmoothingEnabled=false;
+      let calls=0,total=0,visible=0;
+      g.fillRect=function(...args) { calls++;fill.apply(this,args); };
+      function draw(bounds) {
+        g.save();g.resetTransform();g.clearRect(0,0,W,H);g.restore();
+        calls=0;
+        drawHazards(g,bounds);
+        drawWorldAtmosphere(g,bounds);
+        drawEnvironment(g,[],bounds);
+        drawObjective(g,[],bounds);
+        return new Uint32Array(g.getImageData(0,0,W,H).data.buffer);
+      }
+      for(const world of ['ocean','jungle','forge','glacier']) {
+        resetGame(123,undefined,'',{mode:'sandbox',world,mapSize:'massive',weather:'storm',objective:'hill',seats:8});
+        for(const shift of [0,.5,1]) {
+          game.time=.41+shift;
+          g.setTransform(1.7,0,0,1.7,(W-1.7*fieldWidth())*shift,-235.5);
+          const expected=draw();
+          total+=calls;
+          const actual=draw(fieldBounds(g.getTransform()));
+          visible+=calls;
+          const bad=actual.findIndex((color,j)=>color!==expected[j]);
+          if(bad!==-1) throw Error(world+' camera '+shift+' differs at '+bad%W+','+Math.floor(bad/W));
+        }
+      }
+      return {total,visible};
+    });
+    assert(effects.visible<effects.total/2,'Zoomed effects should skip offscreen particles');
   } finally {await browser.close();}
 }
 run().catch(error=>{console.error(error);process.exitCode=1;});

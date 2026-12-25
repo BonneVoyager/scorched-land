@@ -90,6 +90,54 @@ async function run() {
     assert(Math.abs(warnings.icons[0]-warnings.target)>42);
     assert.equal(warnings.icons[1],warnings.x,'Weather badge returns when the mortar is jammed');
 
+    // At full-map scale, names should remain legible without taking a
+    // neighbour's space. Check a steep barrel and the highest warning pads.
+    for(const viewport of [{width:1254,height:706},{width:390,height:844}]) {
+      await page.setViewportSize(viewport);
+      await page.clock.runFor(64);
+      await page.evaluate(()=>{
+        for(const [world,mapSize,seed] of [['ocean','massive',390],['moon','compact',18],['jungle','compact',5]]) {
+          newMatch(seed,{mode:'sandbox',world,mapSize,weather:'storm',seats:8,objective:'hill'},false);
+          setAngle(88);
+          render();
+          const {z,ty}=shotCamera.view, tags=game.tanks.map(tagPosition);
+          const x=game.environment.forecast.x;
+          const badge=weatherBadge(x,ground(x),[],{a:z,d:z,e:0,f:ty},tags);
+          for(const [i,t] of tags.entries()) {
+            if(t.top*z+ty<150 || t.x<t.w || t.x+t.w>fieldWidth()) throw Error('Clipped name on '+world);
+            if(tags.slice(i+1).some(n=>Math.abs(n.x-t.x)<n.w+t.w)) throw Error('Names overlap on '+world);
+            if(Math.abs(t.x-badge.x)<t.w+20 && badge.top+25>t.top && badge.top-20<t.top+t.h)
+              throw Error('Hidden strike warning on '+world);
+          }
+          if(mapSize==='massive' && Math.max(...tags.map(t=>t.w*z))<46) throw Error('Tiny overview names');
+        }
+        newMatch(123,{mode:'sandbox',mapSize:'massive',seats:4,objective:'volley',starter:'first'},false);
+        const first=current();
+        input({type:'press'});
+        input({type:'release'});
+        let locked;
+        const fill=ctx.fillText;
+        ctx.fillText=function(label,x,y,...args) {
+          if(label==='LOCKED') locked=y;
+          fill.call(this,label,x,y,...args);
+        };
+        try { render(); } finally { ctx.fillText=fill; }
+        if(!(locked+12<tagPosition(first).top)) throw Error('Volley status obscures a name');
+
+        newMatch(42,{mode:'sandbox',world:'desert',mapSize:'standard',seats:8,objective:'boss',
+          deployment:'balanced',weather:'storm',reactions:true},false);
+        setAngle(88);
+        render();
+        const view=shotCamera.view;
+        const [warning]=mortarWarnings({a:view.z,d:view.z,e:view.tx,f:view.ty});
+        const highest=warning.top-(warning.beside?5:32);
+        if(highest*view.z+view.ty<(portraitLayout.matches?151:141)) throw Error('Clipped mortar warning');
+        if(warning.top+(warning.beside?22:26)>tagPosition(current()).top) throw Error('Mortar over a name');
+      });
+    }
+    await page.setViewportSize({width:1254,height:706});
+    await page.clock.runFor(64);
+
     // Both basins have the same surface despite their different floor depths.
     const basins=await page.evaluate(()=>{
       newMatch(123,{mode:'sandbox',mapSize:'massive',supplies:'off'},false);
